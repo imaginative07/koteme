@@ -54,7 +54,7 @@ export async function movementsReport(actor: InvActor, r: Partial<Range> & { typ
   const showCost = can(actor, "inventory.costs");
   return {
     range: label,
-    rows: rows.map((m) => ({ at: m.createdAt, item: m.item.name, unit: m.item.stockUnit, type: m.type, reason: m.reason, qty: D(m.qty), unitCost: showCost && m.unitCost !== null ? D(m.unitCost) : null, store: m.location.name, job: m.job?.title ?? null, note: m.note })),
+    rows: rows.map((m) => ({ at: m.createdAt, item: m.item.name, unit: m.item.stockUnit, type: m.type, reason: m.reason, qty: D(m.qty), unitCost: showCost && m.unitCost !== null ? D(m.unitCost) : null, store: m.location.name, job: m.job ? (can(actor, "jobs.view") ? m.job.title : "a job") : null, note: m.note })),
   };
 }
 
@@ -68,6 +68,8 @@ export async function consumptionByJob(actor: InvActor, r: Partial<Range>) {
     include: { job: { select: { id: true, title: true, amount: true, customer: { select: { companyName: true } } } }, item: { select: { name: true, stockUnit: true } } },
   });
   const showCost = can(actor, "inventory.costs");
+  const showAmount = can(actor, "jobs.money");
+  const showJob = can(actor, "jobs.view");
   const jobs = new Map<string, { jobId: string; title: string; customer: string; amount: number | null; cost: Prisma.Decimal; lines: Map<string, { item: string; unit: string; qty: Prisma.Decimal; cost: Prisma.Decimal }> }>();
   for (const m of moves) {
     const j = jobs.get(m.jobId!) ?? { jobId: m.jobId!, title: m.job!.title, customer: m.job!.customer.companyName, amount: m.job!.amount === null ? null : Number(m.job!.amount), cost: D(0), lines: new Map() };
@@ -80,9 +82,9 @@ export async function consumptionByJob(actor: InvActor, r: Partial<Range>) {
   }
   return {
     range: label,
-    // Job amount is the customer's price: shown only with inventory.costs, like material cost.
+    // Job amount is the customer's price (jobs.money); job / customer names need jobs.view.
     rows: [...jobs.values()]
-      .map((j) => ({ ...j, amount: showCost ? j.amount : null, cost: showCost ? j.cost.toDecimalPlaces(2) : null, lines: [...j.lines.values()].map((l) => ({ ...l, cost: showCost ? l.cost.toDecimalPlaces(2) : null })) }))
+      .map((j, i) => ({ ...j, title: showJob ? j.title : `Job ${i + 1}`, customer: showJob ? j.customer : "—", amount: showAmount ? j.amount : null, cost: showCost ? j.cost.toDecimalPlaces(2) : null, lines: [...j.lines.values()].map((l) => ({ ...l, cost: showCost ? l.cost.toDecimalPlaces(2) : null })) }))
       .sort((a, b) => a.title.localeCompare(b.title)),
   };
 }

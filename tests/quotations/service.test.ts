@@ -185,12 +185,21 @@ describe("revisions", () => {
 describe("cancel", () => {
   it("owner only, within 24 h, refunds, and CANCELLED is final", async () => {
     const q = await fin(owner, (await createDraft(owner, { customerId, items: items() })).id);
-    await expect(cancel(staff, q.id, await exp(q.id))).rejects.toThrow(/owner/);
+    await expect(cancel(staff, q.id, await exp(q.id))).rejects.toThrow(/permission/);
     await cancel(owner, q.id, await exp(q.id));
     expect(await balance()).toEqual({ monthly: 20, bonus: 0 });
     await expect(startRevision(owner, q.id, await exp(q.id))).rejects.toThrow(/changed/);
     await expect(cancel(owner, q.id, await exp(q.id))).rejects.toThrow(/changed/);
     expect(await prisma.creditLedger.count({ where: { quotationId: q.id, reason: "QUOTATION_REFUND" } })).toBe(1);
+  });
+  it("staff need the matching keys; a granted cancel works", async () => {
+    const q = await fin(owner, (await createDraft(owner, { customerId, items: items() })).id);
+    const viewer = { ...staff, permissions: ["quotations.view"] };
+    await expect(createDraft(viewer, { customerId, items: items() })).rejects.toThrow(/permission/);
+    const d = await createDraft(owner, { customerId, items: items() });
+    await expect(finalise(viewer, d.id, { ...(await exp(d.id)), confirmedCost: 1 })).rejects.toThrow(/permission/);
+    await cancel({ ...staff, permissions: ["quotations.cancel"] }, q.id, await exp(q.id));
+    expect((await prisma.quotation.findUniqueOrThrow({ where: { id: q.id } })).status).toBe("CANCELLED");
   });
   it("cancel-then-duplicate is charged in full (no free loophole)", async () => {
     const q = await fin(owner, (await createDraft(owner, { customerId, items: items() })).id);

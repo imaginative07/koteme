@@ -49,6 +49,14 @@ Existing staff get the keys that match what they can do today, so nothing change
 Staff page: a per-member checklist grouped by area, with presets (*Store keeper*, *Sales*,
 *Production*, *Accounts*). Checks run in server actions/services, never only in the UI.
 
+**Extended to every module (2026-12-01):** `src/lib/auth/permissions.ts` now covers quotations (view/edit/
+finalise/send/cancel), customers (view/edit/delete/export), jobs (view/edit/money/payments/delete), price lists
+(`prices.edit`), unit settings (`settings.edit`, incl. inventory unit settings; the job-status WhatsApp toggle stays
+owner-only), inventory and purchases. Billing and staff management are owner-only (no key). `null` = BASELINE
+(the access staff had before); the migration writes explicit arrays; invites get BASELINE. Checked in actions,
+routes, pages and in the quotation / price-list services; `/no-access` explains a missing key.
+Sample items: `samples.ts` (10 items, `isSample`, never auto-issued, removal reverses unused ones).
+
 ## 3. Data model
 
 ```

@@ -129,7 +129,7 @@ describe("settings and low-stock email", () => {
     const o = await prisma.organization.findUniqueOrThrow({ where: { id: aId } });
     expect([Number(o.inventoryWastagePct), o.inventoryLowStockEmail]).toEqual([7.5, false]);
     await expect(setInventorySettings(owner, { wastagePct: "60" })).rejects.toThrow(/0 and 50/);
-    await expect(setInventorySettings({ ...owner, role: "STAFF" }, { wastagePct: "1" })).rejects.toThrow(/owner/);
+    await expect(setInventorySettings({ ...owner, role: "STAFF" }, { wastagePct: "1" })).rejects.toThrow(/permission/);
   });
   it("digest: once per IST day, only when something is low, respects the toggle", async () => {
     const u = await prisma.user.create({ data: { email: "o@a.in", name: "O" } });
@@ -151,5 +151,67 @@ describe("end-review fixes (phase 5)", () => {
     const r = await importItems(owner, head + "Cyan ink,Ink,kg,,950\n");
     expect(r.errors[0]).toMatch(/needs an opening qty/);
     expect(r.created).toBe(0);
+  });
+});
+
+describe("sample items", () => {
+  it("load once on an empty inventory; never auto-issued; removal reverses unused ones; used ones kept", async () => {
+    const { loadSampleItems, removeSampleItems, hasSampleItems, SAMPLES } = await import("@/modules/inventory/samples");
+    const { autoIssueForJob } = await import("@/modules/inventory/job-materials");
+    const r = await Promise.allSettled([loadSampleItems(owner), loadSampleItems(owner)]);
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    expect(await prisma.inventoryItem.count({ where: { organizationId: aId, isSample: true } })).toBe(SAMPLES.length);
+    expect(await hasSampleItems(aId)).toBe(true);
+    const art = await prisma.inventoryItem.findFirstOrThrow({ where: { organizationId: aId, name: "Art paper 130 GSM 23X36 (sample)" } });
+    expect(await qtyOf(art.id)).toBe(3000);
+    // a job needing exactly that paper does NOT take sample stock
+    const cust = await prisma.customer.create({ data: { organizationId: aId, companyName: "C" } });
+    const doc = { version: 1, items: [{ title: "F", total: 1, parts: [{ label: "Main", spec: {}, error: null, result: { sheets: { size: "23X36", count: 10 }, lines: [{ key: "paper", label: "Paper (Art paper, 130 GSM, 10 × 23X36)", amount: 1 }], subtotal: 1, serviceCharge: 0, total: 1, totalRounded: 1 } }] }] };
+    const q = await prisma.quotation.create({ data: { organizationId: aId, customerId: cust.id, status: "FINALISED", itemsJson: doc as never, subtotal: D(1), taxAmount: D(0), total: D(1) } });
+    const job = await prisma.job.create({ data: { organizationId: aId, customerId: cust.id, title: "J", quotationId: q.id } });
+    expect(await autoIssueForJob(owner, job.id)).toEqual({ issued: 0, unmatched: 1 });
+    // use one sample, then remove samples
+    const ink = await prisma.inventoryItem.findFirstOrThrow({ where: { organizationId: aId, name: "Process ink — cyan (sample)" } });
+    await recordMovement(owner, { itemId: ink.id, kind: "STOCK_OUT", qty: "1" });
+    expect(await removeSampleItems(owner)).toEqual({ removed: SAMPLES.length - 1, kept: 1 });
+    expect(await qtyOf(art.id)).toBe(0);
+    expect((await prisma.inventoryItem.findUniqueOrThrow({ where: { id: art.id } })).archivedAt).not.toBeNull();
+    // the real name is free for the unit's own item
+    const cat = await prisma.inventoryCategory.findFirstOrThrow({ where: { organizationId: aId, name: "Paper" } });
+    await expect(saveItem(owner, null, { name: "Art paper 130 GSM 23X36", categoryId: cat.id, stockUnit: "sheet" })).resolves.toBeTruthy();
+    await expect(loadSampleItems(owner)).rejects.toThrow(/already loaded once/);
+  });
+  it("needs inventory.items + stock_in to load and items + adjust to remove", async () => {
+    const { loadSampleItems, removeSampleItems } = await import("@/modules/inventory/samples");
+    await expect(loadSampleItems({ userId: "s", organizationId: aId, role: "STAFF", permissions: ["inventory.items"] })).rejects.toThrow(/permission/);
+    await loadSampleItems(owner);
+    await expect(removeSampleItems({ userId: "s", organizationId: aId, role: "STAFF", permissions: ["inventory.items", "inventory.stock_in"] })).rejects.toThrow(/permission/);
+  });
+});
+
+describe("end-review fixes (permissions)", () => {
+  it("settings grantable via settings.edit; job amount needs jobs.money; job names need jobs.view", async () => {
+    await setInventorySettings({ ...owner, role: "STAFF", permissions: ["settings.edit"] }, { wastagePct: "4" });
+    const { issueToJob } = await import("@/modules/inventory/job-materials");
+    const a = await item("Item A");
+    await recordMovement(owner, { itemId: a.id, kind: "OPENING", qty: "10", rate: "1" });
+    const cust = await prisma.customer.create({ data: { organizationId: aId, companyName: "Secret Co" } });
+    const job = await prisma.job.create({ data: { organizationId: aId, customerId: cust.id, title: "Secret job", amount: D(5000) } });
+    await issueToJob(owner, job.id, { itemId: a.id, qty: "2" });
+    const costsOnly = await consumptionByJob({ userId: "s", organizationId: aId, role: "STAFF", permissions: ["inventory.view", "inventory.costs"] }, {});
+    expect([costsOnly.rows[0].amount, costsOnly.rows[0].title, costsOnly.rows[0].customer]).toEqual([null, "Job 1", "—"]);
+    expect(costsOnly.rows[0].cost!.toNumber()).toBe(2);
+    const full = await consumptionByJob({ userId: "s", organizationId: aId, role: "STAFF", permissions: ["inventory.view", "jobs.money"] }, {});
+    expect([full.rows[0].amount, full.rows[0].title]).toEqual([5000, "Secret job"]);
+  });
+  it("a sample counted in an open count is kept on removal; archived items cannot be counted", async () => {
+    const { loadSampleItems, removeSampleItems, SAMPLES } = await import("@/modules/inventory/samples");
+    await loadSampleItems(owner);
+    const art = await prisma.inventoryItem.findFirstOrThrow({ where: { organizationId: aId, name: "Art paper 130 GSM 23X36 (sample)" } });
+    const c = await startCount(owner, {});
+    await saveCountLines(owner, c.id, [{ itemId: art.id, counted: "2990" }]);
+    expect(await removeSampleItems(owner)).toEqual({ removed: SAMPLES.length - 1, kept: 1 });
+    const ink = await prisma.inventoryItem.findFirstOrThrow({ where: { organizationId: aId, name: "Process ink — cyan (sample)" } });
+    await expect(saveCountLines(owner, c.id, [{ itemId: ink.id, counted: "1" }])).rejects.toThrow(/archived/);
   });
 });

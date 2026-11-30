@@ -570,6 +570,7 @@ model InventoryItem {
   paperGsm       Int?
   sheetSize      String?           @db.VarChar(40)
   notes          String?           @db.Text
+  isSample       Boolean           @default(false) // "Load sample items": never auto-issued to jobs; removable
   archivedAt     DateTime?
   balances       StockBalance[]
   movements      StockMovement[]

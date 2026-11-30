@@ -1,17 +1,19 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireTenant } from "@/lib/auth/session";
+import { requireTenantWith } from "@/lib/auth/session";
 import { ProfileError, updateUnitProfile } from "@/modules/settings/unit-profile";
 import { LogoError, removeLogo, setLogo } from "@/modules/settings/logo";
 import type { FormState } from "@/components/ui/form";
 
 export async function saveUnitProfileAction(_: FormState, form: FormData): Promise<FormState> {
-  const { db, organization, role } = await requireTenant();
-  if (role !== "OWNER") return { error: "Only the unit owner can change these details." };
+  const { db, organization, role, can } = await requireTenantWith();
+  if (!can("settings.edit")) return { error: "You do not have permission to change these details." };
   const get = (k: string) => String(form.get(k) ?? "");
   try {
-    await updateUnitProfile(db, organization.id, { name: get("name"), address: get("address"), city: get("city"), state: get("state"), gstin: get("gstin"), phone: get("phone"), altPhone: get("altPhone"), termsText: get("termsText"), whatsappOnStatus: form.get("whatsappOnStatus") === "on" });
+    await updateUnitProfile(db, organization.id, { name: get("name"), address: get("address"), city: get("city"), state: get("state"), gstin: get("gstin"), phone: get("phone"), altPhone: get("altPhone"), termsText: get("termsText"),
+      // Automatic WhatsApp on job status uses the shared number and the unit's daily limit: owner only.
+      whatsappOnStatus: role === "OWNER" ? form.get("whatsappOnStatus") === "on" : undefined });
   } catch (e) {
     if (e instanceof ProfileError) return { error: e.message };
     throw e;
@@ -22,8 +24,8 @@ export async function saveUnitProfileAction(_: FormState, form: FormData): Promi
 
 
 export async function uploadLogoAction(_: FormState, form: FormData): Promise<FormState> {
-  const { organization, role } = await requireTenant();
-  if (role !== "OWNER") return { error: "Only the unit owner can change the logo." };
+  const { organization, can } = await requireTenantWith();
+  if (!can("settings.edit")) return { error: "You do not have permission to change the logo." };
   const remove = form.get("remove") === "1";
   const file = form.get("logo");
   if (!remove && !(file instanceof File)) return { error: "Choose an image file." };

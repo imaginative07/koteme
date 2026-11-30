@@ -72,7 +72,7 @@ export async function autoIssueForJob(actor: InvActor, jobId: string) {
     if (!needs.length) return { skipped: "no-paper" as const };
     const o = await tx.organization.findUniqueOrThrow({ where: { id: org }, select: { inventoryWastagePct: true } });
     const pct = Number(o.inventoryWastagePct);
-    const items = await tx.inventoryItem.findMany({ where: { organizationId: org, archivedAt: null, paperQuality: { not: null }, paperGsm: { not: null }, sheetSize: { not: null } } });
+    const items = await tx.inventoryItem.findMany({ where: { organizationId: org, archivedAt: null, isSample: false, paperQuality: { not: null }, paperGsm: { not: null }, sheetSize: { not: null } } });
     const locationId = await defaultLocationId(tx, org);
     const plan = needs.map((n) => {
       const match = items.find((i) => SHEET_UNITS.has(i.stockUnit.trim().toLowerCase()) && norm(i.paperQuality!) === norm(n.quality) && i.paperGsm === n.gsm && norm(i.sheetSize!) === norm(n.sheetSize));

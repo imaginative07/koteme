@@ -40,9 +40,12 @@ export async function saveCountLines(actor: InvActor, countId: string, input: un
     if (!count) throw new InventoryError("Count not found");
     if (count.status !== "DRAFT") throw new InventoryError("This count is already posted or cancelled.");
     const ids = p.data.map((l) => l.itemId);
-    const valid = new Set((await tx.inventoryItem.findMany({ where: { organizationId: org, id: { in: ids } }, select: { id: true } })).map((i) => i.id));
+    const found = await tx.inventoryItem.findMany({ where: { organizationId: org, id: { in: ids } }, select: { id: true, archivedAt: true, name: true } });
+    const valid = new Set(found.map((i) => i.id));
+    const archived = new Map(found.filter((i) => i.archivedAt).map((i) => [i.id, i.name]));
     for (const l of p.data) {
       if (!valid.has(l.itemId)) throw new InventoryError("Item not found");
+      if (archived.has(l.itemId) && l.counted !== "") throw new InventoryError(`${archived.get(l.itemId)} is archived and cannot be counted.`);
       if (l.counted === "") await tx.stockCountLine.deleteMany({ where: { organizationId: org, countId, itemId: l.itemId } });
       else {
         await tx.stockCountLine.upsert({
@@ -64,7 +67,10 @@ export async function postCount(actor: InvActor, countId: string) {
     if (!count) throw new InventoryError("Count not found");
     if (count.status !== "DRAFT") throw new InventoryError("This count is already posted or cancelled.");
     if (!count.lines.length) throw new InventoryError("Enter at least one counted quantity.");
-    const lines = [...count.lines].sort((a, b) => (a.itemId < b.itemId ? -1 : 1));
+    // Items archived since they were counted are skipped (no stock is put back on a hidden item).
+    const live = new Set((await tx.inventoryItem.findMany({ where: { organizationId: org, id: { in: count.lines.map((l) => l.itemId) }, archivedAt: null }, select: { id: true } })).map((i) => i.id));
+    const lines = count.lines.filter((l) => live.has(l.itemId)).sort((a, b) => (a.itemId < b.itemId ? -1 : 1));
+    if (!lines.length) throw new InventoryError("Every counted item has since been archived. Cancel this count.");
     for (const l of lines) await lockItem(tx, org, l.itemId);
     let adjusted = 0;
     for (const l of lines) {

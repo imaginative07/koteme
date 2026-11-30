@@ -19,13 +19,13 @@ export default async function InventorySettingsPage({ searchParams }: { searchPa
       {!ctx.enabled && <UpgradeNote hasData={setup.categories.length > 0} />}
       <Notices sp={sp} />
 
-      {ctx.role === "OWNER" && <UnitSettings orgId={ctx.organization.id} edit={edit} />}
+      {ctx.can("settings.edit") && <UnitSettings orgId={ctx.organization.id} edit={edit} />}
 
       <section className="mt-6">
         <h2 className="font-medium">Stores</h2>
         <div className="mt-2 rounded-lg border border-neutral-200 bg-white p-4 text-sm">
           <p>{setup.multiLocation ? "You keep stock in several stores / godowns." : "You keep all stock in one store."}</p>
-          {edit && ctx.role === "OWNER" && (
+          {edit && ctx.can("settings.edit") && (
             <form action={multiLocationAction} className="mt-2">
               <input type="hidden" name="on" value={setup.multiLocation ? "0" : "1"} />
               <button className="rounded-md border border-neutral-300 px-3 py-1.5">{setup.multiLocation ? "Use one store only" : "Use several stores"}</button>

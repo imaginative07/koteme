@@ -6,6 +6,7 @@ import { requireTenant } from "@/lib/auth/session";
 import { InventoryError, type InvActor } from "@/modules/inventory/service";
 import { cancelCount, postCount, saveCountLines, startCount } from "@/modules/inventory/counts";
 import { importItems, setInventorySettings } from "@/modules/inventory/import-export";
+import { loadSampleItems, removeSampleItems } from "@/modules/inventory/samples";
 
 async function actor(): Promise<InvActor> {
   const { user, organization, role, permissions } = await requireTenant();
@@ -78,4 +79,23 @@ export async function importAction(_: unknown, f: FormData): Promise<{ error?: s
   revalidatePath("/inventory", "layout");
   go("/inventory", "ok", `${r.created} item${r.created === 1 ? "" : "s"} imported.`);
   return {};
+}
+
+export async function loadSamplesAction() {
+  const a = await actor();
+  await run("/inventory", "10 sample items added. Try them out, then remove them when you add your own stock.", () => loadSampleItems(a));
+}
+
+export async function removeSamplesAction() {
+  const a = await actor();
+  let r: { removed: number; kept: number };
+  try {
+    r = await removeSampleItems(a);
+  } catch (e) {
+    if (e instanceof InventoryError) go("/inventory", "error", e.message);
+    throw e;
+  }
+  revalidatePath("/inventory", "layout");
+  revalidatePath("/dashboard");
+  go("/inventory", "ok", r.kept ? `${r.removed} sample item(s) removed; ${r.kept} kept because they were already used.` : "Sample items removed.");
 }

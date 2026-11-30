@@ -6,7 +6,7 @@ import { normaliseEmail } from "@/lib/auth/email";
 import { MIN_PASSWORD_LENGTH, hashPassword } from "@/lib/auth/password";
 import { TX_OPTIONS, lockOrganization } from "@/modules/billing/credits";
 import { sendEmail } from "@/lib/notify/email";
-import { normalisePermissions } from "@/lib/auth/permissions";
+import { BASELINE, normalisePermissions } from "@/lib/auth/permissions";
 
 /**
  * Staff invites (docs/architecture/11-authentication.md "Staff invites" + 14 step 4):
@@ -168,7 +168,8 @@ export async function acceptInvite(
     // Seats are re-checked here: the accepted invite itself no longer counts as pending.
     const s = await seats(tx, preview.organizationId, now);
     if (s.used >= s.max) throw new StaffError("This unit has no free staff seat any more. Ask the owner.");
-    await tx.membership.create({ data: { userId, organizationId: preview.organizationId, role: "STAFF" } });
+    // New staff start with the same access staff always had; the owner changes it on the Staff page.
+    await tx.membership.create({ data: { userId, organizationId: preview.organizationId, role: "STAFF", permissions: BASELINE } });
     return { organizationId: preview.organizationId, userId, created: !existing };
   }, TX_OPTIONS);
 }

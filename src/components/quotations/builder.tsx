@@ -536,6 +536,8 @@ export function QuoteBuilder(props: {
   options: BuilderOptions;
   customers: Customer[];
   customerLocked: boolean;
+  /** Staff without customers.edit cannot add customers from here. */
+  canAddCustomer?: boolean;
   /** Pre-selected customer for a new quotation (e.g. started from the customer's page). */
   defaultCustomerId?: string;
   initial?: { customerId: string | null; items: Item[]; notes?: string; gstPercent?: number; extraRows?: ExtraRowInput[] };
@@ -637,7 +639,7 @@ export function QuoteBuilder(props: {
             <div className="flex-1">
               <CustomerPicker customers={customers} value={customerId} onChange={setCustomerId} disabled={props.customerLocked} />
             </div>
-            {!props.customerLocked && <button type="button" className="mt-1 whitespace-nowrap rounded-md border px-3 py-1.5 text-sm" onClick={() => setNewCustomer({ companyName: "", contactPerson: "", mobile: "" })}>New customer</button>}
+            {!props.customerLocked && props.canAddCustomer !== false && <button type="button" className="mt-1 whitespace-nowrap rounded-md border px-3 py-1.5 text-sm" onClick={() => setNewCustomer({ companyName: "", contactPerson: "", mobile: "" })}>New customer</button>}
           </div>
         </div>
         {props.customerLocked && <p className="mt-1 text-xs text-neutral-500">A finalised quotation keeps its customer. Use “Duplicate as new” for another customer.</p>}

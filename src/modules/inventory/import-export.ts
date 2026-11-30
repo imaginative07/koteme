@@ -111,7 +111,7 @@ export async function importItems(actor: InvActor, csvText: string) {
 // ---------------------------------------------------------------- unit settings
 
 export async function setInventorySettings(actor: InvActor, input: { wastagePct?: string; lowStockEmail?: boolean }) {
-  if (actor.role !== "OWNER") throw new InventoryError("Only the unit owner can change this.");
+  if (!can(actor, "settings.edit")) throw new InventoryError("You do not have permission to change unit settings.");
   const pct = input.wastagePct === undefined ? undefined : input.wastagePct.trim();
   if (pct !== undefined && (!/^\d{1,2}(\.\d{1,2})?$/.test(pct) || Number(pct) > 50)) throw new InventoryError("Wastage must be between 0 and 50 %.");
   await write(actor, (tx) =>

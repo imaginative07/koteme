@@ -1,6 +1,6 @@
 import { requireTenant } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
-import { PERMISSIONS, PERMISSION_PRESETS, permissionsOf } from "@/lib/auth/permissions";
+import { PERMISSIONS, PERMISSION_GROUPS, PERMISSION_PRESETS, permissionsOf } from "@/lib/auth/permissions";
 import { StaffPermissions } from "@/components/staff/staff-permissions";
 import { inviteAction, permissionsAction, removeStaffAction, revokeInviteAction } from "./actions";
 
@@ -18,7 +18,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
   return (
     <main className="max-w-3xl">
       <h1 className="text-2xl font-semibold">Staff</h1>
-      <p className="mt-1 text-sm text-neutral-600">{used} of {max} staff seat(s) used on the {organization.plan?.name ?? "current"} plan. Staff can create and finalise quotations (using the unit&apos;s credits) and manage customers and jobs; only you can cancel quotations, change prices, delete, export or manage staff.</p>
+      <p className="mt-1 text-sm text-neutral-600">{used} of {max} staff seat(s) used on the {organization.plan?.name ?? "current"} plan. Choose what each person can do under “Permissions”. New staff start with quotations, customers and jobs (as before); billing and staff are always yours only.</p>
       {sp.error && <p role="alert" className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{sp.error}</p>}
       {sp.ok && <p role="status" className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">{sp.ok}</p>}
       <form action={inviteAction} className="mt-6 flex gap-2">
@@ -37,6 +37,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
                 action={permissionsAction}
                 granted={[...permissionsOf({ role: "STAFF", permissions: m.permissions })]}
                 labels={PERMISSIONS}
+                groups={PERMISSION_GROUPS}
                 presets={PERMISSION_PRESETS}
                 inventoryOnPlan={!!organization.plan?.inventory}
               />

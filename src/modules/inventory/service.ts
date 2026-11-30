@@ -220,7 +220,7 @@ export async function archiveLocation(actor: InvActor, id: string) {
  * stock, so no quantity becomes invisible.
  */
 export async function setMultiLocation(actor: InvActor, on: boolean) {
-  if (actor.role !== "OWNER") throw new InventoryError("Only the unit owner can change this.");
+  if (!can(actor, "settings.edit")) throw new InventoryError("You do not have permission to change unit settings.");
   await write(actor, async (tx) => {
     if (!on) {
       const held = await tx.stockBalance.count({ where: { organizationId: actor.organizationId, qty: { not: 0 }, location: { isDefault: false } } });

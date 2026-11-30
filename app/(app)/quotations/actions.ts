@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { requireTenant } from "@/lib/auth/session";
+import { requireTenant, requireTenantWith } from "@/lib/auth/session";
 import { computeItem, type ItemQuote } from "@/modules/pricing/compute";
 import { listsForOrg } from "@/modules/pricing/lists";
 import { PricingError } from "@/modules/pricing/types";
@@ -16,8 +16,8 @@ import {
 } from "@/modules/quotations/service";
 
 async function actor(): Promise<Actor> {
-  const { user, organization, role } = await requireTenant();
-  return { userId: user.id, organizationId: organization.id, role };
+  const { user, organization, role, permissions } = await requireTenant();
+  return { userId: user.id, organizationId: organization.id, role, permissions };
 }
 
 type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
@@ -30,7 +30,9 @@ function fail(error: unknown): { ok: false; error: string } {
 
 /** Live price of one part while building (server-side engine, nothing stored). */
 export async function previewPartAction(spec: unknown): Promise<Result<ItemQuote>> {
-  const a = await actor();
+  const t = await requireTenantWith();
+  if (!t.can("quotations.edit")) return { ok: false, error: "You do not have permission to create or edit quotations." };
+  const a = { organizationId: t.organization.id };
   try {
     return { ok: true, data: computeItem(await listsForOrg(a.organizationId), spec) };
   } catch (e) {
@@ -106,7 +108,8 @@ const quickCustomer = z.object({
 });
 
 export async function quickAddCustomerAction(input: unknown): Promise<Result<{ id: string; companyName: string }>> {
-  const { db } = await requireTenant();
+  const { db, can } = await requireTenantWith();
+  if (!can("customers.edit")) return { ok: false, error: "You do not have permission to add customers." };
   const p = quickCustomer.safeParse(input);
   if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Invalid customer" };
   const c = await db.customer.create({
@@ -122,7 +125,8 @@ const sendSchema = z.object({ id: z.string().min(1), to: z.string().trim().pipe(
  * form (the user can change it). Rate limited per unit. In development the email is only logged.
  */
 export async function emailQuotationAction(form: FormData) {
-  const { db, organization, user } = await requireTenant();
+  const { db, organization, user, can } = await requireTenantWith();
+  if (!can("quotations.send")) redirect(`/quotations/${String(form.get("id") ?? "")}?error=${encodeURIComponent("You do not have permission to send quotations.")}`);
   const p = sendSchema.safeParse({ id: form.get("id"), to: form.get("to") });
   const id = String(form.get("id") ?? "");
   if (!p.success) redirect(`/quotations/${id}?error=${encodeURIComponent(p.error.issues[0]?.message ?? "Invalid email")}`);

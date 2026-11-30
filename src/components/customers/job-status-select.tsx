@@ -12,11 +12,13 @@ const TONE: Record<string, string> = {
 };
 
 /** Saves the job's work status as soon as it is changed; reverts and explains if it fails. */
-export function JobStatusSelect({ id, value }: { id: string; value: string }) {
+/** readOnly: member without jobs.edit — shows the status only. */
+export function JobStatusSelect({ id, value, readOnly = false }: { id: string; value: string; readOnly?: boolean }) {
   const [status, setStatus] = useState(value);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
+  if (readOnly) return <span className={`rounded border px-2 py-1 text-xs ${TONE[status] ?? ""}`}>{LABELS[status] ?? status}</span>;
   return (
     <span className="inline-flex flex-col">
       <select
