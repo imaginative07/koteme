@@ -96,3 +96,41 @@ describe("Stickers (owner: use the old system)", () => {
     expect(() => computeItem(lists, stickers("Flyers"))).toThrow(/sheet size 12X18/);
   });
 });
+
+describe("owner changes 2026-12-01", () => {
+  const lists = listsForLegacyUser(3);
+  const base = {
+    product: "Flyers",
+    quantity: 5000,
+    itemSize: { kind: "standard", value: "1/8" },
+    printing: { kind: "offset", sheetSize: "23X36", paper: { quality: "Art paper", gsm: 130 }, pressSize: "18X23", colors: 4, sides: "one", samePrinting: true },
+  };
+  const line = (q: ReturnType<typeof computeItem>, key: string) => q.lines.find((l) => l.key === key)?.amount;
+
+  it("gold foil is priced exactly like Spot UV", () => {
+    const foil = computeItem(lists, { ...base, goldFoil: { bothSides: true } });
+    const uv = computeItem(lists, { ...base, specialEffect: { type: "Spot UV", bothSides: true } });
+    expect(line(foil, "gold-foil")).toBeGreaterThan(0);
+    expect(line(foil, "gold-foil")).toBe(line(uv, "special-effect"));
+  });
+
+  it("punching die charges are added once", () => {
+    const plain = computeItem(lists, { ...base, punching: { size: "Small", halfCut: true } });
+    const withDie = computeItem(lists, { ...base, punching: { size: "Small", halfCut: true, dieCharges: 750 } });
+    expect(line(withDie, "punching")! - line(plain, "punching")!).toBe(750);
+  });
+
+  it("custom sheet in inches matches the listed sheet of the same size; cm converts", () => {
+    const listed = computeItem(lists, base);
+    const inch = computeItem(lists, { ...base, printing: { ...base.printing, customSheet: { width: 23, height: 36, unit: "inch" } } });
+    expect(inch.sheets.size).toBe("23X36");
+    expect(line(inch, "paper")).toBeCloseTo(line(listed, "paper")!, 6);
+    const cm = computeItem(lists, { ...base, printing: { ...base.printing, customSheet: { width: 58.42, height: 91.44, unit: "cm" } } });
+    expect(cm.sheets.size).toBe("23X36");
+    expect(line(cm, "paper")).toBeCloseTo(line(listed, "paper")!, 6);
+  });
+
+  it("a colour count with no offset price says where to add it", () => {
+    expect(() => computeItem(lists, { ...base, printing: { ...base.printing, colors: 6 } })).toThrow(/6 colour\(s\).*Price lists/);
+  });
+});

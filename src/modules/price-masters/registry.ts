@@ -102,7 +102,6 @@ const TABLE_TITLE: Record<string, string> = {
 const TABLE_INFO: Record<string, string> = {
   sheet:
     "The big paper sheets you buy and print on (parent sheets). The quotation form lists the ones the item fits on and how many are needed; “Papers offered” decides which papers appear for each sheet.",
-  gsm_prices: "The price of regular paper. Paper cost = sheet size × GSM × sheets needed ÷ 1554 ÷ 1000 (= weight in kg) × this rate.",
   paper_gsm: "The thickness choices (GSM) offered for each regular paper on each sheet size. No price here — regular paper is priced from “Regular paper price per kg”.",
   special_paper: "The price of special papers: one price per sheet, for each thickness and sheet size. Paper cost = this price × sheets needed.",
   offsetprices: "Offset printing price for a press sheet size and number of colours, for the first slab of impressions; “price difference” is added for each further slab.",

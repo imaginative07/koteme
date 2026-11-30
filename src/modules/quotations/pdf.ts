@@ -47,9 +47,10 @@ export function specLines(spec: unknown): string[] {
   if (x("lamination")) out.push(`Lamination: ${x("lamination")!.type}, ${sides(x("lamination")!.bothSides)}`);
   if (x("coating")) out.push(`Coating: ${x("coating")!.type}, ${sides(x("coating")!.bothSides)}`);
   if (x("specialEffect")) out.push(`Special effect: ${x("specialEffect")!.type}, ${sides(x("specialEffect")!.bothSides)}`);
+  if (x("goldFoil")) out.push(`Gold foil: ${sides(x("goldFoil")!.bothSides)}`);
   if (x("binding")) out.push(`Binding: ${x("binding")!.type} (${x("binding")!.size})`);
   if (x("punching")) out.push(`Punching: ${x("punching")!.size}${x("punching")!.halfCut ? ", half cut" : ""}`);
-  if (s.creasingLines) out.push(`Creasing: ${s.creasingLines} line(s)`);
+  if (s.creasingLines) out.push(`Creasing / half cutting: ${s.creasingLines} line(s)`);
   if (x("embossing")) out.push("Embossing");
   if (x("pasting")) out.push(`Pasting: ${x("pasting")!.table === "box_pasting" ? "box" : "envelope"}, ${x("pasting")!.cardQuality} (${x("pasting")!.size})`);
   if (x("pouch")) out.push(`Pouch: ${x("pouch")!.type}`);

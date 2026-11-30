@@ -5,6 +5,9 @@ import { z } from "zod";
  * Field meanings follow the legacy Estimate.php form.
  */
 const size3 = z.enum(["Small", "Medium", "Large"]);
+/** A parent sheet size typed by the user instead of one from the sheet list (always regular paper). */
+const customSheet = z.object({ width: z.number().positive().max(200), height: z.number().positive().max(200), unit: z.enum(["inch", "cm"]) });
+export type CustomSheet = z.infer<typeof customSheet>;
 
 export const itemSpecSchema = z
   .object({
@@ -18,7 +21,8 @@ export const itemSpecSchema = z
     printing: z.discriminatedUnion("kind", [
       z.object({
         kind: z.literal("offset"),
-        sheetSize: z.string().trim().min(1), // parent sheet, e.g. "23X36"
+        sheetSize: z.string().trim().min(1), // parent sheet, e.g. "23X36" (ignored when customSheet is set)
+        customSheet: customSheet.optional(),
         /** Optional: legacy offset jobs could be priced without paper (customer-supplied stock). */
         paper: z.object({ quality: z.string().trim().min(1), gsm: z.number().positive() }).optional(),
         pressSize: z.string().trim().min(1), // e.g. "18X23"
@@ -34,15 +38,19 @@ export const itemSpecSchema = z
         sides: z.enum(["one", "both"]),
         /** Paper on a parent sheet. Required for "Only Printing"; when given for any digital job it is charged
          *  (legacy always kept the paper line in the total — verified on 8/8 legacy digital jobs with paper). */
-        paper: z.object({ sheetSize: z.string().trim().min(1), quality: z.string().trim().min(1), gsm: z.number().positive() }).optional(),
+        paper: z
+          .object({ sheetSize: z.string().trim().min(1), customSheet: customSheet.optional(), quality: z.string().trim().min(1), gsm: z.number().positive() })
+          .optional(),
       }),
     ]),
     lamination: z.object({ type: z.string().trim().min(1), bothSides: z.boolean() }).optional(),
     binding: z.object({ type: z.string().trim().min(1), size: z.enum(["small", "medium", "large"]) }).optional(),
     coating: z.object({ type: z.string().trim().min(1), bothSides: z.boolean() }).optional(),
     specialEffect: z.object({ type: z.string().trim().min(1), bothSides: z.boolean() }).optional(),
+    /** Gold foil: priced like Spot UV (owner 2026-12-01) — "Gold Foil" special-effect rows if any, else the Spot UV rows. */
+    goldFoil: z.object({ bothSides: z.boolean() }).optional(),
     creasingLines: z.number().int().min(1).max(50).optional(),
-    punching: z.object({ size: size3, halfCut: z.boolean().default(false), quantity: z.number().int().positive().optional() }).optional(),
+    punching: z.object({ size: size3, halfCut: z.boolean().default(false), quantity: z.number().int().positive().optional(), dieCharges: z.number().min(0).optional() }).optional(),
     embossing: z.object({ dyeCharges: z.number().min(0).default(0) }).optional(),
     pouch: z.object({ type: z.string().trim().min(1) }).optional(),
     pasting: z.object({ table: z.enum(["pasting", "box_pasting"]), cardQuality: z.string().trim().min(1), size: size3 }).optional(),

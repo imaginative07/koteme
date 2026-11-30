@@ -4,9 +4,10 @@ import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { BuilderOptions } from "@/modules/quotations/options";
 import {
-  BUSINESS_CARD_SIZE, digitalChoices, gsmChoices, isBusinessCard, isReady, paperEstimate, qualityChoices, sheetChoices,
-  type ItemBasics, type SheetChoice,
+  BUSINESS_CARD_SIZE, allQualityChoices, customSheetCount, digitalChoices, gsmChoicesAnySheet, isBusinessCard, isReady, paperEstimate, sheetChoices,
+  sheetChoicesForPaper, type ItemBasics, type SheetChoice,
 } from "@/modules/quotations/choices";
+import { customSheetInches, customSheetLabel } from "@/modules/pricing/imposition";
 import type { ItemQuote } from "@/modules/pricing/compute";
 import { CustomerPicker } from "./customer-picker";
 import { previewPartAction, quickAddCustomerAction, saveQuotationAction } from "../../../app/(app)/quotations/actions";
@@ -36,11 +37,15 @@ function L({ label, children }: { label: string; children: React.ReactNode }) {
   );
 }
 
-type Paper = { sheetSize?: string; quality?: string; gsm?: number };
+type CustomSheet = { width: number; height: number; unit: "inch" | "cm" };
+type Paper = { sheetSize?: string; customSheet?: CustomSheet; quality?: string; gsm?: number };
 
 const BC_STANDARD = "bc-standard";
+const CUSTOM_SHEET = "__custom";
+const PRINT_COLOURS = [1, 2, 3, 4, 5, 6, 7, 8];
 const isBcStandard = (s: Spec["itemSize"]) =>
   s?.kind === "custom" && s.unit === "inch" && s.width === BUSINESS_CARD_SIZE.width && s.height === BUSINESS_CARD_SIZE.height;
+const lc = (v?: string) => String(v ?? "").trim().toLowerCase();
 
 function productOf(o: BuilderOptions, name?: string) {
   return o.products.find((p) => p.name.toLowerCase() === String(name ?? "").toLowerCase());
@@ -50,14 +55,35 @@ function productOf(o: BuilderOptions, name?: string) {
 function paperView(spec: Spec): Paper {
   const pr = (spec.printing ?? {}) as Record<string, unknown>;
   const paper = (pr.paper ?? {}) as Paper;
-  return pr.kind === "digital" ? { sheetSize: paper.sheetSize, quality: paper.quality, gsm: paper.gsm } : { sheetSize: pr.sheetSize as string | undefined, quality: paper.quality, gsm: paper.gsm };
+  return pr.kind === "digital"
+    ? { sheetSize: paper.sheetSize, customSheet: paper.customSheet, quality: paper.quality, gsm: paper.gsm }
+    : { sheetSize: pr.sheetSize as string | undefined, customSheet: pr.customSheet as CustomSheet | undefined, quality: paper.quality, gsm: paper.gsm };
+}
+
+/** Whether the chosen quality is a special paper: by name; when a name is both regular and special, from the chosen sheet. */
+function isSpecialPaper(o: BuilderOptions, sheets: SheetChoice[], view: Paper): boolean {
+  if (!view.quality || view.customSheet) return false;
+  const regular = o.regularPapers.some((q) => lc(q) === lc(view.quality));
+  const special = o.specialPapers.some((p) => lc(p.quality) === lc(view.quality));
+  if (regular !== special) return special;
+  const sheet = sheets.find((c) => c.size === view.sheetSize);
+  if (sheet) return sheet.special;
+  return !o.regularPapers.some((q) => lc(q) === lc(view.quality));
+}
+
+/** Writes sheet + paper back into the printing object for its kind. */
+function withPaper(pr: Record<string, unknown>, p: Paper): Record<string, unknown> {
+  if (pr.kind === "digital") {
+    return { ...pr, paper: p.quality && p.sheetSize ? { sheetSize: p.sheetSize, customSheet: p.customSheet, quality: p.quality, gsm: p.gsm } : undefined };
+  }
+  return { ...pr, sheetSize: p.sheetSize ?? pr.sheetSize ?? "", customSheet: p.customSheet, paper: p.quality ? { quality: p.quality, gsm: p.gsm } : undefined };
 }
 
 /**
- * Keeps dependent fields valid after any change (legacy finalise.php resets the next dropdowns when an
- * earlier one changes): pages only for products with pages; sheet must fit the item; quality must exist
- * for the sheet; special-paper GSM must be priced for that sheet; press size / colours / digital item
- * must exist; binding needs more than one page.
+ * Keeps dependent fields valid after any change. Order (owner 2026-12-01): paper quality → GSM → sheet
+ * size; each choice narrows the next. Pages only for products with pages (and "same / different
+ * printing" only then); special-paper GSM and sheet must be priced; press size / digital item must
+ * exist; binding needs more than one page.
  */
 function normalize(spec: Spec, o: BuilderOptions): Spec {
   const s: Spec = { ...spec };
@@ -65,39 +91,44 @@ function normalize(spec: Spec, o: BuilderOptions): Spec {
   if (prod && !prod.hasPages) s.pagesInItem = 1;
   if ((s.pagesInItem ?? 1) <= 1 && s.binding) s.binding = undefined;
   const basics = { product: s.product, quantity: s.quantity, pagesInItem: s.pagesInItem, itemSize: s.itemSize as ItemBasics["itemSize"] };
-  const pr = { ...((s.printing ?? {}) as Record<string, unknown>) };
+  let pr = { ...((s.printing ?? {}) as Record<string, unknown>) };
 
-  // Sheet + paper
-  const sheets = sheetChoices(o, basics);
+  // Paper quality → GSM → sheet
   const view = paperView(s);
-  let sheetSize = view.sheetSize;
-  if (sheets.length && !sheets.some((c) => c.size === sheetSize)) sheetSize = pr.kind === "digital" && !view.quality ? undefined : preferredSheet(sheets).size;
-  const sheet = sheets.find((c) => c.size === sheetSize);
-  let paper: Paper | undefined = view.quality ? { quality: view.quality, gsm: view.gsm } : undefined;
-  if (paper && sheet) {
-    const qualities = qualityChoices(o, sheet.size, sheet.special);
-    if (!qualities.some((q) => q.toLowerCase() === paper!.quality!.toLowerCase())) paper = qualities[0] ? { quality: qualities[0], gsm: paper.gsm } : undefined;
-    if (paper) {
-      const gsms = gsmChoices(o, sheet.size, paper.quality!, sheet.special);
-      if ((sheet.special || !paper.gsm) && gsms.length && !gsms.includes(Number(paper.gsm))) paper = { ...paper, gsm: gsms[0] };
-    }
+  const fitting = sheetChoices(o, basics);
+  let special = isSpecialPaper(o, fitting, view);
+  let { quality, gsm, customSheet } = view;
+  if (quality) {
+    const qs = allQualityChoices(o);
+    const same = qs.find((q) => lc(q.quality) === lc(quality) && q.special === special) ?? qs.find((q) => lc(q.quality) === lc(quality)) ?? qs[0];
+    quality = same?.quality;
+    special = !!same?.special;
   }
+  if (quality) {
+    const gsms = gsmChoicesAnySheet(o, quality, special);
+    if ((special || !gsm) && gsms.length && !gsms.includes(Number(gsm))) gsm = gsms[0];
+  }
+  if (special) customSheet = undefined;
+  if (pr.kind === "digital" && !quality) customSheet = undefined;
+  let sheetSize = view.sheetSize;
+  if (customSheet) sheetSize = customSheetLabel(customSheet);
+  else {
+    const sheets = sheetChoicesForPaper(o, basics, quality ? { quality, gsm, special } : undefined);
+    if (sheets.length && !sheets.some((c) => c.size === sheetSize)) sheetSize = pr.kind === "digital" && !quality ? undefined : preferredSheet(sheets).size;
+  }
+  pr = withPaper(pr, { sheetSize, customSheet, quality, gsm });
 
   if (pr.kind === "digital") {
     const dig = digitalChoices(o, basics);
     if (dig.length && !dig.some((d) => d.size === pr.sheetSize)) pr.sheetSize = dig[0].size;
     const items = dig.find((d) => d.size === pr.sheetSize)?.items ?? [];
     if (items.length && !items.includes(String(pr.item))) pr.item = items[0];
-    pr.paper = paper && sheetSize ? { sheetSize, quality: paper.quality, gsm: paper.gsm } : undefined;
   } else {
-    if (sheetSize) pr.sheetSize = sheetSize;
-    pr.paper = paper;
     const presses = pr.metpet ? o.metpetSizes : o.pressSizes.map((p) => p.size);
     if (presses.length && !presses.includes(String(pr.pressSize))) pr.pressSize = presses[0];
-    if (!pr.metpet) {
-      const colors = o.pressSizes.find((p) => p.size === pr.pressSize)?.colors ?? [];
-      if (colors.length && !colors.includes(Number(pr.colors))) pr.colors = colors.includes(4) ? 4 : colors[0];
-    }
+    if (!pr.metpet && !PRINT_COLOURS.includes(Number(pr.colors))) pr.colors = 4;
+    // "Same / different printing" is only asked when the pages field is shown.
+    if (prod?.hasPages === false) pr.samePrinting = true;
   }
   s.printing = pr;
   return s;
@@ -135,32 +166,48 @@ function PartForm({ spec, onChange, o }: { spec: Spec; onChange: (s: Spec) => vo
   const bc = isBusinessCard(spec.product);
   const basics: ItemBasics = { product: spec.product, quantity: spec.quantity, pagesInItem: spec.pagesInItem, itemSize: size as ItemBasics["itemSize"] };
   const ready = isReady(basics);
-  const sheets = sheetChoices(o, basics);
   const view = paperView(spec);
-  const sheet = sheets.find((c) => c.size === view.sheetSize);
-  const qualities = sheet ? qualityChoices(o, sheet.size, sheet.special) : [];
-  const gsms = sheet && view.quality ? gsmChoices(o, sheet.size, view.quality, sheet.special) : [];
+  const fitting = sheetChoices(o, basics);
+  const special = isSpecialPaper(o, fitting, view);
+  const qualities = allQualityChoices(o);
+  const gsms = view.quality ? gsmChoicesAnySheet(o, view.quality, special) : [];
+  const sheets = sheetChoicesForPaper(o, basics, view.quality ? { quality: view.quality, gsm: view.gsm, special } : undefined);
+  const custom = view.customSheet;
+  const customCount = custom ? customSheetCount(basics, custom) : null;
+  const sheet = custom
+    ? customCount !== null ? { size: customSheetLabel(custom), special: false, sticker: false, sheets: customCount } : undefined
+    : sheets.find((c) => c.size === view.sheetSize);
   const [otherGsm, setOtherGsm] = useState(false);
   // Regular paper is priced per kg, so any GSM works: type it when the list has none or "Other" is chosen.
-  const typedGsm = !!sheet && !sheet.special && (otherGsm || gsms.length === 0 || (!!view.gsm && !gsms.includes(Number(view.gsm))));
-  const estimate = sheet && view.quality ? paperEstimate(o, sheet.size, sheet.special, view.quality, view.gsm, sheet.sheets) : null;
+  const typedGsm = !!view.quality && !special && (otherGsm || gsms.length === 0 || (!!view.gsm && !gsms.includes(Number(view.gsm))));
+  const estimate = sheet && view.quality ? paperEstimate(o, sheet.size, special, view.quality, view.gsm, sheet.sheets, custom ? customSheetInches(custom) : undefined) : null;
   const digital = pr.kind === "digital";
   const dig = digitalChoices(o, basics);
   const digSel = dig.find((d) => d.size === pr.sheetSize);
   const printingType = digital ? "digital" : pr.metpet ? "metpet" : "regular";
+  const pagesShown = prod?.hasPages !== false;
 
-  const setPaper = (p: Paper | undefined) => {
-    if (digital) return setP({ paper: p && (p.sheetSize ?? view.sheetSize) ? { sheetSize: p.sheetSize ?? view.sheetSize, quality: p.quality, gsm: p.gsm } : undefined });
-    return setP({ ...(p?.sheetSize ? { sheetSize: p.sheetSize } : {}), paper: p?.quality ? { quality: p.quality, gsm: p.gsm } : undefined });
+  const setPaper = (p: Paper) => setP(withPaper(pr, p));
+  const pickQuality = (v: string) => {
+    setOtherGsm(false);
+    if (!v) return setPaper({ sheetSize: view.sheetSize, customSheet: view.customSheet });
+    const [kind, ...rest] = v.split("|");
+    const quality = rest.join("|");
+    const sp = kind === "s";
+    const list = gsmChoicesAnySheet(o, quality, sp);
+    // Special: first GSM that has a priced sheet the item fits on.
+    const gsm = (sp ? list.find((g) => sheetChoicesForPaper(o, basics, { quality, gsm: g, special: true }).length) : undefined) ?? list[0] ?? (sp ? undefined : view.gsm ?? 130);
+    // Sheets valid for the new paper; keep the current one when it still fits.
+    const valid = sheetChoicesForPaper(o, basics, { quality, gsm, special: sp });
+    const keep = !sp && view.customSheet ? undefined : valid.find((c) => c.size === view.sheetSize);
+    const next = keep ?? (valid.length ? preferredSheet(valid) : undefined);
+    setPaper({ quality, gsm, sheetSize: next?.size ?? view.sheetSize, customSheet: sp ? undefined : view.customSheet });
   };
   const pickSheet = (size: string) => {
-    setOtherGsm(false);
-    const c = sheets.find((x) => x.size === size);
-    // A new sheet resets paper to the first quality / GSM valid for it (legacy resets quality + thickness).
-    const q = c ? qualityChoices(o, c.size, c.special)[0] : undefined;
-    if (digital) return setP({ paper: size && q ? { sheetSize: size, quality: q, gsm: c ? gsmChoices(o, size, q, c.special)[0] : undefined } : undefined });
-    setP({ sheetSize: size, paper: view.quality && q ? { quality: q, gsm: c ? gsmChoices(o, size, q, c.special)[0] ?? view.gsm : view.gsm } : view.quality ? undefined : pr.paper });
+    if (size === CUSTOM_SHEET) return setPaper({ ...view, customSheet: { width: 0, height: 0, unit: "inch" }, sheetSize: view.sheetSize });
+    setPaper({ ...view, sheetSize: size || undefined, customSheet: undefined });
   };
+  const setCustom = (patch: Partial<CustomSheet>) => setPaper({ ...view, customSheet: { ...(custom ?? { width: 0, height: 0, unit: "inch" }), ...patch } });
   const groups: [string, SheetChoice[]][] = [
     ["Regular paper sizes", sheets.filter((c) => !c.special && !c.sticker)],
     ["Special paper sizes", sheets.filter((c) => c.special)],
@@ -232,51 +279,76 @@ function PartForm({ spec, onChange, o }: { spec: Spec; onChange: (s: Spec) => vo
       )}
 
       <fieldset className="rounded-md border border-neutral-200 p-3">
-        <legend className="px-1 text-sm font-medium">Sheet &amp; paper{digital ? " (optional for digital)" : ""}</legend>
+        <legend className="px-1 text-sm font-medium">Paper &amp; sheet{digital ? " (optional for digital)" : ""}</legend>
         {!ready ? (
           <p className="text-sm text-neutral-500">Enter the item size and quantity to see the sheet sizes and sheets needed.</p>
-        ) : sheets.length === 0 ? (
+        ) : fitting.length === 0 && !custom ? (
           <p role="alert" className="text-sm text-red-700">The item is larger than every sheet size. Please check the item size.</p>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-4">
-            <L label="Sheet size — sheets needed">
-              <select className={input} value={view.sheetSize ?? ""} onChange={(e) => pickSheet(e.target.value)}>
-                {digital && <option value="">No paper (customer supplies)</option>}
-                {groups.filter(([, cs]) => cs.length).map(([g, cs]) => (
-                  <optgroup key={g} label={g}>{cs.map((c) => <option key={c.size} value={c.size}>{sheetLabel(c)}</option>)}</optgroup>
-                ))}
-              </select>
-            </L>
-            {sheet && (
-              <>
-                <L label={`Paper quality (${sheet.special ? "special" : "regular"} paper)`}>
-                  <select className={input} value={view.quality ?? ""} onChange={(e) => { setOtherGsm(false); const q = e.target.value; setPaper(q ? { quality: q, gsm: gsmChoices(o, sheet.size, q, sheet.special)[0] ?? view.gsm ?? 130 } : undefined); }}>
-                    <option value="">No paper (customer supplies)</option>
-                    {qualities.map((q) => <option key={q} value={q}>{q}</option>)}
+          <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-4">
+              <L label="Paper quality">
+                <select className={input} value={view.quality ? `${special ? "s" : "r"}|${view.quality}` : ""} onChange={(e) => pickQuality(e.target.value)}>
+                  <option value="">No paper (customer supplies)</option>
+                  {[["Regular paper", false], ["Special paper", true]].map(([g, sp]) => {
+                    const qs = qualities.filter((q) => q.special === sp);
+                    return qs.length ? (
+                      <optgroup key={String(g)} label={String(g)}>{qs.map((q) => <option key={q.quality} value={`${sp ? "s" : "r"}|${q.quality}`}>{q.quality}</option>)}</optgroup>
+                    ) : null;
+                  })}
+                </select>
+              </L>
+              {view.quality && (
+                <L label="Paper GSM">
+                  {typedGsm ? (
+                    <div className="flex gap-1">
+                      <input className={input} type="number" min={1} value={view.gsm ?? ""} onChange={(e) => setPaper({ ...view, gsm: num(e.target.value) })} />
+                      {gsms.length > 0 && <button type="button" className="mt-1 whitespace-nowrap text-xs underline" onClick={() => { setOtherGsm(false); setPaper({ ...view, gsm: gsms[0] }); }}>List</button>}
+                    </div>
+                  ) : gsms.length ? (
+                    <select className={input} value={String(view.gsm ?? "")} onChange={(e) => (e.target.value === "other" ? setOtherGsm(true) : setPaper({ ...view, gsm: Number(e.target.value) }))}>
+                      {gsms.map((g) => <option key={g} value={g}>{g} GSM</option>)}
+                      {!special && <option value="other">Other GSM…</option>}
+                    </select>
+                  ) : (
+                    <p className="mt-1 text-sm text-red-700">No GSM priced for this paper.</p>
+                  )}
+                </L>
+              )}
+              {(view.quality || !digital) && (
+                <L label="Sheet size — sheets needed">
+                  <select className={input} value={custom ? CUSTOM_SHEET : view.sheetSize ?? ""} onChange={(e) => pickSheet(e.target.value)}>
+                    {groups.filter(([, cs]) => cs.length).map(([g, cs]) => (
+                      <optgroup key={g} label={g}>{cs.map((c) => <option key={c.size} value={c.size}>{sheetLabel(c)}</option>)}</optgroup>
+                    ))}
+                    {!special && <option value={CUSTOM_SHEET}>Custom size…</option>}
+                    {!custom && sheets.length === 0 && <option value="">No sheet for this paper</option>}
                   </select>
                 </L>
-                {view.quality && (
-                  <L label="Paper thickness (GSM)">
-                    {typedGsm ? (
-                      <div className="flex gap-1">
-                        <input className={input} type="number" min={1} value={view.gsm ?? ""} onChange={(e) => setPaper({ quality: view.quality, gsm: num(e.target.value) })} />
-                        {gsms.length > 0 && <button type="button" className="mt-1 whitespace-nowrap text-xs underline" onClick={() => { setOtherGsm(false); setPaper({ quality: view.quality, gsm: gsms[0] }); }}>List</button>}
-                      </div>
-                    ) : gsms.length ? (
-                      <select className={input} value={String(view.gsm ?? "")} onChange={(e) => (e.target.value === "other" ? setOtherGsm(true) : setPaper({ quality: view.quality, gsm: Number(e.target.value) }))}>
-                        {gsms.map((g) => <option key={g} value={g}>{g} GSM</option>)}
-                        {!sheet.special && <option value="other">Other GSM…</option>}
-                      </select>
-                    ) : (
-                      <p className="mt-1 text-sm text-red-700">No GSM priced for this paper on {sheet.size}.</p>
-                    )}
-                  </L>
-                )}
+              )}
+              {sheet && (
                 <div className="text-sm sm:self-end">
-                  <p className="text-neutral-500">{sheet.sheets.toLocaleString("en-IN")} sheets of {sheet.size}</p>
+                  <p className="text-neutral-500">{sheet.sheets.toLocaleString("en-IN")} sheets of {sheet.size}{custom ? " in" : ""}</p>
                   {estimate && <p><span className="font-medium">Paper ≈ {money(estimate.price)}</span> <span className="text-neutral-500">({estimate.detail})</span></p>}
                 </div>
-              </>
+              )}
+            </div>
+            {custom && (
+              <div className="grid gap-3 sm:grid-cols-4">
+                <L label="Sheet width"><input className={input} type="number" step="0.01" min={0} value={custom.width || ""} onChange={(e) => setCustom({ width: Number(e.target.value) })} /></L>
+                <L label="Sheet height"><input className={input} type="number" step="0.01" min={0} value={custom.height || ""} onChange={(e) => setCustom({ height: Number(e.target.value) })} /></L>
+                <L label="Unit">
+                  <select className={input} value={custom.unit} onChange={(e) => setCustom({ unit: e.target.value as CustomSheet["unit"] })}>
+                    <option value="inch">Inch</option><option value="cm">CM</option>
+                  </select>
+                </L>
+                {custom.width > 0 && custom.height > 0 && customCount === null && (
+                  <p role="alert" className="text-sm text-red-700 sm:self-end">The item does not fit on this sheet.</p>
+                )}
+              </div>
+            )}
+            {view.quality && !custom && sheets.length === 0 && (
+              <p role="alert" className="text-sm text-red-700">No sheet size has a price for this paper and GSM that the item fits on.</p>
             )}
           </div>
         )}
@@ -292,8 +364,8 @@ function PartForm({ spec, onChange, o }: { spec: Spec; onChange: (s: Spec) => vo
               onChange={(e) => {
                 const v = e.target.value;
                 const paper = view.quality && view.sheetSize ? view : undefined;
-                if (v === "digital") return set({ printing: { kind: "digital", sheetSize: "", item: "", sides: pr.sides ?? "one", paper: paper ? { sheetSize: paper.sheetSize, quality: paper.quality, gsm: paper.gsm } : undefined } });
-                set({ printing: { kind: "offset", sheetSize: view.sheetSize ?? "", paper: paper ? { quality: paper.quality, gsm: paper.gsm } : undefined, pressSize: "", colors: 4, sides: pr.sides ?? "one", samePrinting: true, metpet: v === "metpet" } });
+                if (v === "digital") return set({ printing: { kind: "digital", sheetSize: "", item: "", sides: pr.sides ?? "one", paper: paper ? { sheetSize: paper.sheetSize, customSheet: paper.customSheet, quality: paper.quality, gsm: paper.gsm } : undefined } });
+                set({ printing: { kind: "offset", sheetSize: view.sheetSize ?? "", customSheet: view.customSheet, paper: paper ? { quality: paper.quality, gsm: paper.gsm } : undefined, pressSize: "", colors: 4, sides: pr.sides ?? "one", samePrinting: true, metpet: v === "metpet" } });
               }}
             >
               <option value="regular">Offset — regular</option>
@@ -311,7 +383,7 @@ function PartForm({ spec, onChange, o }: { spec: Spec; onChange: (s: Spec) => vo
               {!pr.metpet && (
                 <L label="Printing colours">
                   <select className={input} value={Number(pr.colors ?? 4)} onChange={(e) => setP({ colors: Number(e.target.value) })}>
-                    {(o.pressSizes.find((p) => p.size === pr.pressSize)?.colors ?? [1, 2, 4]).map((c) => <option key={c} value={c}>{c === 4 ? "4 (multicolour)" : c}</option>)}
+                    {PRINT_COLOURS.map((c) => <option key={c} value={c}>{c === 4 ? "4 (Multicolor)" : c}</option>)}
                   </select>
                 </L>
               )}
@@ -320,7 +392,7 @@ function PartForm({ spec, onChange, o }: { spec: Spec; onChange: (s: Spec) => vo
                   <option value="one">One side</option><option value="both">Back to back</option>
                 </select>
               </L>
-              {!pr.metpet && (
+              {!pr.metpet && pagesShown && (
                 <L label="Same / different printing">
                   <select className={input} value={pr.samePrinting ? "same" : "different"} onChange={(e) => setP({ samePrinting: e.target.value === "same" })}>
                     <option value="same">Same printing</option><option value="different">Different printing</option>
@@ -377,10 +449,14 @@ function PartForm({ spec, onChange, o }: { spec: Spec; onChange: (s: Spec) => vo
             <Pick value={String(opt("specialEffect")?.type)} options={[...new Set(o.specialEffects.map((c) => c.type))]} onChange={(v) => set({ specialEffect: { ...opt("specialEffect"), type: v } })} />
             <Sides value={!!opt("specialEffect")?.bothSides} onChange={(b) => set({ specialEffect: { ...opt("specialEffect"), bothSides: b } })} />
           </Toggle>
+          <Toggle label="Gold foil" on={!!opt("goldFoil")} onToggle={() => toggle("goldFoil", { bothSides: false })}>
+            <Sides value={!!opt("goldFoil")?.bothSides} onChange={(b) => set({ goldFoil: { bothSides: b } })} />
+          </Toggle>
           <Toggle label="Punching / half cut" on={!!opt("punching")} onToggle={() => toggle("punching", { size: "Small", halfCut: false })}>
             <Pick value={String(opt("punching")?.size)} options={["Small", "Medium", "Large"]} onChange={(v) => set({ punching: { ...opt("punching"), size: v } })} />
             <input className={input} type="number" min={1} placeholder={`Punching qty (default ${spec.quantity ?? ""})`} value={Number(opt("punching")?.quantity ?? 0) || ""} onChange={(e) => set({ punching: { ...opt("punching"), quantity: num(e.target.value) } })} />
             <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={!!opt("punching")?.halfCut} onChange={(e) => set({ punching: { ...opt("punching"), halfCut: e.target.checked } })} />Half cut</label>
+            <input className={input} type="number" min={0} placeholder="Die making charges ₹" value={Number(opt("punching")?.dieCharges ?? 0) || ""} onChange={(e) => set({ punching: { ...opt("punching"), dieCharges: num(e.target.value) } })} />
           </Toggle>
           <Toggle label="Pasting" on={!!opt("pasting")} onToggle={() => toggle("pasting", { table: o.pasting[0]?.table, cardQuality: o.pasting[0]?.quality, size: "Small" })}>
             <select
@@ -396,7 +472,7 @@ function PartForm({ spec, onChange, o }: { spec: Spec; onChange: (s: Spec) => vo
               {o.pasting.filter((p) => p.table === opt("pasting")?.table).map((p) => <option key={p.quality} value={p.quality}>{opt("pasting")?.table === "box_pasting" ? "Side pasting: " : "Paper & pasting: "}{p.quality}</option>)}
             </select>
           </Toggle>
-          <Toggle label="Creasing" on={!!spec.creasingLines} onToggle={() => set({ creasingLines: spec.creasingLines ? undefined : 1 })}>
+          <Toggle label="Creasing / Half cutting" on={!!spec.creasingLines} onToggle={() => set({ creasingLines: spec.creasingLines ? undefined : 1 })}>
             <select className={input} value={Number(spec.creasingLines ?? 1)} onChange={(e) => set({ creasingLines: Number(e.target.value) })}>
               {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n} line{n > 1 ? "s" : ""}</option>)}
             </select>
