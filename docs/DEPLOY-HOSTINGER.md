@@ -8,10 +8,15 @@ Source: GitHub `imaginative07/koteme`, branch `main` (auto-deploys on push).
 | Framework | Next.js |
 | Node.js | 22.x (any ≥ 20.9) |
 | Install | `npm install` (runs `prisma generate`) |
-| Build | `npm run build` (= `prisma generate && prisma migrate deploy && next build`) |
+| Build | `npm run build` (= `prisma generate && prisma migrate deploy && next build --webpack`) |
 | Start | `npm start` |
 
 `prisma migrate deploy` applies pending schema migrations on every deploy (a no-op when up to date).
+
+Hostinger's servers have GLIBC < 2.29: Next's native compiler (SWC/Turbopack) cannot load there and
+Next falls back to WebAssembly. Hence `next build --webpack` and a plain-JS `next.config.mjs` (the
+fallback cannot load `next.config.ts`). Other native packages (Tailwind oxide, lightningcss, argon2)
+need only GLIBC 2.14 and work.
 
 ## Database (one time)
 1. hPanel → Databases → MySQL: create a NEW database + user (do not reuse the old app's database).
