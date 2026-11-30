@@ -1,0 +1,32 @@
+# Deploying on Hostinger (Node.js web app)
+
+Source: GitHub `imaginative07/koteme`, branch `main` (auto-deploys on push).
+
+## Build settings
+| Setting | Value |
+|---|---|
+| Framework | Next.js |
+| Node.js | 22.x (any ≥ 20.9) |
+| Install | `npm install` (runs `prisma generate`) |
+| Build | `npm run build` (= `prisma generate && prisma migrate deploy && next build`) |
+| Start | `npm start` |
+
+`prisma migrate deploy` applies pending schema migrations on every deploy (a no-op when up to date).
+
+## Database (one time)
+1. hPanel → Databases → MySQL: create a NEW database + user (do not reuse the old app's database).
+2. phpMyAdmin → that database → Import → the cleaned export prepared locally
+   (`.deploy/koteme-production.sql.gz`, never committed: it contains customer data).
+3. Set `DATABASE_URL=mysql://USER:PASSWORD@localhost:3306/DBNAME`.
+
+## Environment variables
+Required: `DATABASE_URL`, `AUTH_SECRET` (random, `openssl rand -base64 32`), `AUTH_TRUST_HOST=true`,
+`AUTH_URL` and `APP_URL` (the site's https address), `SMTP_URL`, `EMAIL_FROM`, `TRUSTED_PROXY_HOPS=1`.
+Optional: `RAZORPAY_KEY_ID/SECRET/WEBHOOK_SECRET` (plan payments), `ULTRAMSG_INSTANCE_ID/TOKEN` (WhatsApp).
+Production refuses to start an email send without `SMTP_URL`, so sign-ups need it.
+
+## After the first deploy
+- Log in as the superadmin and change its email and password.
+- Razorpay webhook (when keys are set): `https://<domain>/api/webhooks/razorpay`, events
+  `payment.authorized`, `payment.captured`, `order.paid`.
+- Daily job (cron): `npx tsx scripts/jobs/roll-credit-periods.ts`.

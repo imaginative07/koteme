@@ -17,3 +17,6 @@ old/
 .claude/
 .DS_Store
 *.log
+
+# Local deploy secrets (never committed)
+.deploy/

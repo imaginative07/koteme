@@ -12,3 +12,4 @@ setMxResolverForTests(async (domain) => {
   if (domain.startsWith("nomail.")) throw Object.assign(new Error("no data"), { code: "ENODATA" });
   return [{ exchange: `mx.${domain}` }];
 });
+export {};

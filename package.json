@@ -5,14 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && prisma migrate deploy && next build",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:migrate": "prisma migrate dev",
     "db:seed": "tsx prisma/seed.ts",
-    "db:test:reset": "dotenv -e .env.local -v DATABASE_URL=$TEST_DATABASE_URL -- prisma migrate reset --force --skip-seed"
+    "db:test:reset": "dotenv -e .env.local -v DATABASE_URL=$TEST_DATABASE_URL -- prisma migrate reset --force --skip-seed",
+    "postinstall": "prisma generate"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
@@ -52,5 +53,8 @@
     "@prisma/engines@6.19.0": true,
     "esbuild@0.28.2": true,
     "prisma@6.19.0": true
+  },
+  "engines": {
+    "node": ">=20.9"
   }
 }
