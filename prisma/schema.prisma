@@ -625,6 +625,7 @@ model StockMovement {
   @@unique([organizationId, id])
   @@index([organizationId, itemId, createdAt])
   @@index([organizationId, jobId])
+  @@index([organizationId, createdAt]) // date-range reads: dashboard "this month", reports
 }
 
 // ---------- Purchases (inventory phase 3) ----------

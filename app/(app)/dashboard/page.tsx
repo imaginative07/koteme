@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireTenant } from "@/lib/auth/session";
-import { stockAlerts } from "@/modules/inventory/service";
+import { Suspense } from "react";
+import { InventoryPanel } from "./inventory-panel";
 
 const money = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
 const day = (d: Date) =>
@@ -17,7 +18,6 @@ function istBounds(now: Date) {
 
 export default async function DashboardPage() {
   const { organization: o, user, db, role, permissions } = await requireTenant();
-  const stock = await stockAlerts({ userId: user.id, organizationId: o.id, role, permissions });
   const now = new Date();
   const { today, month, ymd } = istBounds(now);
   const open = { deletedAt: null, workStatus: { in: ["PENDING", "ONGOING"] as ("PENDING" | "ONGOING")[] } };
@@ -64,26 +64,6 @@ export default async function DashboardPage() {
         </p>
       )}
 
-      {stock && (stock.empty > 0 || stock.low > 0) && (
-        <Link href={stock.empty ? "/inventory?status=empty" : "/inventory?status=low"} className="block rounded-xl border border-red-200 bg-white p-4 hover:border-red-400">
-          <p className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span className="font-medium text-red-800">
-              {stock.empty > 0 && `${stock.empty} item${stock.empty === 1 ? "" : "s"} out of stock`}
-              {stock.empty > 0 && stock.low > 0 && " · "}
-              {stock.low > 0 && <span className="text-amber-800">{stock.low} running low</span>}
-            </span>
-            <span className="text-red-700">See inventory →</span>
-          </p>
-          <ul className="mt-2 flex flex-wrap gap-2 text-xs">
-            {stock.top.map((i) => (
-              <li key={i.id} className={`rounded-full px-2 py-0.5 ${i.status === "empty" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"}`}>
-                {i.name}: {Number(i.qty).toLocaleString("en-IN", { maximumFractionDigits: 3 })} {i.unit}
-              </li>
-            ))}
-          </ul>
-        </Link>
-      )}
-
       <section aria-labelledby="today">
         <h2 id="today" className="mb-3 text-xs font-medium uppercase tracking-wide text-neutral-500">Today</h2>
         <div className="grid gap-3 sm:grid-cols-3">
@@ -121,6 +101,11 @@ export default async function DashboardPage() {
           )}
         </Link>
       </section>
+
+      {/* Streams in after the rest of the dashboard; never blocks or breaks it. */}
+      <Suspense fallback={null}>
+        <InventoryPanel actor={{ userId: user.id, organizationId: o.id, role, permissions }} />
+      </Suspense>
 
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Credits left" value={String(credits)} hint={`${o.plan?.name ?? "Free"} plan${renews ? ` · renews ${day(renews)}` : ""}`} href="/billing" />
