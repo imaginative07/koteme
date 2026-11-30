@@ -78,7 +78,7 @@ export function computeItem(lists: PriceLists, input: unknown): ItemQuote {
       const paper = special
         ? specialPaperCost(lists, sheetSize, p.paper.quality, p.paper.gsm, count)
         : regularPaperCost(lists, sheetSize, p.paper.quality, p.paper.gsm, count, p.customSheet ? customSheetInches(p.customSheet) : undefined);
-      add("paper", `Paper (${p.paper.quality}, ${p.paper.gsm} GSM, ${count} × ${sheetSize})`, paper.price);
+      add("paper", `Paper (${p.paper.quality}, ${p.paper.gsm} GSM, ${count} × ${sheetSize})`, paper.price, { quality: p.paper.quality, gsm: p.paper.gsm, sheetSize, sheets: count });
     }
 
     const off = offsetPrinting(lists, {
@@ -120,7 +120,7 @@ export function computeItem(lists: PriceLists, input: unknown): ItemQuote {
         String(paperSheet.paper_type).trim() === "2"
           ? specialPaperCost(lists, paperSize, p.paper.quality, p.paper.gsm, paperSheets)
           : regularPaperCost(lists, paperSize, p.paper.quality, p.paper.gsm, paperSheets, custom ? customSheetInches(custom) : undefined);
-      add("paper", `Paper (${p.paper.quality}, ${p.paper.gsm} GSM, ${paperSheets} × ${paperSize})`, pc.price);
+      add("paper", `Paper (${p.paper.quality}, ${p.paper.gsm} GSM, ${paperSheets} × ${paperSize})`, pc.price, { quality: p.paper.quality, gsm: p.paper.gsm, sheetSize: paperSize, sheets: paperSheets });
     }
     add("digital", `Digital printing (${p.item}, ${count} × ${p.sheetSize})`, dig.price);
     printedSheets = count;

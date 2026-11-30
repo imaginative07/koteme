@@ -1,4 +1,4 @@
-# 16 — Inventory management (phases 1–3 built 2026-12-01)
+# 16 — Inventory management (phases 1–4 built 2026-12-01)
 
 Owner request (2026-12-01): a full inventory system for a printing unit, not a limited stock list.
 A unit records everything it holds (paper, ink, plates, foil, film, glue, packing, spares, anything),
@@ -107,6 +107,16 @@ to an inventory item by the paper link fields.
 - Job cancelled/deleted → unused issued stock can be returned (`JOB_RETURN`).
 - **Job costing**: the job page shows material cost (issued × cost) and outside purchases against the
   job amount, giving the gross margin per job.
+
+**Built (phase 4):** `src/modules/inventory/job-materials.ts` + Materials section on the job page.
+- Paper needs come from each quotation part's priced "Paper" line (structured `detail`; label parsed as fallback).
+  Imported legacy quotations keep only the old total → nothing to issue until the quotation is re-priced.
+- Auto-match: item with the same paper quality, GSM, sheet size AND counted in sheets; else an unmatched row.
+- Runs after the job is saved (separate transaction, once per job); a failure never blocks the job.
+- A bill "for a job" does not re-issue items the job already got automatically (it refills stock instead).
+- Returns are valued at the job's net cost per unit; a for-job bill cannot be cancelled after part of it was returned.
+- A job holding issued stock cannot be deleted until the stock is returned.
+- Not done: re-working paper when a job's quotation is changed after creation (retry hidden once AUTO rows exist).
 
 **Day-to-day** — stock out (non-job use), wastage/damage adjustments with a reason, transfers between
 locations, and physical stock count (enter counted quantities → system posts the differences).

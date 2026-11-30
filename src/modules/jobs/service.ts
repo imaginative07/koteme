@@ -165,6 +165,9 @@ export async function setWorkStatus(db: TenantDb, id: string, status: unknown): 
 }
 
 export async function deleteJob(db: TenantDb, id: string) {
+  // Stock issued to the job (inventory) must go back first, or it would be lost with the job.
+  const held = await db.stockMovement.groupBy({ by: ["itemId"], where: { jobId: id }, _sum: { qty: true } });
+  if (held.some((h) => Number(h._sum.qty ?? 0) < 0)) throw new JobError("This job still has stock issued to it. Return the unused stock in Materials first.");
   const { count } = await db.job.updateMany({ where: { id, deletedAt: null }, data: { deletedAt: new Date() } });
   if (count !== 1) throw new JobError("Job not found");
 }

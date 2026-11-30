@@ -263,6 +263,7 @@ model Job {
   payments       JobPayment[]
   stockMovements StockMovement[]
   purchases      Purchase[]
+  materials      JobMaterial[]
   customer       Customer   @relation(fields: [organizationId, customerId], references: [organizationId, id], onDelete: Restrict)
   quotation      Quotation? @relation(fields: [organizationId, quotationId], references: [organizationId, id], onDelete: Restrict)
   createdAt      DateTime   @default(now())
@@ -565,6 +566,7 @@ model InventoryItem {
   balances       StockBalance[]
   movements      StockMovement[]
   purchaseLines  PurchaseLine[]
+  jobMaterials   JobMaterial[]
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
   @@unique([organizationId, id])
@@ -711,4 +713,30 @@ model PurchasePayment {
   purchase       Purchase @relation(fields: [organizationId, purchaseId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
   createdAt      DateTime @default(now())
   @@index([organizationId, purchaseId])
+}
+
+// ---------- Job materials (inventory phase 4) ----------
+// What a job needs. AUTO rows are worked out from the job's quotation (paper sheets + the unit's
+// wastage %) when the job is created and issued straight away; MANUAL rows are added on the job page.
+// itemId null = no inventory item matched (shown as a shortfall to resolve by hand). Issued and returned
+// quantities are NOT stored here — they are the job's JOB_ISSUE / JOB_RETURN movements.
+
+model JobMaterial {
+  id             String         @id @default(cuid())
+  organizationId String
+  jobId          String
+  itemId         String?
+  description    String         @db.VarChar(200)
+  requiredQty    Decimal        @db.Decimal(14, 3)
+  unit           String         @db.VarChar(20)
+  source         String         @db.VarChar(10)    // "AUTO" | "MANUAL"
+  paperQuality   String?        @db.VarChar(120)
+  paperGsm       Int?
+  sheetSize      String?        @db.VarChar(40)
+  createdById    String
+  job            Job            @relation(fields: [organizationId, jobId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  item           InventoryItem? @relation(fields: [organizationId, itemId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt      DateTime       @default(now())
+  @@unique([organizationId, id])
+  @@index([organizationId, jobId])
 }

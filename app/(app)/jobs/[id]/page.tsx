@@ -6,6 +6,7 @@ import { JobStatusSelect } from "@/components/customers/job-status-select";
 import { RecordPayment } from "@/components/customers/record-payment";
 import { PAYMENT_METHOD_LABEL } from "@/modules/jobs/service";
 import { deleteJobAction, saveJobAction } from "../actions";
+import { JobMaterials } from "./materials";
 
 const d = (v: Date | null) => (v ? v.toISOString().slice(0, 10) : null);
 const money = (n: number) => `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -15,10 +16,10 @@ const waNumber = (m: string) => {
   return x.length === 10 ? `91${x}` : x;
 };
 
-export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; saved?: string }> }) {
+export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; saved?: string; ok?: string }> }) {
   const { id } = await params;
-  const { error, saved } = await searchParams;
-  const { db, role } = await requireTenant();
+  const { error, saved, ok } = await searchParams;
+  const { db, role, user, organization, permissions } = await requireTenant();
   const j = await db.job.findFirst({ where: { id, deletedAt: null }, include: { customer: true } });
   if (!j) notFound();
   const [customers, payments, quotation] = await Promise.all([
@@ -120,6 +121,14 @@ export default async function JobPage({ params, searchParams }: { params: Promis
           </ul>
         </section>
       </div>
+
+      <JobMaterials
+        actor={{ userId: user.id, organizationId: organization.id, role, permissions }}
+        jobId={j.id}
+        hasQuotation={!!j.quotationId}
+        amount={amount}
+        sp={{ ok, error: undefined }}
+      />
 
       <details className="rounded-lg border border-neutral-200 bg-white">
         <summary className="cursor-pointer px-5 py-3 font-medium">Edit job</summary>

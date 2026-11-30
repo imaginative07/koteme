@@ -209,13 +209,18 @@ async function postInTx(tx: Tx, actor: InvActor, id: string) {
     const { count } = await tx.purchase.updateMany({ where: { organizationId: org, id, status: "DRAFT" }, data: { status: "POSTED", postedAt: new Date(), locationId: r.locationId } });
     if (count !== 1) throw new InventoryError("This bill is already posted or cancelled.");
     for (const itemId of [...new Set(bill.lines.map((l) => l.itemId))].sort()) await lockItem(tx, org, itemId);
+    // Items the job already received automatically from its quotation: the bill refills stock instead of
+    // issuing the same paper to the job a second time.
+    const autoIssued = new Set(
+      bill.jobId ? (await tx.jobMaterial.findMany({ where: { organizationId: org, jobId: bill.jobId, source: "AUTO", itemId: { not: null } }, select: { itemId: true } })).map((m) => m.itemId) : [],
+    );
     for (const [i, line] of bill.lines.entries()) {
       const calc = r.lines[i];
       const unitCost = calc.rate.dividedBy(calc.factor);
       // Pack size may have changed since the draft: the bill shows what was actually added.
       if (!calc.stockQty.equals(line.stockQty)) await tx.purchaseLine.update({ where: { id: line.id }, data: { stockQty: calc.stockQty } });
       await post(tx, actor, [{ itemId: line.itemId, locationId: r.locationId, type: "PURCHASE", qty: calc.stockQty, unitCost, purchaseLineId: line.id, note: bill.billNo ? `Bill ${bill.billNo}` : null }]);
-      if (bill.jobId) {
+      if (bill.jobId && !autoIssued.has(line.itemId)) {
         await post(tx, actor, [{ itemId: line.itemId, locationId: r.locationId, type: "JOB_ISSUE", qty: calc.stockQty.negated(), unitCost, jobId: bill.jobId, purchaseLineId: line.id, note: "Bought for this job" }]);
       }
     }
@@ -235,6 +240,14 @@ export async function cancelPurchase(actor: InvActor, id: string) {
       if (D(bill.paid).gt(0)) throw new InventoryError("Payments are recorded on this bill. Remove them first.");
       const itemIds = [...new Set(bill.lines.map((l) => l.itemId))].sort();
       for (const itemId of itemIds) await lockItem(tx, org, itemId);
+      if (bill.jobId) {
+        // Refuse when part of what this bill issued to the job was already returned (else stock appears from nowhere).
+        for (const itemId of itemIds) {
+          const billIssued = D((await tx.stockMovement.aggregate({ where: { organizationId: org, jobId: bill.jobId, itemId, type: "JOB_ISSUE", purchaseLineId: { in: bill.lines.map((l) => l.id) } }, _sum: { qty: true } }))._sum.qty ?? 0).negated();
+          const jobNet = D((await tx.stockMovement.aggregate({ where: { organizationId: org, jobId: bill.jobId, itemId }, _sum: { qty: true } }))._sum.qty ?? 0).negated();
+          if (billIssued.gt(0) && jobNet.lt(billIssued)) throw new InventoryError("Some of this bill's stock was returned from the job. Issue it back to the job before cancelling the bill.");
+        }
+      }
       const moves = await tx.stockMovement.findMany({ where: { organizationId: org, purchaseLineId: { in: bill.lines.map((l) => l.id) }, type: { not: "REVERSAL" } } });
       const done = new Set((await tx.stockMovement.findMany({ where: { organizationId: org, reversesId: { in: moves.map((m) => m.id) } }, select: { reversesId: true } })).map((m) => m.reversesId));
       const o = await tx.organization.findUniqueOrThrow({ where: { id: org }, select: { inventoryMultiLocation: true } });
