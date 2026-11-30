@@ -296,6 +296,7 @@ model Quotation {
   customer       Customer?    @relation(fields: [organizationId, customerId], references: [organizationId, id], onDelete: Restrict)
   createdAt      DateTime     @default(now())
   jobs           Job[]
+  shares         QuotationShare[]
   @@unique([organizationId, number])
   @@unique([organizationId, id])
   @@index([organizationId, createdAt])
@@ -508,6 +509,7 @@ model MessageLog {
   id             String   @id @default(cuid())
   organizationId String
   jobId          String?
+  quotationId    String?                   // quotation sent on WhatsApp (send limits per quotation)
   channel        String   @db.VarChar(20)  // "whatsapp"
   recipient      String   @db.VarChar(32)  // E.164 number
   status         String   @db.VarChar(20)  // SENT | FAILED
@@ -516,6 +518,9 @@ model MessageLog {
   createdAt      DateTime @default(now())
   @@index([organizationId, createdAt])
   @@index([jobId])
+  @@index([quotationId, createdAt])
+  @@index([recipient, createdAt])
+  @@index([channel, createdAt])
 }
 
 // ---------- Inventory (docs/architecture/16-inventory.md) ----------
@@ -777,4 +782,26 @@ model StockCountLine {
   count          StockCount    @relation(fields: [organizationId, countId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
   item           InventoryItem @relation(fields: [organizationId, itemId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
   @@unique([organizationId, countId, itemId])
+}
+
+// ---------- Quotation share links (WhatsApp) ----------
+// Public "view / download PDF" link sent to a customer. Only the sha256 of the random token is stored.
+// A link belongs to ONE revision: valid while the quotation is FINALISED at that same revision, not
+// expired (30 days) and not switched off. Looked up by hash only; everything else via tenantDb.
+
+model QuotationShare {
+  id             String    @id @default(cuid())
+  organizationId String
+  quotationId    String
+  revision       Int
+  tokenHash      String    @unique @db.Char(64)
+  createdById    String
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  views          Int       @default(0)
+  lastViewedAt   DateTime?
+  quotation      Quotation @relation(fields: [organizationId, quotationId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt      DateTime  @default(now())
+  @@unique([organizationId, id])
+  @@index([organizationId, quotationId])
 }

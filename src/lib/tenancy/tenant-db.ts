@@ -33,6 +33,7 @@ export const TENANT_MODELS = new Set<Prisma.ModelName>([
   "JobMaterial",
   "StockCount",
   "StockCountLine",
+  "QuotationShare",
 ]);
 
 /** Platform-wide reference data a unit may read but never write through tenantDb. */

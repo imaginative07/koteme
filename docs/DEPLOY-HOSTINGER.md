@@ -36,3 +36,8 @@ Production refuses to start an email send without `SMTP_URL`, so sign-ups need i
   `payment.authorized`, `payment.captured`, `order.paid`.
 - Daily job (cron): `npx tsx scripts/jobs/roll-credit-periods.ts`.
 - Daily job (cron, e.g. 08:00 IST): `npx tsx scripts/jobs/inventory-low-stock.ts` — low-stock email to unit owners (at most one per unit per day).
+
+## Quotation WhatsApp links
+- `APP_URL` must be the public HTTPS address: quotation links sent on WhatsApp are `APP_URL/s/<token>` and open without login.
+- Automatic sending uses `ULTRAMSG_INSTANCE_ID` / `ULTRAMSG_TOKEN`; `WHATSAPP_PLATFORM_DAILY_LIMIT` caps all units together (default 1000/day).
+- Set `CLIENT_IP_HEADER` (or `TRUSTED_PROXY_HOPS`) so per-visitor limits on public links see real IPs.

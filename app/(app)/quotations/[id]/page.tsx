@@ -6,6 +6,10 @@ import { builderOptions } from "@/modules/quotations/options";
 import { previewFinalise, type QuotationDoc } from "@/modules/quotations/service";
 import { QuoteBuilder } from "@/components/quotations/builder";
 import { cancelAction, deleteDraftAction, duplicateAction, emailQuotationAction, finaliseAction, reviseAction } from "../actions";
+import { autoSendAction, prepareWhatsAppAction, revokeShareAction } from "../share-actions";
+import { SendPanel } from "@/components/quotations/send-panel";
+import { listShareLinks } from "@/modules/quotations/share";
+import { toE164, ultraMsgFromEnv } from "@/lib/notify/whatsapp";
 
 /** The server enforces the 24 h window again on cancel; this only decides whether to show the button. */
 function withinCancelWindow(finalisedAt: Date | null): boolean {
@@ -18,7 +22,7 @@ export default async function QuotationPage({ params, searchParams }: { params: 
   const { id } = await params;
   const { error, sent } = await searchParams;
   const { db, organization, role, user } = await requireTenant();
-  const q = await db.quotation.findFirst({ where: { id }, include: { customer: { select: { companyName: true, email: true } } } });
+  const q = await db.quotation.findFirst({ where: { id }, include: { customer: { select: { companyName: true, email: true, contactPerson: true, whatsapp: true, mobile: true } } } });
   if (!q) notFound();
   const doc = q.itemsJson as unknown as QuotationDoc;
   const hidden = (
@@ -44,6 +48,19 @@ export default async function QuotationPage({ params, searchParams }: { params: 
         {/* PDF route handler: plain link (new tab, no client navigation) is intended */}
         <a href={`/quotations/${q.id}/pdf`} target="_blank" rel="noopener" className="underline">Open PDF</a>
       </p>
+
+      {q.status === "FINALISED" && q.number && (
+        <SendPanel
+          quotationId={q.id}
+          number={q.number}
+          customer={q.customer?.contactPerson || q.customer?.companyName || null}
+          hasNumber={!!(toE164(q.customer?.whatsapp) ?? toE164(q.customer?.mobile))}
+          autoAvailable={ultraMsgFromEnv().configured()}
+          prepare={prepareWhatsAppAction}
+          auto={autoSendAction}
+        />
+      )}
+      {q.status !== "DRAFT" && <ShareLinks quotationId={q.id} organizationId={organization.id} userId={user.id} />}
 
       {q.status === "DRAFT" ? (
         <>
@@ -82,7 +99,11 @@ export default async function QuotationPage({ params, searchParams }: { params: 
                 <button className="rounded-md border px-3 py-1.5 text-sm">Email PDF</button>
               </form>
             )}
-            {canCancel && <form action={cancelAction}>{hidden}<button className="rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-700">Cancel (refund credit)</button></form>}
+            {canCancel && (
+              <form action={cancelAction} className="flex items-center gap-2">{hidden}<button className="rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-700">Cancel (refund credit)</button>
+                <span className="text-xs text-neutral-500">Its WhatsApp links stop working; a PDF already sent stays in the customer&apos;s chat.</span>
+              </form>
+            )}
           </div>
           <div className="mt-6 space-y-4">
             {doc.items.map((item, i) => (
@@ -144,5 +165,33 @@ async function FinaliseBar({ id, actor, hidden }: { id: string; actor: { userId:
       <button className="rounded-md bg-green-700 px-4 py-2 text-sm text-white" disabled={p.cost > p.balance}>Finalise</button>
       <span className="text-xs text-neutral-500">Save your changes first; finalising re-prices the saved version.</span>
     </form>
+  );
+}
+
+/** Links sent for this quotation, with views and a switch-off button. */
+async function ShareLinks({ quotationId, organizationId, userId }: { quotationId: string; organizationId: string; userId: string }) {
+  const links = await listShareLinks({ userId, organizationId }, quotationId);
+  if (!links.length) return null;
+  const d = (v: Date) => v.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+  return (
+    <details className="mt-3 rounded-lg border border-neutral-200 bg-white px-4 py-2 text-sm">
+      <summary className="cursor-pointer text-neutral-700">Links sent ({links.filter((l) => l.active).length} active) — anyone with a link can open the PDF</summary>
+      <ul className="mt-2 divide-y divide-neutral-100">
+        {links.map((l) => (
+          <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+            <span>
+              Sent {d(l.createdAt)} · revision {l.revision} · {l.views} view{l.views === 1 ? "" : "s"}{l.lastViewedAt ? ` (last ${d(l.lastViewedAt)})` : ""} ·{" "}
+              {l.active ? <span className="text-green-700">works until {d(l.expiresAt)}</span> : <span className="text-neutral-500">off</span>}
+            </span>
+            {l.active && (
+              <form action={revokeShareAction}>
+                <input type="hidden" name="quotationId" value={quotationId} /><input type="hidden" name="shareId" value={l.id} />
+                <button className="text-xs text-red-700 underline">Switch off</button>
+              </form>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

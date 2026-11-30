@@ -1,6 +1,6 @@
 "use server";
 
-import { headers } from "next/headers";
+import { clientIp } from "@/lib/client-ip";
 import { redirect } from "next/navigation";
 import { AuthError } from "next-auth";
 import { signIn, signOut } from "@/lib/auth/auth";
@@ -17,18 +17,6 @@ import type { FormState } from "@/components/ui/form";
  *   (the one our own proxy appended), never the client-controlled leftmost entry.
  * With neither set (local dev), every request shares one bucket.
  */
-async function clientIp(): Promise<string> {
-  const h = await headers();
-  const trustedHeader = process.env.CLIENT_IP_HEADER;
-  if (trustedHeader) return h.get(trustedHeader)?.trim() || "unknown";
-  const hops = Number(process.env.TRUSTED_PROXY_HOPS ?? 0);
-  if (hops > 0) {
-    const chain = (h.get("x-forwarded-for") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-    return chain[chain.length - hops] ?? "unknown";
-  }
-  return "local";
-}
-
 const field = (form: FormData, name: string) => String(form.get(name) ?? "");
 
 export async function signupAction(_: FormState, form: FormData): Promise<FormState> {
