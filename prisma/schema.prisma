@@ -1,0 +1,509 @@
+// DRAFT target schema (plan stage). Not migrated anywhere yet.
+// See docs/architecture/06-target-schema.md for the mapping from legacy tables.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url               = env("DATABASE_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
+}
+
+// ---------- Identity & tenancy ----------
+
+enum PlatformRole {
+  NONE
+  ADMIN
+  SUPERADMIN
+}
+
+enum MemberRole {
+  OWNER
+  STAFF
+}
+
+enum OrgStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  SUSPENDED
+}
+
+model User {
+  id            String       @id @default(cuid())
+  email         String?      @unique  // null only for legacy duplicate accounts awaiting merge
+  legacyEmail   String?
+  needsMerge    Boolean      @default(false)
+  phone         String?      // not unique: legacy has duplicate mobiles
+  name          String
+  passwordHash  String?      // argon2/bcrypt; null until a legacy user first logs in
+  legacyPasswordWrapped String? // argon2id(legacy md5 hex); bare md5 is never stored. Cleared after first login
+  sessionVersion Int        @default(1) // in the JWT; bump to revoke every session of this user
+  onboardedAt   DateTime?   // set when the printing unit is created (onboarding lock target)
+  emailVerified DateTime?
+  image         String?
+  accounts      Account[]
+  platformRole  PlatformRole @default(NONE)
+  legacyUserId  Int?         // users.id / staff.id / admin.id from old DB (set by the import)
+  legacySource  String?      // "users" | "staff" | "admin"
+  adminAccess   Json?        // platform ADMIN only: areas they may view, e.g. ["units","billing"] (SUPERADMIN sees all)
+  memberships   Membership[]
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+}
+
+// One Organization = one printing unit (the tenant). Created at sign-up.
+model Organization {
+  id           String       @id @default(cuid())
+  status       OrgStatus    @default(PENDING_VERIFICATION)
+  name         String       // printing unit name entered at sign-up
+  address      String?
+  city         String?
+  state        String?
+  gstin        String?
+  phone        String?      // contact number shown on quotations (legacy users.mobile)
+  altPhone     String?      // alternate number (legacy users.alternate_number)
+  whatsappOnStatus Boolean  @default(true)
+  spamAt       DateTime?    // marked as spam by the superadmin: suspended and left out of platform figures // WhatsApp the customer when a job's work status changes (legacy behaviour)
+  logoUrl      String?
+  termsText    String?      @db.Text
+  trialEndsAt  DateTime?
+  planId       String?      // current plan (Free units have no Subscription row)
+  plan         Plan?        @relation(fields: [planId], references: [id])
+  monthlyCredits Int        @default(0) // expiring allowance; spent FIRST
+  bonusCredits   Int        @default(0) // ADMIN_ADJUST / MIGRATION; never expire
+  currentPeriodStart DateTime?          // start of current monthly grant period (every plan, incl. Free)
+  quotationSeq   Int        @default(0) // last quotation number issued (incremented under the org row lock)
+  legacyUserId Int?         @unique
+  isArchive    Boolean      @default(false) // holds orphaned legacy data (owner: "don't delete anything")
+  slug         String?      @unique         // public quote widget URL
+  members      Membership[]
+  customers    Customer[]
+  quotations   Quotation[]
+  subscriptions Subscription[]
+  priceItems   PriceItem[]
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}
+
+model Membership {
+  id             String       @id @default(cuid())
+  userId         String
+  organizationId String
+  role           MemberRole
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  @@unique([userId, organizationId])
+  @@index([organizationId])
+}
+
+// ---------- Billing (admin-entered) ----------
+
+// Created and edited by SUPERADMIN only. Seeded with Free / Pro / Max
+// (docs/architecture/08-plans-and-credits.md). Editing a plan affects the NEXT credit grant,
+// never credits already granted.
+model Plan {
+  id              String   @id @default(cuid())
+  code            String   @unique   // "free" | "pro" | "max" | custom
+  name            String
+  priceInr        Decimal  @db.Decimal(12, 2)   // 0 for Free
+  periodDays      Int                           // billing period, e.g. 30 or 365
+  creditsPerMonth Int                           // credits granted every 30 days of the period
+  maxStaff        Int                           // staff seats (owner not counted)
+  aiMessagesPerMonth Int     @default(0)         // chatbot user messages per month; seed Free 50 / Pro 1000 / Max 5000
+  publicWidget    Boolean  @default(false)      // public quote chatbot for the unit's customers
+  publicAiMessagesPerMonth Int @default(0)      // SEPARATE quota for the public widget; seed Pro 300 / Max 1500
+  features        Json?                         // display bullets / feature flags
+  isFree          Boolean  @default(false)
+  isDefault       Boolean  @default(false)      // plan given at sign-up (Free)
+  sortOrder       Int      @default(0)
+  imageUrl        String?
+  active          Boolean  @default(true)
+  coupons         Coupon[]
+  subscriptions   Subscription[]
+  organizations   Organization[]
+  legacyPlanId    Int?
+}
+
+enum CreditReason {
+  PLAN_GRANT       // monthly allowance from the plan
+  QUOTATION        // -createCost when a new quotation is finalised
+  QUOTATION_REVISION // -revisionCost for a paid revision (free revisions write a 0 row for audit)
+  QUOTATION_REFUND // +1 when a finalised quotation is cancelled within 24h
+  ADMIN_ADJUST     // superadmin manual top-up / correction
+  EXPIRY           // unused allowance removed at period end
+  MIGRATION        // opening balance from legacy import
+}
+
+// Append-only. Balances cached in Organization.monthlyCredits / bonusCredits, updated in the
+// same transaction with SELECT ... FOR UPDATE on the org row. Debits take monthly first.
+model CreditLedger {
+  id             String       @id @default(cuid())
+  organizationId String
+  delta          Int          // = monthlyDelta + bonusDelta
+  monthlyDelta   Int          @default(0)
+  bonusDelta     Int          @default(0)
+  reason         CreditReason
+  bucket         String       // "MONTHLY" | "BONUS" | "MIXED"
+  quotationId    String?      // set on QUOTATION / QUOTATION_REFUND rows
+  revision       Int?         // REQUIRED when reason is QUOTATION / QUOTATION_REVISION / QUOTATION_REFUND (NULLs bypass the unique):
+                               // enforced in code + raw-SQL CHECK (reason NOT IN ('QUOTATION','QUOTATION_REVISION','QUOTATION_REFUND') OR (quotationId IS NOT NULL AND revision IS NOT NULL))
+  periodStart    DateTime?    // set on PLAN_GRANT / EXPIRY rows
+  subscriptionId String?
+  requestId      String?      @unique // idempotency for superadmin adjustments
+  note           String?
+  createdById    String?
+  createdAt      DateTime     @default(now())
+  @@unique([quotationId, revision, reason])        // one debit + at most one refund per revision
+  @@unique([organizationId, reason, periodStart])  // one grant + one expiry per period (MySQL: NULLs distinct, fine for other reasons)
+  @@index([organizationId, createdAt])
+}
+
+model Coupon {
+  id          String   @id @default(cuid())
+  code        String   @unique // upper-case
+  name        String
+  active      Boolean  @default(true)
+  maxRedemptions Int?
+  redemptions Int      @default(0) // counted at activation
+  discountPct Decimal  @db.Decimal(5, 2)
+  validFrom   DateTime @db.Date
+  validTo     DateTime @db.Date
+  planId      String
+  plan        Plan     @relation(fields: [planId], references: [id])
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  SUPERSEDED // a newer checkout replaced it; a late capture still activates it
+}
+
+model Subscription {
+  id             String        @id @default(cuid())
+  organizationId String
+  planId         String
+  startsAt       DateTime
+  endsAt         DateTime
+  baseAmount     Decimal       @db.Decimal(12, 2)
+  discountAmount Decimal       @db.Decimal(12, 2)
+  gstAmount      Decimal       @db.Decimal(12, 2)
+  totalAmount    Decimal       @db.Decimal(12, 2)
+  couponCode     String?
+  couponId       String?
+  periodDays     Int           @default(0) // snapshot of plan.periodDays at purchase
+  creditsPerMonth Int          @default(0) // snapshot of plan.creditsPerMonth at purchase
+  provider       String        @default("razorpay")
+  providerOrderId String?      @unique   // Razorpay order_id
+  providerTxnId  String?       @unique   // Razorpay payment_id (legacy: PayU txn id)
+  grantedByAdmin Boolean       @default(false) // e.g. goodwill Pro for migrated units
+  paidAt         DateTime?     // set at activation (earnings month)
+  status         PaymentStatus @default(PENDING)
+  legacyId       Int?
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  plan           Plan          @relation(fields: [planId], references: [id])
+  createdAt      DateTime      @default(now())
+  @@index([organizationId, endsAt])
+}
+
+// ---------- Customers & quotations ----------
+
+model Customer {
+  id             String       @id @default(cuid())
+  // @@unique([organizationId, id]) below lets Job/Quotation use a composite FK, so a row can
+  // only point at a customer of the SAME organization (cross-tenant link impossible in the DB).
+  organizationId String
+  companyName    String
+  contactPerson  String?
+  mobile         String?
+  whatsapp       String?
+  email          String?
+  address        String?
+  deletedAt      DateTime?
+  createdAt      DateTime     @default(now())
+  legacyId       Int?
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  quotations     Quotation[]
+  jobs           Job[]
+  @@unique([organizationId, id])
+  @@index([organizationId])
+}
+
+enum WorkStatus {
+  PENDING    // legacy 0
+  ONGOING    // legacy 1
+  COMPLETED  // legacy 2
+  DELIVERED  // legacy 3
+}
+
+// Legacy `customers` table is really a job/order register (job, qty, amount, paid, balance,
+// delivery date, work status). Split: Customer (deduped) + Job (one per legacy row).
+model Job {
+  id             String     @id @default(cuid())
+  organizationId String
+  customerId     String
+  quotationId    String?
+  title          String     // legacy `job`
+  description    String?    @db.Text
+  quantity       Int?
+  amount         Decimal?   @db.Decimal(12, 2)
+  paid           Decimal?   @db.Decimal(12, 2)
+  balance        Decimal?   @db.Decimal(12, 2)
+  orderDate      DateTime?  @db.Date
+  deliveryDate   DateTime?  @db.Date
+  workStatus     WorkStatus @default(PENDING)
+  deletedAt      DateTime?
+  legacyId       Int?
+  payments       JobPayment[]
+  customer       Customer   @relation(fields: [organizationId, customerId], references: [organizationId, id], onDelete: Restrict)
+  quotation      Quotation? @relation(fields: [organizationId, quotationId], references: [organizationId, id], onDelete: Restrict)
+  createdAt      DateTime   @default(now())
+  @@index([organizationId, workStatus])
+}
+
+model Quotation {
+  id             String       @id @default(cuid())
+  organizationId String
+  customerId     String?
+  number         String?      // Q-<YYYY>-<seq>, assigned at first finalise; null for never-finalised drafts
+  status         String       @default("DRAFT") // DRAFT | FINALISED | CANCELLED (final) — docs/architecture/14
+  freeRevisionsUsed Int       @default(0)
+  cancelledAt    DateTime?
+  version        Int          @default(1) // bumped by EVERY write; forms carry it (no lost updates)
+  finalisedAt    DateTime?
+  revision       Int          @default(1) // editing a FINALISED quotation opens revision+1 (credit rule: see 08)
+  firstFinalisedAt DateTime?              // start of the free-revision window
+  legacyFreeRevisionUsed Boolean @default(false)
+  legacyId       Int?
+  subtotal       Decimal      @db.Decimal(12, 2)
+  taxAmount      Decimal      @db.Decimal(12, 2)
+  total          Decimal      @db.Decimal(12, 2)
+  itemsJson      Json         // snapshot of specs + computed lines (legacy serialized data converted)
+  createdById    String?
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  customer       Customer?    @relation(fields: [organizationId, customerId], references: [organizationId, id], onDelete: Restrict)
+  createdAt      DateTime     @default(now())
+  jobs           Job[]
+  @@unique([organizationId, number])
+  @@unique([organizationId, id])
+  @@index([organizationId, createdAt])
+}
+
+// ---------- Price masters ----------
+// One generic table for all 24 legacy price/catalogue tables (registry:
+// src/modules/price-masters/registry.ts; decision: docs/architecture/12-price-masters.md).
+// organizationId NULL = global row set by SUPERADMIN only (legacy userId = 1). A unit row with
+// baseId = a global row is that unit's private OVERRIDE; a unit row without baseId is a private
+// ADDITION. Only the owning unit ever sees its rows.
+// orgKey must equal COALESCE(organizationId,'GLOBAL') (CHECK in raw SQL) so the unique key also
+// stops duplicate GLOBAL rows (NULLs are distinct in MySQL unique indexes).
+
+model PriceItem {
+  id             String      @id @default(cuid())
+  organizationId String?
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  orgKey         String      @map("org_key") @db.VarChar(191)
+  table          String      @db.VarChar(40)   // registry key = legacy table name, e.g. "paper_gsm"
+  naturalKey     String      @db.VarChar(191)  // normalised key fields, e.g. "18x23|maplitho|65"
+  baseId         String?
+  base           PriceItem?  @relation("PriceOverride", fields: [baseId], references: [id], onDelete: Restrict, onUpdate: Restrict) // service unlinks overrides before deleting a global row (MariaDB forbids CHECKs on columns changed by FK actions)
+  overrides      PriceItem[] @relation("PriceOverride")
+  data           Json                          // validated by the registry's per-table schema
+  legacyIds      Json?                         // legacy row ids merged into this row (traceability)
+  updatedById    String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  @@unique([orgKey, table, naturalKey])
+  @@index([table, organizationId])
+  @@index([baseId])
+}
+
+// ---------- Platform settings (superadmin) ----------
+
+// key/value toggles, e.g. "signup.smsOtp" = false (owner: off for now, superadmin can enable)
+model PlatformSetting {
+  key       String   @id
+  value     Json
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+}
+
+// ---------- AI chatbot (docs/architecture/10-ai-chatbot.md) ----------
+
+model AiProvider {
+  id              String   @id @default(cuid())
+  organizationId  String?  // null = platform key set by SUPERADMIN; org key = bring-your-own (later)
+  provider        String   // "anthropic" | "openai" | "google"
+  label           String
+  model           String   // e.g. "claude-opus-5-5"
+  apiKeyEncrypted String   @db.Text // AES-256-GCM, key in env AI_KEY_ENCRYPTION_KEY
+  apiKeyLast4     String
+  keyVersion      Int      @default(1) // which master key encrypted it (rotation); random 12-byte IV per encryption, row id as AAD
+  settings        Json?    // effort, max steps, etc.
+  enabled         Boolean  @default(true)
+  isDefault       Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Conversation {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String?  // null for public widget visitors
+  surface        String   // "app" | "public"
+  quoteSpec      Json?    // interview state: {field: {value, source: "user_chip"|"user_text"|"assistant_default", turnId}}
+  specConfirmedAt DateTime? // set ONLY by the UI "Confirm details" button endpoint; reset on any spec change
+  tokenBudgetUsed Int      @default(0) // per-conversation cap (public widget)
+  title          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  messages       ConversationMessage[]
+  @@unique([organizationId, id])
+  @@index([organizationId, updatedAt])
+}
+
+model ConversationMessage {
+  id             String       @id @default(cuid())
+  organizationId String       // denormalised so tenancy filter applies directly
+  conversationId String
+  role           String       // "user" | "assistant" | "tool"
+  content        Json         // provider-neutral blocks (text, tool_call, tool_result)
+  createdAt      DateTime     @default(now())
+  conversation   Conversation @relation(fields: [organizationId, conversationId], references: [organizationId, id], onDelete: Cascade)
+  @@index([organizationId, conversationId, createdAt])
+}
+
+model AiUsage {
+  id             String   @id @default(cuid())
+  organizationId String
+  providerId     String
+  model          String
+  inputTokens    Int
+  outputTokens   Int
+  cacheReadTokens Int     @default(0)
+  countsAsMessage Boolean @default(false)
+  createdAt      DateTime @default(now())
+  @@index([organizationId, createdAt])
+}
+
+model QuoteRequest {
+  id             String   @id @default(cuid())
+  organizationId String
+  conversationId String
+  quotationId    String?
+  contactName    String
+  contactPhone   String?
+  contactEmail   String?
+  status         String   @default("NEW") // NEW | QUOTED | CLOSED
+  createdAt      DateTime @default(now())
+  @@index([organizationId, status])
+}
+
+// ---------- Auth.js adapter (docs/architecture/11-authentication.md) ----------
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String  // "google"
+  providerAccountId String  // Google "sub"
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+  @@unique([identifier, token])
+}
+
+// Staff invite; accepted with Google (email must match) or by setting a password.
+model Invite {
+  id             String     @id @default(cuid())
+  organizationId String
+  email          String     // normalised (lower-case, trimmed)
+  role           MemberRole @default(STAFF)
+  tokenHash      String     @unique
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  invitedById    String
+  @@index([organizationId])
+}
+
+// Every quotation email sent (audit + database-backed sending limits; survives restarts and multiple servers).
+model EmailLog {
+  id             String   @id @default(cuid())
+  organizationId String
+  quotationId    String?
+  recipient      String   @db.VarChar(191) // lower-cased
+  sentById       String?
+  createdAt      DateTime @default(now())
+  @@index([organizationId, createdAt])
+  @@index([quotationId, createdAt])
+}
+
+// Unit logo bytes (PNG/JPEG ≤ 500 KB, validated on upload). Stored in the DB so every server instance has it.
+model OrganizationLogo {
+  organizationId String   @id
+  mime           String   @db.VarChar(20)
+  data           Bytes    @db.MediumBlob
+  updatedAt      DateTime @updatedAt
+}
+
+// Money received that needs a manual decision (refund) — shown to the superadmin.
+model PaymentIssue {
+  id             String    @id @default(cuid())
+  organizationId String
+  subscriptionId String?
+  paymentId      String    @unique
+  kind           String    // DUPLICATE_PAYMENT | SUPERSEDED_BY_UPGRADE | AMOUNT_MISMATCH | COUPON_REUSE | COUPON_OVER_LIMIT
+  amountPaise    Int
+  note           String?
+  createdAt      DateTime  @default(now())
+  resolvedAt     DateTime?
+  @@index([organizationId, createdAt])
+}
+
+/// Money received against a job (one row per payment; a negative amount corrects an earlier entry).
+/// Job.paid stays the running total; payments made before this log existed (legacy) have no rows.
+model JobPayment {
+  id             String   @id @default(cuid())
+  organizationId String
+  jobId          String
+  amount         Decimal  @db.Decimal(12, 2)
+  receivedAt     DateTime @default(now())
+  method         String?  @db.VarChar(20) // cash | upi | bank | cheque | other
+  note           String?  @db.VarChar(200)
+  createdById    String?
+  createdAt      DateTime @default(now())
+  job            Job      @relation(fields: [jobId], references: [id], onDelete: Restrict)
+  @@index([organizationId, receivedAt])
+  @@index([jobId])
+}
+
+/// Messages sent to a unit's customers (WhatsApp job status updates). Audit + daily limit.
+model MessageLog {
+  id             String   @id @default(cuid())
+  organizationId String
+  jobId          String?
+  channel        String   @db.VarChar(20)  // "whatsapp"
+  recipient      String   @db.VarChar(32)  // E.164 number
+  status         String   @db.VarChar(20)  // SENT | FAILED
+  error          String?  @db.VarChar(300)
+  sentById       String?
+  createdAt      DateTime @default(now())
+  @@index([organizationId, createdAt])
+  @@index([jobId])
+}

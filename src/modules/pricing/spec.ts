@@ -1,0 +1,68 @@
+import { z } from "zod";
+
+/**
+ * One quotation item as entered in the builder (or collected by the AI assistant's interview).
+ * Field meanings follow the legacy Estimate.php form.
+ */
+const size3 = z.enum(["Small", "Medium", "Large"]);
+
+export const itemSpecSchema = z
+  .object({
+    product: z.string().trim().min(1),
+    quantity: z.number().int().positive().max(10_000_000),
+    pagesInItem: z.number().int().min(1).max(5000).default(1),
+    itemSize: z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("standard"), value: z.string().regex(/^[^/]+\/\d+$/, "Standard size looks like 1/16") }),
+      z.object({ kind: z.literal("custom"), width: z.number().positive(), height: z.number().positive(), unit: z.enum(["mm", "inch"]) }),
+    ]),
+    printing: z.discriminatedUnion("kind", [
+      z.object({
+        kind: z.literal("offset"),
+        sheetSize: z.string().trim().min(1), // parent sheet, e.g. "23X36"
+        /** Optional: legacy offset jobs could be priced without paper (customer-supplied stock). */
+        paper: z.object({ quality: z.string().trim().min(1), gsm: z.number().positive() }).optional(),
+        pressSize: z.string().trim().min(1), // e.g. "18X23"
+        metpet: z.boolean().default(false),
+        colors: z.number().int().min(1).max(8).optional(),
+        sides: z.enum(["one", "both"]),
+        samePrinting: z.boolean(),
+      }),
+      z.object({
+        kind: z.literal("digital"),
+        sheetSize: z.string().trim().min(1), // digital sheet, e.g. "13X19"
+        item: z.string().trim().min(1), // digital_printing.printing_item
+        sides: z.enum(["one", "both"]),
+        /** Paper on a parent sheet. Required for "Only Printing"; when given for any digital job it is charged
+         *  (legacy always kept the paper line in the total — verified on 8/8 legacy digital jobs with paper). */
+        paper: z.object({ sheetSize: z.string().trim().min(1), quality: z.string().trim().min(1), gsm: z.number().positive() }).optional(),
+      }),
+    ]),
+    lamination: z.object({ type: z.string().trim().min(1), bothSides: z.boolean() }).optional(),
+    binding: z.object({ type: z.string().trim().min(1), size: z.enum(["small", "medium", "large"]) }).optional(),
+    coating: z.object({ type: z.string().trim().min(1), bothSides: z.boolean() }).optional(),
+    specialEffect: z.object({ type: z.string().trim().min(1), bothSides: z.boolean() }).optional(),
+    creasingLines: z.number().int().min(1).max(50).optional(),
+    punching: z.object({ size: size3, halfCut: z.boolean().default(false), quantity: z.number().int().positive().optional() }).optional(),
+    embossing: z.object({ dyeCharges: z.number().min(0).default(0) }).optional(),
+    pouch: z.object({ type: z.string().trim().min(1) }).optional(),
+    pasting: z.object({ table: z.enum(["pasting", "box_pasting"]), cardQuality: z.string().trim().min(1), size: size3 }).optional(),
+    grinding: z.boolean().optional(),
+    extras: z
+      .object({
+        designing: z.number().min(0).optional(),
+        handling: z.number().min(0).optional(),
+        miscellaneous: z.number().min(0).optional(),
+      })
+      .default({}),
+    serviceCharge: z.discriminatedUnion("kind", [
+      z.object({ kind: z.literal("percent"), value: z.number().min(0).max(1000) }),
+      z.object({ kind: z.literal("rupees"), value: z.number().min(0) }),
+    ]).optional(),
+  })
+  .superRefine((v, ctx) => {
+    if (v.printing.kind === "offset" && !v.printing.metpet && !v.printing.colors) {
+      ctx.addIssue({ code: "custom", path: ["printing", "colors"], message: "Choose the number of printing colours" });
+    }
+  });
+
+export type ItemSpec = z.infer<typeof itemSpecSchema>;

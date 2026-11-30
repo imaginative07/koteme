@@ -1,0 +1,190 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { prisma } from "@/lib/db/prisma";
+import { naturalKeyOf, parsePriceData, PRICE_TABLE_KEYS } from "@/modules/price-masters/registry";
+import {
+  deleteGlobal,
+  deleteUnitRow,
+  listEffective,
+  PriceError,
+  saveGlobal,
+  saveUnitRow,
+  type PlatformActor,
+  type UnitActor,
+} from "@/modules/price-masters/service";
+import { resetDb } from "../helpers";
+
+const SUPER: PlatformActor = { userId: "super", platformRole: "SUPERADMIN" };
+const paper = (price: string, quality = "Maplitho", gsm = 70) => ({
+  paper_quality: quality,
+  gsm_thickness: gsm,
+  gsm_price: price,
+  sheet_size: "18X23",
+  sheet_id: 2,
+  no_of_sheets: 0,
+});
+
+let A: UnitActor;
+let B: UnitActor;
+
+beforeEach(async () => {
+  await resetDb();
+  const a = await prisma.organization.create({ data: { name: "A" } });
+  const b = await prisma.organization.create({ data: { name: "B" } });
+  A = { userId: "ua", organizationId: a.id, role: "OWNER" };
+  B = { userId: "ub", organizationId: b.id, role: "OWNER" };
+});
+
+describe("registry", () => {
+  it("has all 24 legacy tables", () => {
+    expect(PRICE_TABLE_KEYS).toHaveLength(24);
+  });
+
+  it("validates fields, keeps money as exact strings, rejects unknown fields", () => {
+    const ok = parsePriceData("paper_gsm", paper("2.55"));
+    expect(ok).toEqual({ ok: true, data: expect.objectContaining({ gsm_price: "2.55", gsm_thickness: 70 }) });
+    expect(parsePriceData("paper_gsm", paper("-1")).ok).toBe(false);
+    expect(parsePriceData("paper_gsm", paper("1.234")).ok).toBe(false);
+    expect(parsePriceData("paper_gsm", { ...paper("1"), hack: 1 }).ok).toBe(false);
+    expect(parsePriceData("paper_gsm", { ...paper("1"), paper_quality: "" }).ok).toBe(false); // key field required
+  });
+
+  it("natural key ignores case and spacing", () => {
+    const a = parsePriceData("paper_gsm", paper("1", " maplitho ")) as { ok: true; data: Record<string, string | number | null> };
+    const b = parsePriceData("paper_gsm", paper("9", "MAPLITHO")) as { ok: true; data: Record<string, string | number | null> };
+    expect(naturalKeyOf("paper_gsm", a.data)).toBe(naturalKeyOf("paper_gsm", b.data));
+  });
+});
+
+describe("ownership rules", () => {
+  it("1. only the superadmin writes global rows", async () => {
+    await expect(saveGlobal({ userId: "x", platformRole: "ADMIN" }, "paper_gsm", paper("2"))).rejects.toBeInstanceOf(PriceError);
+    await expect(saveGlobal({ userId: "x", platformRole: "NONE" }, "paper_gsm", paper("2"))).rejects.toBeInstanceOf(PriceError);
+    await saveGlobal(SUPER, "paper_gsm", paper("2"));
+    await expect(saveGlobal(SUPER, "paper_gsm", paper("3"))).rejects.toThrow(/already exists/); // no duplicate global rows
+  });
+
+  it("2-3. units see globals by default; an override is private to that unit", async () => {
+    const g = await saveGlobal(SUPER, "paper_gsm", paper("2.00"));
+    const o = await saveUnitRow(A, "paper_gsm", paper("2.50"));
+    expect(o!.baseId).toBe(g!.id);
+
+    const effA = await listEffective(A.organizationId, "paper_gsm");
+    expect(effA).toEqual([expect.objectContaining({ source: "override", data: expect.objectContaining({ gsm_price: "2.50" }) })]);
+    const effB = await listEffective(B.organizationId, "paper_gsm");
+    expect(effB).toEqual([expect.objectContaining({ source: "global", data: expect.objectContaining({ gsm_price: "2.00" }) })]);
+  });
+
+  it("4. private additions are visible only to their unit", async () => {
+    await saveUnitRow(A, "paper_gsm", paper("5.00", "My Special"));
+    expect((await listEffective(A.organizationId, "paper_gsm")).map((r) => r.source)).toEqual(["private"]);
+    expect(await listEffective(B.organizationId, "paper_gsm")).toEqual([]);
+  });
+
+  it("5. reset to default removes the override and the global row applies again", async () => {
+    await saveGlobal(SUPER, "paper_gsm", paper("2.00"));
+    const o = await saveUnitRow(A, "paper_gsm", paper("2.50"));
+    await deleteUnitRow(A, o!.id);
+    expect(await listEffective(A.organizationId, "paper_gsm")).toEqual([
+      expect.objectContaining({ source: "global", data: expect.objectContaining({ gsm_price: "2.00" }) }),
+    ]);
+  });
+
+  it("6. a global change reaches units without an override; overrides keep their price and are flagged", async () => {
+    const g = await saveGlobal(SUPER, "paper_gsm", paper("2.00"));
+    await saveUnitRow(A, "paper_gsm", paper("2.50"));
+    await new Promise((r) => setTimeout(r, 5));
+    await saveGlobal(SUPER, "paper_gsm", paper("3.00"), g!.id);
+    const [a] = await listEffective(A.organizationId, "paper_gsm");
+    expect(a).toEqual(expect.objectContaining({ source: "override", globalChangedSinceOverride: true, data: expect.objectContaining({ gsm_price: "2.50" }) }));
+    expect(a.globalData).toEqual(expect.objectContaining({ gsm_price: "3.00" }));
+    const [b] = await listEffective(B.organizationId, "paper_gsm");
+    expect(b.data).toEqual(expect.objectContaining({ gsm_price: "3.00" }));
+  });
+
+  it("a unit cannot edit or delete a global row or another unit's row", async () => {
+    const g = await saveGlobal(SUPER, "paper_gsm", paper("2.00"));
+    const bRow = await saveUnitRow(B, "paper_gsm", paper("9.00", "B only"));
+    await expect(saveUnitRow(A, "paper_gsm", paper("1.00"), g!.id)).rejects.toBeInstanceOf(PriceError);
+    await expect(saveUnitRow(A, "paper_gsm", paper("1.00", "B only"), bRow!.id)).rejects.toBeInstanceOf(PriceError);
+    await expect(deleteUnitRow(A, g!.id)).rejects.toBeInstanceOf(PriceError);
+    await expect(deleteUnitRow(A, bRow!.id)).rejects.toBeInstanceOf(PriceError);
+    expect(await prisma.priceItem.count()).toBe(2);
+    expect((await prisma.priceItem.findUniqueOrThrow({ where: { id: g!.id } })).data).toEqual(expect.objectContaining({ gsm_price: "2.00" }));
+  });
+
+  it("staff cannot change prices", async () => {
+    await expect(saveUnitRow({ ...A, role: "STAFF" }, "paper_gsm", paper("1"))).rejects.toThrow(/owner/);
+  });
+
+  it("an override's key fields cannot be changed", async () => {
+    await saveGlobal(SUPER, "paper_gsm", paper("2.00"));
+    const o = await saveUnitRow(A, "paper_gsm", paper("2.50"));
+    await expect(saveUnitRow(A, "paper_gsm", paper("2.50", "Other"), o!.id)).rejects.toThrow(/key fields/);
+  });
+
+  it("saving the same key twice updates the unit's row instead of duplicating", async () => {
+    await saveUnitRow(A, "paper_gsm", paper("2.50"));
+    await saveUnitRow(A, "paper_gsm", paper("2.75"));
+    const rows = await listEffective(A.organizationId, "paper_gsm");
+    expect(rows).toHaveLength(1);
+    expect(rows[0].data.gsm_price).toBe("2.75");
+  });
+
+  it("deleting a global row keeps units' overrides as their private rows", async () => {
+    const g = await saveGlobal(SUPER, "paper_gsm", paper("2.00"));
+    await saveUnitRow(A, "paper_gsm", paper("2.50"));
+    await deleteGlobal(SUPER, g!.id);
+    expect(await listEffective(A.organizationId, "paper_gsm")).toEqual([
+      expect.objectContaining({ source: "private", data: expect.objectContaining({ gsm_price: "2.50" }) }),
+    ]);
+    expect(await listEffective(B.organizationId, "paper_gsm")).toEqual([]);
+  });
+
+  it("single-row tables: one global row, one override per unit", async () => {
+    const g = await saveGlobal(SUPER, "embossing", { min_qty: 1000, min_price: "500.00", price: "0.50" });
+    await expect(saveGlobal(SUPER, "embossing", { min_qty: 1, min_price: "1", price: "1" })).rejects.toThrow(/already exists/);
+    const o = await saveUnitRow(A, "embossing", { min_qty: 500, min_price: "400", price: "0.40" });
+    expect(o!.baseId).toBe(g!.id);
+  });
+
+  it("a superadmin cannot change the key of a global row that units have customised", async () => {
+    const g = await saveGlobal(SUPER, "paper_gsm", paper("2.00"));
+    await saveGlobal(SUPER, "paper_gsm", paper("2.10", "Maplitho", 72), g!.id); // no overrides yet: allowed
+    await saveUnitRow(A, "paper_gsm", paper("2.50", "Maplitho", 72));
+    await expect(saveGlobal(SUPER, "paper_gsm", paper("2.10", "Maplitho", 80), g!.id)).rejects.toThrow(/key fields/);
+    await saveGlobal(SUPER, "paper_gsm", paper("2.20", "Maplitho", 72), g!.id); // value change still fine
+  });
+
+  it("required price fields cannot be blank in any row", async () => {
+    await saveGlobal(SUPER, "paper_gsm", paper("2.00"));
+    await expect(saveUnitRow(A, "paper_gsm", { ...paper("1"), gsm_price: "" })).rejects.toThrow(/required/i);
+    await expect(saveGlobal(SUPER, "paper_gsm", { ...paper("1", "X"), gsm_price: null })).rejects.toThrow(/required/i);
+    expect((await listEffective(A.organizationId, "paper_gsm"))[0].source).toBe("global");
+  });
+
+  it("keys differing only by accent or case are separate rows (binary collation)", async () => {
+    await saveUnitRow(A, "gsm_prices", { paper_quality: "matt", paper_price_per_kg: "50" });
+    await saveUnitRow(A, "gsm_prices", { paper_quality: "mätt", paper_price_per_kg: "60" });
+    const rows = await listEffective(A.organizationId, "gsm_prices");
+    expect(rows.map((r) => [r.data.paper_quality, r.data.paper_price_per_kg])).toEqual([["matt", "50"], ["mätt", "60"]]);
+  });
+
+  it("two simultaneous first saves of the same key both succeed and leave one row", async () => {
+    const results = await Promise.allSettled([
+      saveUnitRow(A, "gsm_prices", { paper_quality: "Kraft", paper_price_per_kg: "50" }),
+      saveUnitRow(A, "gsm_prices", { paper_quality: "Kraft", paper_price_per_kg: "55" }),
+    ]);
+    expect(results.every((r) => r.status === "fulfilled")).toBe(true);
+    expect(await prisma.priceItem.count({ where: { organizationId: A.organizationId } })).toBe(1);
+  });
+
+  it("the database refuses a global row with a base and a mismatched org_key", async () => {
+    const g = await saveGlobal(SUPER, "paper_gsm", paper("2.00"));
+    await expect(
+      prisma.priceItem.create({ data: { table: "paper_gsm", orgKey: "GLOBAL", naturalKey: "x", data: {}, baseId: g!.id } }),
+    ).rejects.toThrow();
+    await expect(
+      prisma.priceItem.create({ data: { table: "paper_gsm", orgKey: "GLOBAL", organizationId: A.organizationId, naturalKey: "y", data: {} } }),
+    ).rejects.toThrow();
+  });
+});

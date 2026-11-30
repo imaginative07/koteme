@@ -1,0 +1,9162 @@
+{
+"sheet": [
+{
+"id": 2,
+"userId": 1,
+"data": {
+"sheet_size": "18X23",
+"sheet_width": "17.50",
+"sheet_height": "22.50",
+"sheet_area": "267096.00",
+"paper_type": "1",
+"status": "0"
+}
+},
+{
+"id": 3,
+"userId": 1,
+"data": {
+"sheet_size": "23X36",
+"sheet_width": "22.50",
+"sheet_height": "35.00",
+"sheet_area": "534192.00",
+"paper_type": "1",
+"status": "0"
+}
+},
+{
+"id": 5,
+"userId": 1,
+"data": {
+"sheet_size": "17X24",
+"sheet_width": "16.50",
+"sheet_height": "23.50",
+"sheet_area": "263225.00",
+"paper_type": "1",
+"status": "0"
+}
+},
+{
+"id": 7,
+"userId": 1,
+"data": {
+"sheet_size": "18X25",
+"sheet_width": "17.50",
+"sheet_height": "24.50",
+"sheet_area": "290322.00",
+"paper_type": "1",
+"status": "0"
+}
+},
+{
+"id": 8,
+"userId": 1,
+"data": {
+"sheet_size": "25X36",
+"sheet_width": "24.50",
+"sheet_height": "35.00",
+"sheet_area": "580644.00",
+"paper_type": "1",
+"status": "0"
+}
+},
+{
+"id": 11,
+"userId": 1,
+"data": {
+"sheet_size": "20X30",
+"sheet_width": "19.00",
+"sheet_height": "29.00",
+"sheet_area": "387096.00",
+"paper_type": "1",
+"status": "0"
+}
+},
+{
+"id": 12,
+"userId": 1,
+"data": {
+"sheet_size": "30X40",
+"sheet_width": "29.00",
+"sheet_height": "39.00",
+"sheet_area": "774192.00",
+"paper_type": "1",
+"status": "0"
+}
+},
+{
+"id": 15,
+"userId": 1,
+"data": {
+"sheet_size": "22X28",
+"sheet_width": "21.50",
+"sheet_height": "27.50",
+"sheet_area": "397419.00",
+"paper_type": "1",
+"status": "0"
+}
+},
+{
+"id": 16,
+"userId": 1,
+"data": {
+"sheet_size": "13X19",
+"sheet_width": "12.50",
+"sheet_height": "18.50",
+"sheet_area": "0.00",
+"paper_type": "1",
+"status": "2"
+}
+},
+{
+"id": 17,
+"userId": 1,
+"data": {
+"sheet_size": "28.3X40.1",
+"sheet_width": "27.30",
+"sheet_height": "39.00",
+"sheet_area": "0.00",
+"paper_type": "2",
+"status": "2"
+}
+},
+{
+"id": 18,
+"userId": 1,
+"data": {
+"sheet_size": "27.6X39.4",
+"sheet_width": "26.60",
+"sheet_height": "38.40",
+"sheet_area": "0.00",
+"paper_type": "2",
+"status": "2"
+}
+},
+{
+"id": 19,
+"userId": 1,
+"data": {
+"sheet_size": "28.3X39.8",
+"sheet_width": "27.30",
+"sheet_height": "38.80",
+"sheet_area": "0.00",
+"paper_type": "2",
+"status": "2"
+}
+},
+{
+"id": 20,
+"userId": 1,
+"data": {
+"sheet_size": "22X28",
+"sheet_width": "21.50",
+"sheet_height": "27.50",
+"sheet_area": "397419.00",
+"paper_type": "1",
+"status": "0"
+}
+},
+{
+"id": 22,
+"userId": 9,
+"data": {
+"sheet_size": "17X28",
+"sheet_width": "16.50",
+"sheet_height": "23.50",
+"sheet_area": "0.00",
+"paper_type": "2",
+"status": "0"
+}
+},
+{
+"id": 23,
+"userId": 9,
+"data": {
+"sheet_size": "45X36",
+"sheet_width": "22.50",
+"sheet_height": "35.00",
+"sheet_area": "0.00",
+"paper_type": "0",
+"status": "0"
+}
+},
+{
+"id": 24,
+"userId": 15,
+"data": {
+"sheet_size": "25X36",
+"sheet_width": "24.50",
+"sheet_height": "45.00",
+"sheet_area": "0.00",
+"paper_type": "0",
+"status": "0"
+}
+},
+{
+"id": 25,
+"userId": 3,
+"data": {
+"sheet_size": "31.5X41.5",
+"sheet_width": "30.00",
+"sheet_height": "40.00",
+"sheet_area": "0.00",
+"paper_type": "0",
+"status": "0"
+}
+},
+{
+"id": 27,
+"userId": 3,
+"data": {
+"sheet_size": "20X26",
+"sheet_width": "19.25",
+"sheet_height": "25.25",
+"sheet_area": "0.00",
+"paper_type": "0",
+"status": "0"
+}
+}
+],
+"size": [
+{
+"id": 1,
+"userId": 1,
+"data": {
+"item_size": "1/16",
+"item_area": "15540.00"
+}
+},
+{
+"id": 2,
+"userId": 1,
+"data": {
+"item_size": "1/12",
+"item_area": "22258.02"
+}
+},
+{
+"id": 3,
+"userId": 1,
+"data": {
+"item_size": "1/8",
+"item_area": "31080.00"
+}
+},
+{
+"id": 4,
+"userId": 1,
+"data": {
+"item_size": "1/10",
+"item_area": "26709.62"
+}
+},
+{
+"id": 5,
+"userId": 1,
+"data": {
+"item_size": "1/6",
+"item_area": "44516.04"
+}
+},
+{
+"id": 6,
+"userId": 1,
+"data": {
+"item_size": "1/5",
+"item_area": "53419.24"
+}
+},
+{
+"id": 7,
+"userId": 1,
+"data": {
+"item_size": "1/4",
+"item_area": "66774.06"
+}
+}
+],
+"product": [
+{
+"id": 1,
+"userId": 1,
+"data": {
+"item_name": "Buisness Cards",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 2,
+"userId": 1,
+"data": {
+"item_name": "Brochures",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 3,
+"userId": 1,
+"data": {
+"item_name": "Catalogs",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 4,
+"userId": 1,
+"data": {
+"item_name": "Letter Heads",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 5,
+"userId": 1,
+"data": {
+"item_name": "Bill Books",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 6,
+"userId": 1,
+"data": {
+"item_name": "Diaries",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 7,
+"userId": 1,
+"data": {
+"item_name": "Magazines",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 8,
+"userId": 1,
+"data": {
+"item_name": "Rigid Boxes",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 9,
+"userId": 1,
+"data": {
+"item_name": "Cartons",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "0"
+}
+},
+{
+"id": 10,
+"userId": 1,
+"data": {
+"item_name": "Note Pads",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 11,
+"userId": 1,
+"data": {
+"item_name": "Calendars",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 12,
+"userId": 1,
+"data": {
+"item_name": "Envelopes",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 13,
+"userId": 1,
+"data": {
+"item_name": "Flyers",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 14,
+"userId": 1,
+"data": {
+"item_name": "Labels",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 15,
+"userId": 1,
+"data": {
+"item_name": "Free Cards",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 19,
+"userId": 1,
+"data": {
+"item_name": "Paper Bags",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 24,
+"userId": 1,
+"data": {
+"item_name": "Invitation Cards",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 31,
+"userId": 1,
+"data": {
+"item_name": "Corrugated Box",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "0"
+}
+},
+{
+"id": 32,
+"userId": 1,
+"data": {
+"item_name": "Gift Item",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 33,
+"userId": 1,
+"data": {
+"item_name": "Books",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 34,
+"userId": 1,
+"data": {
+"item_name": "Receipt Books",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 35,
+"userId": 1,
+"data": {
+"item_name": "Debit Voucher Books",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 36,
+"userId": 1,
+"data": {
+"item_name": "Credit Voucher Books",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 37,
+"userId": 1,
+"data": {
+"item_name": "Estimation Books",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 38,
+"userId": 1,
+"data": {
+"item_name": "Thank You Cards",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 40,
+"userId": 1,
+"data": {
+"item_name": "CD/DVD Covers",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 41,
+"userId": 1,
+"data": {
+"item_name": "Greeting Cards",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 42,
+"userId": 1,
+"data": {
+"item_name": "Wrapping Papers",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 43,
+"userId": 1,
+"data": {
+"item_name": "Product Manual",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 44,
+"userId": 9,
+"data": {
+"item_name": "Annual Report",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 45,
+"userId": 1,
+"data": {
+"item_name": "Training Manual",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 46,
+"userId": 1,
+"data": {
+"item_name": "Dockets / Folders",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 47,
+"userId": 1,
+"data": {
+"item_name": "Project Reports",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 48,
+"userId": 1,
+"data": {
+"item_name": "Book Marks",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 49,
+"userId": 1,
+"data": {
+"item_name": "Bookmarks",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 50,
+"userId": 1,
+"data": {
+"item_name": "Documents",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 51,
+"userId": 1,
+"data": {
+"item_name": "Badges",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 52,
+"userId": 1,
+"data": {
+"item_name": "Admission Forms",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 53,
+"userId": 1,
+"data": {
+"item_name": "Report Cards",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 54,
+"userId": 1,
+"data": {
+"item_name": "Posters",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 55,
+"userId": 1,
+"data": {
+"item_name": "ID Cards",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 56,
+"userId": 1,
+"data": {
+"item_name": "Fee Receipts",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 57,
+"userId": 1,
+"data": {
+"item_name": "Certificates",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 58,
+"userId": 1,
+"data": {
+"item_name": "Gate Pass",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 60,
+"userId": 1,
+"data": {
+"item_name": "Post Cards",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 61,
+"userId": 1,
+"data": {
+"item_name": "Booklets",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 62,
+"userId": 1,
+"data": {
+"item_name": "Coasters",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 63,
+"userId": 1,
+"data": {
+"item_name": "Foot Mat",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 64,
+"userId": 1,
+"data": {
+"item_name": "Wedding Cards",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 65,
+"userId": 1,
+"data": {
+"item_name": "Mailers",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 66,
+"userId": 1,
+"data": {
+"item_name": "Ramzan Cards",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 67,
+"userId": 1,
+"data": {
+"item_name": "Ramzan Posters",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 68,
+"userId": 1,
+"data": {
+"item_name": "Presentation",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 69,
+"userId": 1,
+"data": {
+"item_name": "Visual Aids",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 70,
+"userId": 1,
+"data": {
+"item_name": "Packaging Boxes",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 71,
+"userId": 1,
+"data": {
+"item_name": "Rack Cards",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 72,
+"userId": 1,
+"data": {
+"item_name": "Pocket Calendars",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 73,
+"userId": 1,
+"data": {
+"item_name": "Danglers",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 74,
+"userId": 1,
+"data": {
+"item_name": "Menus",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 75,
+"userId": 1,
+"data": {
+"item_name": "Tariff Cards",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 76,
+"userId": 1,
+"data": {
+"item_name": "Bio Data",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 77,
+"userId": 1,
+"data": {
+"item_name": "Quotation / Estimation",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 78,
+"userId": 1,
+"data": {
+"item_name": "Playing Cards",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 79,
+"userId": 1,
+"data": {
+"item_name": "Tent Cards",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 80,
+"userId": 1,
+"data": {
+"item_name": "Stickers",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 81,
+"userId": 1,
+"data": {
+"item_name": "Labels",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 83,
+"userId": 1,
+"data": {
+"item_name": "Wrist Bands",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 84,
+"userId": 1,
+"data": {
+"item_name": "Non Woven Bags",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "0"
+}
+},
+{
+"id": 85,
+"userId": 1,
+"data": {
+"item_name": "Cheque Book Covers",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 86,
+"userId": 1,
+"data": {
+"item_name": "Hospital Files",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 87,
+"userId": 1,
+"data": {
+"item_name": "Patient Cards",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 88,
+"userId": 1,
+"data": {
+"item_name": "Case Summary Cards",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 89,
+"userId": 1,
+"data": {
+"item_name": "Do Not Disturb",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 90,
+"userId": 1,
+"data": {
+"item_name": "Tags",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 91,
+"userId": 1,
+"data": {
+"item_name": "Table Calendars",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 92,
+"userId": 1,
+"data": {
+"item_name": "Wall Calendars",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 93,
+"userId": 1,
+"data": {
+"item_name": "Sticky Notes",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 94,
+"userId": 1,
+"data": {
+"item_name": "Office Files",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 95,
+"userId": 1,
+"data": {
+"item_name": "Wobblers",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 96,
+"userId": 1,
+"data": {
+"item_name": "Gift Vouchers",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 97,
+"userId": 1,
+"data": {
+"item_name": "Discount Cards",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 98,
+"userId": 1,
+"data": {
+"item_name": "Luggage Tags",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 99,
+"userId": 1,
+"data": {
+"item_name": "CD/DVD Stickers",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 100,
+"userId": 1,
+"data": {
+"item_name": "Gift Boxes",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 101,
+"userId": 1,
+"data": {
+"item_name": "Table Mats",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 102,
+"userId": 1,
+"data": {
+"item_name": "Planners / Organisers",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 103,
+"userId": 1,
+"data": {
+"item_name": "Passport Holders",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 104,
+"userId": 1,
+"data": {
+"item_name": "Examination Pads",
+"page_status": "1",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 105,
+"userId": 1,
+"data": {
+"item_name": "Slam Books",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 106,
+"userId": 1,
+"data": {
+"item_name": "Birthday Invitations",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 107,
+"userId": 1,
+"data": {
+"item_name": "Rate Cards",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 108,
+"userId": 1,
+"data": {
+"item_name": "Door Hangers",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 109,
+"userId": 1,
+"data": {
+"item_name": "Boxes",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+},
+{
+"id": 110,
+"userId": 9,
+"data": {
+"item_name": "Gift Vouchers",
+"page_status": "0",
+"binding_status": "0",
+"upcoming": "1"
+}
+}
+],
+"printing": [
+{
+"id": 1,
+"userId": 1,
+"data": {
+"print_type": "Digital",
+"printing_val": "1"
+}
+},
+{
+"id": 2,
+"userId": 1,
+"data": {
+"print_type": "Offset Regular",
+"printing_val": "2"
+}
+},
+{
+"id": 4,
+"userId": 1,
+"data": {
+"print_type": "Offset Metpet",
+"printing_val": "4"
+}
+}
+],
+"paper_gsm": [
+{
+"id": 1,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "80",
+"gsm_price": "3.00",
+"sheet_size": "23x36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 2,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "85",
+"gsm_price": "3.40",
+"sheet_size": "23x36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 3,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "90",
+"gsm_price": "3.80",
+"sheet_size": "23x36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 4,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "100",
+"gsm_price": "4.00",
+"sheet_size": "23x36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 5,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "120",
+"gsm_price": "4.50",
+"sheet_size": "23x36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 6,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "130",
+"gsm_price": "5.00",
+"sheet_size": "23x36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 7,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "150",
+"gsm_price": "6.00",
+"sheet_size": "23X36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 8,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "170",
+"gsm_price": "6.80",
+"sheet_size": "23X36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 9,
+"userId": 1,
+"data": {
+"paper_quality": "Art Card",
+"gsm_thickness": "200",
+"gsm_price": "7.50",
+"sheet_size": "23X36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 10,
+"userId": 8,
+"data": {
+"paper_quality": "Art Card",
+"gsm_thickness": "220",
+"gsm_price": "8.00",
+"sheet_size": "23x36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 11,
+"userId": 1,
+"data": {
+"paper_quality": "Art Card",
+"gsm_thickness": "250",
+"gsm_price": "9.00",
+"sheet_size": "23x36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 12,
+"userId": 1,
+"data": {
+"paper_quality": "Art Card",
+"gsm_thickness": "300",
+"gsm_price": "10.00",
+"sheet_size": "23x36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 13,
+"userId": 1,
+"data": {
+"paper_quality": "Art Card",
+"gsm_thickness": "350",
+"gsm_price": "14.50",
+"sheet_size": "23x36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 14,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "80",
+"gsm_price": "3.00",
+"sheet_size": "25x36",
+"sheet_id": "8",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 15,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "90",
+"gsm_price": "3.90",
+"sheet_size": "25x36",
+"sheet_id": "8",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 16,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "100",
+"gsm_price": "4.00",
+"sheet_size": "25x36",
+"sheet_id": "8",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 17,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "120",
+"gsm_price": "5.00",
+"sheet_size": "25x36",
+"sheet_id": "8",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 18,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "150",
+"gsm_price": "7.00",
+"sheet_size": "25x36",
+"sheet_id": "8",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 19,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "170",
+"gsm_price": "8.00",
+"sheet_size": "25x36",
+"sheet_id": "8",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 20,
+"userId": 1,
+"data": {
+"paper_quality": "Art Card",
+"gsm_thickness": "200",
+"gsm_price": "9.00",
+"sheet_size": "25x36",
+"sheet_id": "8",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 21,
+"userId": 1,
+"data": {
+"paper_quality": "Art Card",
+"gsm_thickness": "220",
+"gsm_price": "10.00",
+"sheet_size": "25x36",
+"sheet_id": "8",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 22,
+"userId": 1,
+"data": {
+"paper_quality": "Art Card",
+"gsm_thickness": "250",
+"gsm_price": "10.00",
+"sheet_size": "25x36",
+"sheet_id": "8",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 23,
+"userId": 1,
+"data": {
+"paper_quality": "Art Card",
+"gsm_thickness": "300",
+"gsm_price": "13.00",
+"sheet_size": "25x36",
+"sheet_id": "8",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 24,
+"userId": 1,
+"data": {
+"paper_quality": "Art Card",
+"gsm_thickness": "350",
+"gsm_price": "15.00",
+"sheet_size": "25x36",
+"sheet_id": "8",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 25,
+"userId": 1,
+"data": {
+"paper_quality": "Matt Paper",
+"gsm_thickness": "80",
+"gsm_price": "3.00",
+"sheet_size": "23x36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 26,
+"userId": 1,
+"data": {
+"paper_quality": "Matt Paper",
+"gsm_thickness": "85",
+"gsm_price": "3.50",
+"sheet_size": "23x36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 27,
+"userId": 1,
+"data": {
+"paper_quality": "Matt Paper",
+"gsm_thickness": "90",
+"gsm_price": "4.00",
+"sheet_size": "23x36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 28,
+"userId": 1,
+"data": {
+"paper_quality": "Matt Paper",
+"gsm_thickness": "100",
+"gsm_price": "4.50",
+"sheet_size": "23x36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 29,
+"userId": 1,
+"data": {
+"paper_quality": "Matt Paper",
+"gsm_thickness": "120",
+"gsm_price": "4.80",
+"sheet_size": "23x36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 30,
+"userId": 1,
+"data": {
+"paper_quality": "Matt Paper",
+"gsm_thickness": "130",
+"gsm_price": "5.00",
+"sheet_size": "23x36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 31,
+"userId": 1,
+"data": {
+"paper_quality": "Matt Paper",
+"gsm_thickness": "150",
+"gsm_price": "6.00",
+"sheet_size": "23X36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 32,
+"userId": 1,
+"data": {
+"paper_quality": "Matt Card",
+"gsm_thickness": "170",
+"gsm_price": "7.00",
+"sheet_size": "23X36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 33,
+"userId": 1,
+"data": {
+"paper_quality": "Matt Card",
+"gsm_thickness": "200",
+"gsm_price": "8.00",
+"sheet_size": "23X36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 34,
+"userId": 1,
+"data": {
+"paper_quality": "Matt Card",
+"gsm_thickness": "220",
+"gsm_price": "8.50",
+"sheet_size": "23x36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 35,
+"userId": 1,
+"data": {
+"paper_quality": "Matt Card",
+"gsm_thickness": "250",
+"gsm_price": "9.00",
+"sheet_size": "23x36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 36,
+"userId": 1,
+"data": {
+"paper_quality": "Matt Card",
+"gsm_thickness": "300",
+"gsm_price": "12.00",
+"sheet_size": "23x36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 37,
+"userId": 1,
+"data": {
+"paper_quality": "Matt Card",
+"gsm_thickness": "350",
+"gsm_price": "14.00",
+"sheet_size": "23x36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 38,
+"userId": 1,
+"data": {
+"paper_quality": "Matt Paper",
+"gsm_thickness": "80",
+"gsm_price": "2.00",
+"sheet_size": "25x36",
+"sheet_id": "8",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 39,
+"userId": 1,
+"data": {
+"paper_quality": "Matt Paper",
+"gsm_thickness": "90",
+"gsm_price": "3.50",
+"sheet_size": "25x36",
+"sheet_id": "8",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 40,
+"userId": 1,
+"data": {
+"paper_quality": "Matt Paper",
+"gsm_thickness": "100",
+"gsm_price": "4.00",
+"sheet_size": "25x36",
+"sheet_id": "8",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 41,
+"userId": 1,
+"data": {
+"paper_quality": "Matt Paper",
+"gsm_thickness": "120",
+"gsm_price": "4.00",
+"sheet_size": "25x36",
+"sheet_id": "8",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 42,
+"userId": 1,
+"data": {
+"paper_quality": "Matt Paper",
+"gsm_thickness": "150",
+"gsm_price": "4.50",
+"sheet_size": "25x36",
+"sheet_id": "8",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 43,
+"userId": 1,
+"data": {
+"paper_quality": "Matt Paper",
+"gsm_thickness": "170",
+"gsm_price": "7.00",
+"sheet_size": "25x36",
+"sheet_id": "8",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 44,
+"userId": 1,
+"data": {
+"paper_quality": "Matt Card",
+"gsm_thickness": "200",
+"gsm_price": "8.00",
+"sheet_size": "25x36",
+"sheet_id": "8",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 45,
+"userId": 1,
+"data": {
+"paper_quality": "Matt Card",
+"gsm_thickness": "220",
+"gsm_price": "9.00",
+"sheet_size": "25x36",
+"sheet_id": "8",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 46,
+"userId": 1,
+"data": {
+"paper_quality": "Matt Card",
+"gsm_thickness": "250",
+"gsm_price": "11.00",
+"sheet_size": "25x36",
+"sheet_id": "8",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 47,
+"userId": 1,
+"data": {
+"paper_quality": "Matt Card",
+"gsm_thickness": "300",
+"gsm_price": "12.00",
+"sheet_size": "25x36",
+"sheet_id": "8",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 48,
+"userId": 1,
+"data": {
+"paper_quality": "Matt Card",
+"gsm_thickness": "350",
+"gsm_price": "10.00",
+"sheet_size": "25x36",
+"sheet_id": "8",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 51,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "60",
+"gsm_price": "1.00",
+"sheet_size": "18X23",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 52,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "65",
+"gsm_price": "2.55",
+"sheet_size": "18X23",
+"sheet_id": "2",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 53,
+"userId": 1,
+"data": {
+"paper_quality": "Executive Bond",
+"gsm_thickness": "70",
+"gsm_price": "3.00",
+"sheet_size": "17X24",
+"sheet_id": "5",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 54,
+"userId": 1,
+"data": {
+"paper_quality": "Excel Bond",
+"gsm_thickness": "70",
+"gsm_price": "3.00",
+"sheet_size": "17X24",
+"sheet_id": "5",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 55,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "80",
+"gsm_price": "10.00",
+"sheet_size": "18x25",
+"sheet_id": "7",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 56,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "85",
+"gsm_price": "2.00",
+"sheet_size": "18x25",
+"sheet_id": "7",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 57,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "90",
+"gsm_price": "2.00",
+"sheet_size": "18x25",
+"sheet_id": "7",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 58,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "100",
+"gsm_price": "2.50",
+"sheet_size": "18x25",
+"sheet_id": "7",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 59,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "120",
+"gsm_price": "2.80",
+"sheet_size": "18x25",
+"sheet_id": "7",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 60,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "130",
+"gsm_price": "3.50",
+"sheet_size": "18x25",
+"sheet_id": "7",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 61,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "150",
+"gsm_price": "3.80",
+"sheet_size": "18x25",
+"sheet_id": "7",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 62,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "170",
+"gsm_price": "4.30",
+"sheet_size": "18x25",
+"sheet_id": "7",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 63,
+"userId": 1,
+"data": {
+"paper_quality": "Art Card",
+"gsm_thickness": "200",
+"gsm_price": "5.00",
+"sheet_size": "18x25",
+"sheet_id": "7",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 64,
+"userId": 1,
+"data": {
+"paper_quality": "Art Card",
+"gsm_thickness": "220",
+"gsm_price": "5.50",
+"sheet_size": "18x25",
+"sheet_id": "7",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 65,
+"userId": 1,
+"data": {
+"paper_quality": "Art Card",
+"gsm_thickness": "250",
+"gsm_price": "6.00",
+"sheet_size": "18x25",
+"sheet_id": "7",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 66,
+"userId": 1,
+"data": {
+"paper_quality": "Art Card",
+"gsm_thickness": "300",
+"gsm_price": "7.00",
+"sheet_size": "18x25",
+"sheet_id": "7",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 67,
+"userId": 1,
+"data": {
+"paper_quality": "Art Card",
+"gsm_thickness": "350",
+"gsm_price": "7.50",
+"sheet_size": "18x25",
+"sheet_id": "7",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 68,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "80",
+"gsm_price": "2.80",
+"sheet_size": "20x30",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 69,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "85",
+"gsm_price": "3.40",
+"sheet_size": "20x30",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 70,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "90",
+"gsm_price": "3.80",
+"sheet_size": "20x30",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 71,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "100",
+"gsm_price": "4.00",
+"sheet_size": "20x30",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 72,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "120",
+"gsm_price": "4.50",
+"sheet_size": "20x30",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 73,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "130",
+"gsm_price": "5.00",
+"sheet_size": "20x30",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 74,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "150",
+"gsm_price": "6.00",
+"sheet_size": "20x30",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 75,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "170",
+"gsm_price": "6.80",
+"sheet_size": "20x30",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 76,
+"userId": 1,
+"data": {
+"paper_quality": "Art Card",
+"gsm_thickness": "200",
+"gsm_price": "7.50",
+"sheet_size": "20x30",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 77,
+"userId": 1,
+"data": {
+"paper_quality": "Art Card",
+"gsm_thickness": "220",
+"gsm_price": "8.00",
+"sheet_size": "20x30",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 78,
+"userId": 1,
+"data": {
+"paper_quality": "Art Card",
+"gsm_thickness": "250",
+"gsm_price": "9.00",
+"sheet_size": "20x30",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 79,
+"userId": 1,
+"data": {
+"paper_quality": "Art Card",
+"gsm_thickness": "300",
+"gsm_price": "10.00",
+"sheet_size": "20x30",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 80,
+"userId": 1,
+"data": {
+"paper_quality": "Art Card",
+"gsm_thickness": "350",
+"gsm_price": "14.00",
+"sheet_size": "20x30",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 87,
+"userId": 1,
+"data": {
+"paper_quality": "Executive Bond",
+"gsm_thickness": "100",
+"gsm_price": "5.00",
+"sheet_size": "17X24",
+"sheet_id": "5",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 88,
+"userId": 1,
+"data": {
+"paper_quality": "Excel Bond",
+"gsm_thickness": "100",
+"gsm_price": "4.80",
+"sheet_size": "17X24",
+"sheet_id": "5",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 90,
+"userId": 9,
+"data": {
+"paper_quality": "Art Card",
+"gsm_thickness": "200",
+"gsm_price": "14.00",
+"sheet_size": "23X36",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 91,
+"userId": 1,
+"data": {
+"paper_quality": "Art Card",
+"gsm_thickness": "200",
+"gsm_price": "13.00",
+"sheet_size": "20X36",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 92,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "60",
+"gsm_price": "2.00",
+"sheet_size": "25X36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 93,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "60",
+"gsm_price": "2.00",
+"sheet_size": "23X36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 94,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "52",
+"gsm_price": "2.00",
+"sheet_size": "23X36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 95,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "54",
+"gsm_price": "2.00",
+"sheet_size": "25X36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 96,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "58",
+"gsm_price": "2.00",
+"sheet_size": "25X36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 97,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "68",
+"gsm_price": "2.00",
+"sheet_size": "25X36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 98,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "68",
+"gsm_price": "2.00",
+"sheet_size": "23X36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 99,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "78",
+"gsm_price": "2.00",
+"sheet_size": "23X36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 100,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "90",
+"gsm_price": "2.00",
+"sheet_size": "23X36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 101,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "100",
+"gsm_price": "2.00",
+"sheet_size": "23X36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 102,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "120",
+"gsm_price": "2.00",
+"sheet_size": "23X36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 103,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "52",
+"gsm_price": "2.00",
+"sheet_size": "25X36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 104,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "54",
+"gsm_price": "2.00",
+"sheet_size": "23X36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 105,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "58",
+"gsm_price": "2.00",
+"sheet_size": "23X36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 106,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "78",
+"gsm_price": "2.00",
+"sheet_size": "25X36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 107,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "90",
+"gsm_price": "2.00",
+"sheet_size": "25X36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 108,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "100",
+"gsm_price": "1.00",
+"sheet_size": "25X36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 109,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "120",
+"gsm_price": "2.00",
+"sheet_size": "25X36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 110,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "65",
+"gsm_price": "2.55",
+"sheet_size": "18X23",
+"sheet_id": "2",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 111,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "80",
+"gsm_price": "2.00",
+"sheet_size": "23X36",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 112,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "52",
+"gsm_price": "2.00",
+"sheet_size": "18X23",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 113,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "52",
+"gsm_price": "2.00",
+"sheet_size": "17X27",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 114,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "52",
+"gsm_price": "2.00",
+"sheet_size": "20X30",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 115,
+"userId": 9,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "80",
+"gsm_price": "6.00",
+"sheet_size": "20x28",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 116,
+"userId": 9,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "80",
+"gsm_price": "4.00",
+"sheet_size": "23x36",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 117,
+"userId": 9,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "85",
+"gsm_price": "5.40",
+"sheet_size": "23x36",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 118,
+"userId": 3,
+"data": {
+"paper_quality": "Cyber xl",
+"gsm_thickness": "300",
+"gsm_price": "24.00",
+"sheet_size": "<div>31x41</div>",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 119,
+"userId": 3,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "300",
+"gsm_price": "5.00",
+"sheet_size": "23x36",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 120,
+"userId": 3,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "80",
+"gsm_price": "4.90",
+"sheet_size": "25X36",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 121,
+"userId": 15,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "82",
+"gsm_price": "800.00",
+"sheet_size": "22x28",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 122,
+"userId": 15,
+"data": {
+"paper_quality": "CyberXL",
+"gsm_thickness": "350",
+"gsm_price": "20.00",
+"sheet_size": "25x36",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 123,
+"userId": 15,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "90",
+"gsm_price": "4.00",
+"sheet_size": "23x36",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 124,
+"userId": 15,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "85",
+"gsm_price": "3.60",
+"sheet_size": "23x36",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 125,
+"userId": 15,
+"data": {
+"paper_quality": "Sticker",
+"gsm_thickness": "90",
+"gsm_price": "9.00",
+"sheet_size": "20X30",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 126,
+"userId": 15,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "300",
+"gsm_price": "20.00",
+"sheet_size": "23x36",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 127,
+"userId": 15,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "80",
+"gsm_price": "4.00",
+"sheet_size": "23x36",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 128,
+"userId": 15,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "100",
+"gsm_price": "5.00",
+"sheet_size": "25x36",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 129,
+"userId": 15,
+"data": {
+"paper_quality": "Matt Card",
+"gsm_thickness": "250",
+"gsm_price": "12.00",
+"sheet_size": "25x36",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 130,
+"userId": 46,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "90",
+"gsm_price": "5.00",
+"sheet_size": "23x36",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 131,
+"userId": 15,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "130",
+"gsm_price": "7.00",
+"sheet_size": "23x36",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 132,
+"userId": 3,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "130",
+"gsm_price": "9.50",
+"sheet_size": "23x36",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 133,
+"userId": 3,
+"data": {
+"paper_quality": "White Back Card",
+"gsm_thickness": "300",
+"gsm_price": "20.00",
+"sheet_size": "30x40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 134,
+"userId": 3,
+"data": {
+"paper_quality": "<div>Duplex Greyback</div>",
+"gsm_thickness": "300",
+"gsm_price": "12.50",
+"sheet_size": "23x36",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 135,
+"userId": 3,
+"data": {
+"paper_quality": "Duplex Whiteback<br>",
+"gsm_thickness": "300",
+"gsm_price": "20.00",
+"sheet_size": "31.5x41.5",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 136,
+"userId": 3,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "85",
+"gsm_price": "3.40",
+"sheet_size": "13x14",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 138,
+"userId": 3,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "85",
+"gsm_price": "3.40",
+"sheet_size": "55x50",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 139,
+"userId": 3,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "60",
+"gsm_price": "1.40",
+"sheet_size": "30x40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 140,
+"userId": 3,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "130",
+"gsm_price": "0.00",
+"sheet_size": "23x36",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 141,
+"userId": 3,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "170",
+"gsm_price": "0.00",
+"sheet_size": "30x40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 142,
+"userId": 1,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "90",
+"gsm_price": "3.00",
+"sheet_size": "30x40",
+"sheet_id": "3",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 143,
+"userId": 3,
+"data": {
+"paper_quality": "Maplitho",
+"gsm_thickness": "58",
+"gsm_price": "2.00",
+"sheet_size": "30x40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 144,
+"userId": 3,
+"data": {
+"paper_quality": "Art Paper",
+"gsm_thickness": "0",
+"gsm_price": "3.80",
+"sheet_size": "23x36",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+}
+],
+"special_paper": [
+{
+"id": 1,
+"userId": 1,
+"data": {
+"paper_quality": "So Silk Beauty Pink",
+"gsm_thickness": "130",
+"gsm_price": "70.00",
+"sheet_size": "28X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 2,
+"userId": 1,
+"data": {
+"paper_quality": "So Silk Beauty Pink",
+"gsm_thickness": "250",
+"gsm_price": "117.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 3,
+"userId": 1,
+"data": {
+"paper_quality": "So Silk Beauty Pink",
+"gsm_thickness": "350",
+"gsm_price": "164.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 4,
+"userId": 1,
+"data": {
+"paper_quality": "So Silk Black Style",
+"gsm_thickness": "130",
+"gsm_price": "58.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 5,
+"userId": 1,
+"data": {
+"paper_quality": "So Silk Black Style",
+"gsm_thickness": "250",
+"gsm_price": "105.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 6,
+"userId": 1,
+"data": {
+"paper_quality": "So Silk Black Style",
+"gsm_thickness": "350",
+"gsm_price": "153.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 7,
+"userId": 1,
+"data": {
+"paper_quality": "So Silk Fair Blue",
+"gsm_thickness": "130",
+"gsm_price": "70.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 8,
+"userId": 1,
+"data": {
+"paper_quality": "So Silk Fair Blue",
+"gsm_thickness": "250",
+"gsm_price": "117.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 9,
+"userId": 1,
+"data": {
+"paper_quality": "So Silk Fair Blue",
+"gsm_thickness": "350",
+"gsm_price": "164.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 10,
+"userId": 1,
+"data": {
+"paper_quality": "So Silk Fashion Purple",
+"gsm_thickness": "130",
+"gsm_price": "58.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 11,
+"userId": 1,
+"data": {
+"paper_quality": "So Silk Fashion Purple",
+"gsm_thickness": "250",
+"gsm_price": "105.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 12,
+"userId": 1,
+"data": {
+"paper_quality": "So Silk Fashion Purple",
+"gsm_thickness": "350",
+"gsm_price": "153.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 13,
+"userId": 1,
+"data": {
+"paper_quality": "So Silk Glamour Green",
+"gsm_thickness": "130",
+"gsm_price": "70.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 14,
+"userId": 1,
+"data": {
+"paper_quality": "So...Silk Glamour Green",
+"gsm_thickness": "250",
+"gsm_price": "117.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 15,
+"userId": 1,
+"data": {
+"paper_quality": "So Silk Glamour Green",
+"gsm_thickness": "350",
+"gsm_price": "164.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 16,
+"userId": 1,
+"data": {
+"paper_quality": "So Silk Shocking Green",
+"gsm_thickness": "130",
+"gsm_price": "58.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 17,
+"userId": 1,
+"data": {
+"paper_quality": "So Silk Shocking Green",
+"gsm_thickness": "250",
+"gsm_price": "105.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 18,
+"userId": 1,
+"data": {
+"paper_quality": "So Silk Shocking Green",
+"gsm_thickness": "350",
+"gsm_price": "153.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 19,
+"userId": 1,
+"data": {
+"paper_quality": "So Silk Vanity Pearl",
+"gsm_thickness": "130",
+"gsm_price": "58.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 20,
+"userId": 1,
+"data": {
+"paper_quality": "So Silk Vanity Pearl",
+"gsm_thickness": "250",
+"gsm_price": "105.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 21,
+"userId": 1,
+"data": {
+"paper_quality": "So Silk Vanity Pearl",
+"gsm_thickness": "350",
+"gsm_price": "153.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 22,
+"userId": 1,
+"data": {
+"paper_quality": "So Silk White Silk",
+"gsm_thickness": "130",
+"gsm_price": "58.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 23,
+"userId": 1,
+"data": {
+"paper_quality": "So Silk White Silk",
+"gsm_thickness": "250",
+"gsm_price": "105.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 24,
+"userId": 1,
+"data": {
+"paper_quality": "So Silk White Silk",
+"gsm_thickness": "350",
+"gsm_price": "153.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 25,
+"userId": 1,
+"data": {
+"paper_quality": "So Jeans Blue Jeans",
+"gsm_thickness": "120",
+"gsm_price": "46.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 26,
+"userId": 1,
+"data": {
+"paper_quality": "So Jeans Blue Jeans",
+"gsm_thickness": "350",
+"gsm_price": "117.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 27,
+"userId": 1,
+"data": {
+"paper_quality": "So Jeans Distressed White",
+"gsm_thickness": "120",
+"gsm_price": "46.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 28,
+"userId": 1,
+"data": {
+"paper_quality": "So Jeans Distressed White",
+"gsm_thickness": "350",
+"gsm_price": "117.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 29,
+"userId": 1,
+"data": {
+"paper_quality": "So Jeans Stone Washed",
+"gsm_thickness": "120",
+"gsm_price": "46.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 30,
+"userId": 1,
+"data": {
+"paper_quality": "So Jeans Stone Washed",
+"gsm_thickness": "350",
+"gsm_price": "117.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 31,
+"userId": 1,
+"data": {
+"paper_quality": "So Wool Blue Jersy",
+"gsm_thickness": "250",
+"gsm_price": "105.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 32,
+"userId": 1,
+"data": {
+"paper_quality": "So Wool Green Loden",
+"gsm_thickness": "250",
+"gsm_price": "105.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 33,
+"userId": 1,
+"data": {
+"paper_quality": "So Wool Ivory Fleece",
+"gsm_thickness": "250",
+"gsm_price": "93.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 34,
+"userId": 1,
+"data": {
+"paper_quality": "So Wool Red Tarten",
+"gsm_thickness": "250",
+"gsm_price": "105.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 35,
+"userId": 1,
+"data": {
+"paper_quality": "So Wool Violet Shetland",
+"gsm_thickness": "250",
+"gsm_price": "105.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 36,
+"userId": 1,
+"data": {
+"paper_quality": "So Wool White Merinos",
+"gsm_thickness": "250",
+"gsm_price": "93.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 37,
+"userId": 1,
+"data": {
+"paper_quality": "Plike - Ivory",
+"gsm_thickness": "140",
+"gsm_price": "70.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 38,
+"userId": 1,
+"data": {
+"paper_quality": "Plike - Ivory",
+"gsm_thickness": "330",
+"gsm_price": "148.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 39,
+"userId": 1,
+"data": {
+"paper_quality": "Plike - Pink",
+"gsm_thickness": "140",
+"gsm_price": "70.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 40,
+"userId": 1,
+"data": {
+"paper_quality": "Plike - Pink",
+"gsm_thickness": "330",
+"gsm_price": "148.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 41,
+"userId": 1,
+"data": {
+"paper_quality": "Plike - Orange",
+"gsm_thickness": "140",
+"gsm_price": "70.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 42,
+"userId": 1,
+"data": {
+"paper_quality": "Plike - Orange",
+"gsm_thickness": "330",
+"gsm_price": "148.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 43,
+"userId": 1,
+"data": {
+"paper_quality": "Plike - Red",
+"gsm_thickness": "140",
+"gsm_price": "70.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 44,
+"userId": 1,
+"data": {
+"paper_quality": "Plike - Red",
+"gsm_thickness": "330",
+"gsm_price": "148.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 45,
+"userId": 1,
+"data": {
+"paper_quality": "Plike - Pastel Blue",
+"gsm_thickness": "140",
+"gsm_price": "70.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 46,
+"userId": 1,
+"data": {
+"paper_quality": "Plike - Pastel Blue",
+"gsm_thickness": "330",
+"gsm_price": "148.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 47,
+"userId": 1,
+"data": {
+"paper_quality": "Plike - Royal Blue",
+"gsm_thickness": "140",
+"gsm_price": "70.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 48,
+"userId": 1,
+"data": {
+"paper_quality": "Plike - Royal Blue",
+"gsm_thickness": "330",
+"gsm_price": "148.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 49,
+"userId": 1,
+"data": {
+"paper_quality": "Plike - Purple",
+"gsm_thickness": "140",
+"gsm_price": "70.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 50,
+"userId": 1,
+"data": {
+"paper_quality": "Plike - Purple",
+"gsm_thickness": "330",
+"gsm_price": "148.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 51,
+"userId": 1,
+"data": {
+"paper_quality": "Plike - Brown",
+"gsm_thickness": "140",
+"gsm_price": "70.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 52,
+"userId": 1,
+"data": {
+"paper_quality": "Plike - Brown",
+"gsm_thickness": "330",
+"gsm_price": "148.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 53,
+"userId": 1,
+"data": {
+"paper_quality": "Plike - Black",
+"gsm_thickness": "140",
+"gsm_price": "70.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 54,
+"userId": 1,
+"data": {
+"paper_quality": "Plike - Black",
+"gsm_thickness": "330",
+"gsm_price": "148.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 55,
+"userId": 1,
+"data": {
+"paper_quality": "Malmero - Pearl Noir",
+"gsm_thickness": "120",
+"gsm_price": "53.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 56,
+"userId": 1,
+"data": {
+"paper_quality": "Malmero - Pearl Noir",
+"gsm_thickness": "250",
+"gsm_price": "112.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 57,
+"userId": 1,
+"data": {
+"paper_quality": "Dali - Nocciola",
+"gsm_thickness": "285",
+"gsm_price": "91.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 58,
+"userId": 1,
+"data": {
+"paper_quality": "Dali - Verde Pino",
+"gsm_thickness": "285",
+"gsm_price": "91.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 59,
+"userId": 1,
+"data": {
+"paper_quality": "Dali - Bluemarino",
+"gsm_thickness": "285",
+"gsm_price": "91.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 60,
+"userId": 1,
+"data": {
+"paper_quality": "Dali - Rosso",
+"gsm_thickness": "285",
+"gsm_price": "91.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 61,
+"userId": 1,
+"data": {
+"paper_quality": "Dali - Giallo Oro",
+"gsm_thickness": "285",
+"gsm_price": "91.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 62,
+"userId": 1,
+"data": {
+"paper_quality": "Dali - Nero",
+"gsm_thickness": "285",
+"gsm_price": "91.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 63,
+"userId": 1,
+"data": {
+"paper_quality": "Chagall - Nero",
+"gsm_thickness": "260",
+"gsm_price": "78.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 64,
+"userId": 1,
+"data": {
+"paper_quality": "Artilibries - Bianco",
+"gsm_thickness": "120",
+"gsm_price": "34.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 65,
+"userId": 1,
+"data": {
+"paper_quality": "Artilibries - Fragolla",
+"gsm_thickness": "120",
+"gsm_price": "40.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 66,
+"userId": 1,
+"data": {
+"paper_quality": "Artilibries - Kaki",
+"gsm_thickness": "120",
+"gsm_price": "40.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 67,
+"userId": 1,
+"data": {
+"paper_quality": "Artilibries - Nero",
+"gsm_thickness": "120",
+"gsm_price": "40.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 68,
+"userId": 1,
+"data": {
+"paper_quality": "Notturno - Black",
+"gsm_thickness": "250",
+"gsm_price": "52.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 69,
+"userId": 1,
+"data": {
+"paper_quality": "Notturno - Black",
+"gsm_thickness": "300",
+"gsm_price": "61.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 70,
+"userId": 1,
+"data": {
+"paper_quality": "Notturno - Black",
+"gsm_thickness": "390",
+"gsm_price": "80.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 71,
+"userId": 1,
+"data": {
+"paper_quality": "Notturno - Black",
+"gsm_thickness": "450",
+"gsm_price": "92.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 72,
+"userId": 1,
+"data": {
+"paper_quality": "Notturno - Black",
+"gsm_thickness": "700",
+"gsm_price": "189.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 73,
+"userId": 1,
+"data": {
+"paper_quality": "WILD",
+"gsm_thickness": "150",
+"gsm_price": "59.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 74,
+"userId": 1,
+"data": {
+"paper_quality": "WILD",
+"gsm_thickness": "300",
+"gsm_price": "117.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 75,
+"userId": 1,
+"data": {
+"paper_quality": "WILD",
+"gsm_thickness": "450",
+"gsm_price": "183.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 76,
+"userId": 1,
+"data": {
+"paper_quality": "WILD",
+"gsm_thickness": "850",
+"gsm_price": "349.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 77,
+"userId": 1,
+"data": {
+"paper_quality": "ALPHA - Absolute White",
+"gsm_thickness": "100",
+"gsm_price": "24.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 78,
+"userId": 1,
+"data": {
+"paper_quality": "ALPHA - Absolute White",
+"gsm_thickness": "160",
+"gsm_price": "46.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 79,
+"userId": 1,
+"data": {
+"paper_quality": "ALPHA - Absolute White",
+"gsm_thickness": "300",
+"gsm_price": "89.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 80,
+"userId": 1,
+"data": {
+"paper_quality": "ALPHA - Ivory",
+"gsm_thickness": "100",
+"gsm_price": "24.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 81,
+"userId": 1,
+"data": {
+"paper_quality": "ALPHA - Ivory",
+"gsm_thickness": "160",
+"gsm_price": "46.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 82,
+"userId": 1,
+"data": {
+"paper_quality": "ALPHA - Ivory",
+"gsm_thickness": "300",
+"gsm_price": "89.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 83,
+"userId": 1,
+"data": {
+"paper_quality": "Flora FSC - Gardenia",
+"gsm_thickness": "100",
+"gsm_price": "24.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 84,
+"userId": 1,
+"data": {
+"paper_quality": "Flora FSC - Gardenia",
+"gsm_thickness": "160",
+"gsm_price": "46.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 85,
+"userId": 1,
+"data": {
+"paper_quality": "Flora FSC - Gardenia",
+"gsm_thickness": "240",
+"gsm_price": "70.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 86,
+"userId": 1,
+"data": {
+"paper_quality": "Flora FSC - Gardenia",
+"gsm_thickness": "350",
+"gsm_price": "105.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 87,
+"userId": 1,
+"data": {
+"paper_quality": "Impressive Absolute White",
+"gsm_thickness": "100",
+"gsm_price": "11.00",
+"sheet_size": "17.7X25.2",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 88,
+"userId": 1,
+"data": {
+"paper_quality": "Impressive Absolute White",
+"gsm_thickness": "125",
+"gsm_price": "34.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 89,
+"userId": 1,
+"data": {
+"paper_quality": "Impressive Absolute White",
+"gsm_thickness": "250",
+"gsm_price": "74.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 90,
+"userId": 1,
+"data": {
+"paper_quality": "Impressive Absolute White",
+"gsm_thickness": "300",
+"gsm_price": "85.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 91,
+"userId": 1,
+"data": {
+"paper_quality": "Impressive Ivory - White",
+"gsm_thickness": "100",
+"gsm_price": "15.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 92,
+"userId": 1,
+"data": {
+"paper_quality": "Impressive Ivory - White",
+"gsm_thickness": "200",
+"gsm_price": "37.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 93,
+"userId": 1,
+"data": {
+"paper_quality": "Impressive Ivory - White",
+"gsm_thickness": "310",
+"gsm_price": "50.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 94,
+"userId": 1,
+"data": {
+"paper_quality": "Impressive Ivory - White",
+"gsm_thickness": "400",
+"gsm_price": "89.00",
+"sheet_size": "27.6 X 39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 95,
+"userId": 1,
+"data": {
+"paper_quality": "Impressive Ivory - Natural",
+"gsm_thickness": "100",
+"gsm_price": "15.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 96,
+"userId": 1,
+"data": {
+"paper_quality": "Impressive Ivory - Natural",
+"gsm_thickness": "125",
+"gsm_price": "28.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 97,
+"userId": 1,
+"data": {
+"paper_quality": "Impressive Ivory - Natural",
+"gsm_thickness": "250",
+"gsm_price": "56.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 98,
+"userId": 1,
+"data": {
+"paper_quality": "Impressive Ivory - Natural",
+"gsm_thickness": "300",
+"gsm_price": "67.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 99,
+"userId": 1,
+"data": {
+"paper_quality": "Impressive Ivory - Natural",
+"gsm_thickness": "350",
+"gsm_price": "79.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 100,
+"userId": 1,
+"data": {
+"paper_quality": "Malmero Pearl - Blanc",
+"gsm_thickness": "120",
+"gsm_price": "47.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 101,
+"userId": 1,
+"data": {
+"paper_quality": "Malmero Pearl - Blanc",
+"gsm_thickness": "250",
+"gsm_price": "95.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 102,
+"userId": 1,
+"data": {
+"paper_quality": "Monnalisa - Premium White",
+"gsm_thickness": "110",
+"gsm_price": "17.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 103,
+"userId": 1,
+"data": {
+"paper_quality": "Monnalisa - Premium White",
+"gsm_thickness": "135",
+"gsm_price": "21.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 104,
+"userId": 1,
+"data": {
+"paper_quality": "Monnalisa - Premium White",
+"gsm_thickness": "135",
+"gsm_price": "27.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 105,
+"userId": 1,
+"data": {
+"paper_quality": "Monnalisa - Premium White",
+"gsm_thickness": "200",
+"gsm_price": "41.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 106,
+"userId": 1,
+"data": {
+"paper_quality": "Monnalisa - Premium White",
+"gsm_thickness": "280",
+"gsm_price": "57.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 107,
+"userId": 1,
+"data": {
+"paper_quality": "Monnalisa - Premium White",
+"gsm_thickness": "350",
+"gsm_price": "70.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 108,
+"userId": 1,
+"data": {
+"paper_quality": "Natural Evolution - White",
+"gsm_thickness": "120",
+"gsm_price": "20.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 109,
+"userId": 1,
+"data": {
+"paper_quality": "Natural Evolution - White",
+"gsm_thickness": "120",
+"gsm_price": "26.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 110,
+"userId": 1,
+"data": {
+"paper_quality": "Natural Evolution - White",
+"gsm_thickness": "145",
+"gsm_price": "24.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 111,
+"userId": 1,
+"data": {
+"paper_quality": "Natural Evolution - White",
+"gsm_thickness": "145",
+"gsm_price": "31.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 112,
+"userId": 1,
+"data": {
+"paper_quality": "Natural Evolution - White",
+"gsm_thickness": "200",
+"gsm_price": "33.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 113,
+"userId": 1,
+"data": {
+"paper_quality": "Natural Evolution - White",
+"gsm_thickness": "200",
+"gsm_price": "43.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 114,
+"userId": 1,
+"data": {
+"paper_quality": "Natural Evolution - White",
+"gsm_thickness": "240",
+"gsm_price": "40.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 115,
+"userId": 1,
+"data": {
+"paper_quality": "Natural Evolution - White",
+"gsm_thickness": "240",
+"gsm_price": "51.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 116,
+"userId": 1,
+"data": {
+"paper_quality": "Natural Evolution - White",
+"gsm_thickness": "280",
+"gsm_price": "47.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 117,
+"userId": 1,
+"data": {
+"paper_quality": "Natural Evolution - White",
+"gsm_thickness": "280",
+"gsm_price": "60.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 118,
+"userId": 1,
+"data": {
+"paper_quality": "Natural Evolution - Ivory",
+"gsm_thickness": "120",
+"gsm_price": "20.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 119,
+"userId": 1,
+"data": {
+"paper_quality": "Natural Evolution - Ivory",
+"gsm_thickness": "120",
+"gsm_price": "26.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 120,
+"userId": 1,
+"data": {
+"paper_quality": "Natural Evolution - Ivory",
+"gsm_thickness": "145",
+"gsm_price": "24.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 121,
+"userId": 1,
+"data": {
+"paper_quality": "Natural Evolution - Ivory",
+"gsm_thickness": "145",
+"gsm_price": "31.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 122,
+"userId": 1,
+"data": {
+"paper_quality": "Natural Evolution - Ivory",
+"gsm_thickness": "200",
+"gsm_price": "33.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 123,
+"userId": 1,
+"data": {
+"paper_quality": "Natural Evolution - Ivory",
+"gsm_thickness": "200",
+"gsm_price": "43.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 124,
+"userId": 1,
+"data": {
+"paper_quality": "Natural Evolution - Ivory",
+"gsm_thickness": "280",
+"gsm_price": "47.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 125,
+"userId": 1,
+"data": {
+"paper_quality": "Natural Evolution - Ivory",
+"gsm_thickness": "280",
+"gsm_price": "60.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 126,
+"userId": 1,
+"data": {
+"paper_quality": "Insize Modigliani - Candido",
+"gsm_thickness": "120",
+"gsm_price": "33.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 127,
+"userId": 1,
+"data": {
+"paper_quality": "Insize Modigliani - Candido",
+"gsm_thickness": "160",
+"gsm_price": "34.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 128,
+"userId": 1,
+"data": {
+"paper_quality": "Insize Modigliani - Candido",
+"gsm_thickness": "160",
+"gsm_price": "42.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 129,
+"userId": 1,
+"data": {
+"paper_quality": "Insize Modigliani - Candido",
+"gsm_thickness": "200",
+"gsm_price": "53.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 130,
+"userId": 1,
+"data": {
+"paper_quality": "Insize Modigliani - Candido",
+"gsm_thickness": "260",
+"gsm_price": "55.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 131,
+"userId": 1,
+"data": {
+"paper_quality": "Insize Modigliani - Candido",
+"gsm_thickness": "260",
+"gsm_price": "69.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 132,
+"userId": 1,
+"data": {
+"paper_quality": "Insize Modigliani - Candido",
+"gsm_thickness": "300",
+"gsm_price": "63.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 133,
+"userId": 1,
+"data": {
+"paper_quality": "Insize Modigliani - Candido",
+"gsm_thickness": "300",
+"gsm_price": "80.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 134,
+"userId": 1,
+"data": {
+"paper_quality": "Insize Dali - Candido",
+"gsm_thickness": "120",
+"gsm_price": "33.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 135,
+"userId": 1,
+"data": {
+"paper_quality": "Insize Dali - Candido",
+"gsm_thickness": "160",
+"gsm_price": "34.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 136,
+"userId": 1,
+"data": {
+"paper_quality": "Insize Dali - Candido",
+"gsm_thickness": "160",
+"gsm_price": "42.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 137,
+"userId": 1,
+"data": {
+"paper_quality": "Insize Dali - Candido",
+"gsm_thickness": "200",
+"gsm_price": "53.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 138,
+"userId": 1,
+"data": {
+"paper_quality": "Insize Dali - Candido",
+"gsm_thickness": "240",
+"gsm_price": "50.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 139,
+"userId": 1,
+"data": {
+"paper_quality": "Insize Dali - Candido",
+"gsm_thickness": "240",
+"gsm_price": "63.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 140,
+"userId": 1,
+"data": {
+"paper_quality": "Insize Dali - Candido",
+"gsm_thickness": "300",
+"gsm_price": "63.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 141,
+"userId": 1,
+"data": {
+"paper_quality": "Insize Dali - Candido",
+"gsm_thickness": "300",
+"gsm_price": "80.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 142,
+"userId": 1,
+"data": {
+"paper_quality": "Insize Chagall - Candido",
+"gsm_thickness": "130",
+"gsm_price": "35.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 143,
+"userId": 1,
+"data": {
+"paper_quality": "Insize Chagall - Candido",
+"gsm_thickness": "160",
+"gsm_price": "42.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 144,
+"userId": 1,
+"data": {
+"paper_quality": "Insize Chagall - Candido",
+"gsm_thickness": "200",
+"gsm_price": "53.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 145,
+"userId": 1,
+"data": {
+"paper_quality": "Insize Chagall - Candido",
+"gsm_thickness": "260",
+"gsm_price": "69.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 146,
+"userId": 1,
+"data": {
+"paper_quality": "Insize Chagall - Candido",
+"gsm_thickness": "300",
+"gsm_price": "80.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 147,
+"userId": 1,
+"data": {
+"paper_quality": "Regina - Blanc Neige",
+"gsm_thickness": "100",
+"gsm_price": "7.00",
+"sheet_size": "17.7X25.2",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 148,
+"userId": 1,
+"data": {
+"paper_quality": "Regina - Blanc Neige",
+"gsm_thickness": "210",
+"gsm_price": "47.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 149,
+"userId": 1,
+"data": {
+"paper_quality": "Regina - Blanc Antique",
+"gsm_thickness": "100",
+"gsm_price": "7.00",
+"sheet_size": "17.7X25.2",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 150,
+"userId": 1,
+"data": {
+"paper_quality": "Regina - Blanc Antique",
+"gsm_thickness": "210",
+"gsm_price": "47.00",
+"sheet_size": "27.6X25.2",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 151,
+"userId": 1,
+"data": {
+"paper_quality": "Modigliani -  Candido",
+"gsm_thickness": "100",
+"gsm_price": "21.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 152,
+"userId": 1,
+"data": {
+"paper_quality": "Modigliani -  Candido",
+"gsm_thickness": "120",
+"gsm_price": "33.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 153,
+"userId": 1,
+"data": {
+"paper_quality": "Modigliani -  Candido",
+"gsm_thickness": "260",
+"gsm_price": "69.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 154,
+"userId": 1,
+"data": {
+"paper_quality": "Modigliani - Bianco",
+"gsm_thickness": "100",
+"gsm_price": "21.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 155,
+"userId": 1,
+"data": {
+"paper_quality": "Modigliani - Bianco",
+"gsm_thickness": "120",
+"gsm_price": "33.00",
+"sheet_size": "28.3 X 39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 156,
+"userId": 1,
+"data": {
+"paper_quality": "Modigliani - Bianco",
+"gsm_thickness": "260",
+"gsm_price": "69.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 157,
+"userId": 1,
+"data": {
+"paper_quality": "Dali - Candido",
+"gsm_thickness": "100",
+"gsm_price": "21.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 158,
+"userId": 1,
+"data": {
+"paper_quality": "Dali - Candido",
+"gsm_thickness": "120",
+"gsm_price": "33.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 159,
+"userId": 1,
+"data": {
+"paper_quality": "Dali - Candido",
+"gsm_thickness": "160",
+"gsm_price": "42.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 160,
+"userId": 1,
+"data": {
+"paper_quality": "Dali - Candido",
+"gsm_thickness": "240",
+"gsm_price": "63.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 161,
+"userId": 1,
+"data": {
+"paper_quality": "Dali - Bianco",
+"gsm_thickness": "100",
+"gsm_price": "21.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 162,
+"userId": 1,
+"data": {
+"paper_quality": "Dali - Bianco",
+"gsm_thickness": "120",
+"gsm_price": "33.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 163,
+"userId": 1,
+"data": {
+"paper_quality": "Dali - Bianco",
+"gsm_thickness": "240",
+"gsm_price": "63.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 164,
+"userId": 1,
+"data": {
+"paper_quality": "Chagall - Candido",
+"gsm_thickness": "100",
+"gsm_price": "21.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 165,
+"userId": 1,
+"data": {
+"paper_quality": "Chagall - Candido",
+"gsm_thickness": "130",
+"gsm_price": "35.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 166,
+"userId": 1,
+"data": {
+"paper_quality": "Chagall - Candido",
+"gsm_thickness": "260",
+"gsm_price": "69.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 167,
+"userId": 1,
+"data": {
+"paper_quality": "Chagall -  Bianco",
+"gsm_thickness": "100",
+"gsm_price": "21.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 168,
+"userId": 1,
+"data": {
+"paper_quality": "Chagall -  Bianco",
+"gsm_thickness": "130",
+"gsm_price": "35.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 169,
+"userId": 1,
+"data": {
+"paper_quality": "Chagall -  Bianco",
+"gsm_thickness": "260",
+"gsm_price": "69.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 170,
+"userId": 1,
+"data": {
+"paper_quality": "Astroprint Orange Peel - Bright White",
+"gsm_thickness": "100",
+"gsm_price": "22.00",
+"sheet_size": "28.3X39.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 171,
+"userId": 1,
+"data": {
+"paper_quality": "Astroprint Orange Peel - Bright White",
+"gsm_thickness": "280",
+"gsm_price": "69.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 172,
+"userId": 1,
+"data": {
+"paper_quality": "Astroprint Orange Peel - Natural",
+"gsm_thickness": "100",
+"gsm_price": "17.00",
+"sheet_size": "24X33.8",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 173,
+"userId": 1,
+"data": {
+"paper_quality": "Astroprint Orange Peel - Natural",
+"gsm_thickness": "280",
+"gsm_price": "69.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 174,
+"userId": 1,
+"data": {
+"paper_quality": "Astroprint Fili",
+"gsm_thickness": "95",
+"gsm_price": "28.00",
+"sheet_size": "28X39.7",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 175,
+"userId": 1,
+"data": {
+"paper_quality": "Astroprint Fili",
+"gsm_thickness": "230",
+"gsm_price": "69.00",
+"sheet_size": "28X39.7",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 176,
+"userId": 1,
+"data": {
+"paper_quality": "Graffiti Parchment - White",
+"gsm_thickness": "90",
+"gsm_price": "35.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 177,
+"userId": 1,
+"data": {
+"paper_quality": "Graffiti Parchment - White",
+"gsm_thickness": "250",
+"gsm_price": "94.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 178,
+"userId": 1,
+"data": {
+"paper_quality": "Fine Toile - White",
+"gsm_thickness": "250",
+"gsm_price": "56.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 179,
+"userId": 1,
+"data": {
+"paper_quality": "Fine Toile - Natural",
+"gsm_thickness": "250",
+"gsm_price": "56.00",
+"sheet_size": "27.6X39.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 180,
+"userId": 1,
+"data": {
+"paper_quality": "Dali - Dore",
+"gsm_thickness": "125",
+"gsm_price": "57.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 181,
+"userId": 1,
+"data": {
+"paper_quality": "Dali - Dore",
+"gsm_thickness": "205",
+"gsm_price": "74.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 182,
+"userId": 1,
+"data": {
+"paper_quality": "Dali - Dore",
+"gsm_thickness": "290",
+"gsm_price": "111.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 183,
+"userId": 1,
+"data": {
+"paper_quality": "Dali - Dore Noir",
+"gsm_thickness": "290",
+"gsm_price": "116.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 184,
+"userId": 1,
+"data": {
+"paper_quality": "Modi - Dore",
+"gsm_thickness": "125",
+"gsm_price": "57.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 185,
+"userId": 1,
+"data": {
+"paper_quality": "Modi - Dore",
+"gsm_thickness": "205",
+"gsm_price": "74.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 186,
+"userId": 1,
+"data": {
+"paper_quality": "Modi - Dore",
+"gsm_thickness": "265",
+"gsm_price": "97.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 187,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Crystal",
+"gsm_thickness": "120",
+"gsm_price": "49.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 188,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Crystal",
+"gsm_thickness": "285",
+"gsm_price": "100.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 189,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Dolomite",
+"gsm_thickness": "120",
+"gsm_price": "52.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 190,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Dolomite",
+"gsm_thickness": "170",
+"gsm_price": "73.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 191,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Dolomite",
+"gsm_thickness": "285",
+"gsm_price": "105.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 192,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Diamond",
+"gsm_thickness": "120",
+"gsm_price": "49.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 193,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Diamond",
+"gsm_thickness": "170",
+"gsm_price": "69.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 194,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Diamond",
+"gsm_thickness": "260",
+"gsm_price": "69.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 195,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Diamond",
+"gsm_thickness": "260",
+"gsm_price": "88.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 196,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Quartz",
+"gsm_thickness": "120",
+"gsm_price": "49.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 197,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Quartz",
+"gsm_thickness": "170",
+"gsm_price": "69.00",
+"sheet_size": "28.3 X 40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 198,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Quartz",
+"gsm_thickness": "260",
+"gsm_price": "69.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 199,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Quartz",
+"gsm_thickness": "260",
+"gsm_price": "88.00",
+"sheet_size": "28.3 X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 200,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Opal",
+"gsm_thickness": "120",
+"gsm_price": "49.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 201,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Opal",
+"gsm_thickness": "285",
+"gsm_price": "100.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 202,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Citrine",
+"gsm_thickness": "120",
+"gsm_price": "52.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 203,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Citrine",
+"gsm_thickness": "260",
+"gsm_price": "76.00",
+"sheet_size": "25.2X35.4",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 204,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Citrine",
+"gsm_thickness": "285",
+"gsm_price": "105.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 205,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Silver",
+"gsm_thickness": "120",
+"gsm_price": "53.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 206,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Silver",
+"gsm_thickness": "285",
+"gsm_price": "104.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 207,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Silver Seta",
+"gsm_thickness": "285",
+"gsm_price": "116.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 208,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Silver Cannate",
+"gsm_thickness": "285",
+"gsm_price": "116.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 209,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Gold",
+"gsm_thickness": "120",
+"gsm_price": "53.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 210,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Gold",
+"gsm_thickness": "285",
+"gsm_price": "104.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 211,
+"userId": 1,
+"data": {
+"paper_quality": "Karat 24 - 1/S",
+"gsm_thickness": "140",
+"gsm_price": "192.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 212,
+"userId": 1,
+"data": {
+"paper_quality": "Karat 24 - 2/S",
+"gsm_thickness": "350",
+"gsm_price": "586.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 213,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Antique Gold",
+"gsm_thickness": "120",
+"gsm_price": "69.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 214,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Antique Gold",
+"gsm_thickness": "285",
+"gsm_price": "116.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 215,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Antique Gold Seta",
+"gsm_thickness": "285",
+"gsm_price": "116.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 216,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Antique Gold Cannate",
+"gsm_thickness": "285",
+"gsm_price": "116.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 217,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Antique Gold Sabbia",
+"gsm_thickness": "285",
+"gsm_price": "116.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 218,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Bronze",
+"gsm_thickness": "285",
+"gsm_price": "104.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 219,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Bronze Seta",
+"gsm_thickness": "285",
+"gsm_price": "116.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 220,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Bronze Cannate",
+"gsm_thickness": "285",
+"gsm_price": "116.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 221,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Bronze Sabbia",
+"gsm_thickness": "285",
+"gsm_price": "116.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 222,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Jupiter",
+"gsm_thickness": "120",
+"gsm_price": "69.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 223,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Jupiter",
+"gsm_thickness": "285",
+"gsm_price": "116.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 224,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Anthracite",
+"gsm_thickness": "120",
+"gsm_price": "69.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 225,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Anthracite",
+"gsm_thickness": "285",
+"gsm_price": "116.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 226,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Azalea",
+"gsm_thickness": "285",
+"gsm_price": "116.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 227,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Fairway",
+"gsm_thickness": "285",
+"gsm_price": "116.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 228,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Vista",
+"gsm_thickness": "285",
+"gsm_price": "116.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 229,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Mars",
+"gsm_thickness": "285",
+"gsm_price": "116.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 230,
+"userId": 1,
+"data": {
+"paper_quality": "Stardream - Lapislazuli",
+"gsm_thickness": "285",
+"gsm_price": "116.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 231,
+"userId": 1,
+"data": {
+"paper_quality": "Star Dual - Silver/ Lapislazuli",
+"gsm_thickness": "120",
+"gsm_price": "45.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 232,
+"userId": 1,
+"data": {
+"paper_quality": "Star Dual - Silver/ Lapislazuli",
+"gsm_thickness": "285",
+"gsm_price": "99.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 233,
+"userId": 1,
+"data": {
+"paper_quality": "Star Dual - Citrine/ Bronze",
+"gsm_thickness": "120",
+"gsm_price": "45.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 234,
+"userId": 1,
+"data": {
+"paper_quality": "Star Dual - Citrine/ Bronze",
+"gsm_thickness": "285",
+"gsm_price": "99.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 235,
+"userId": 1,
+"data": {
+"paper_quality": "Star Dual - Opal/ Copper",
+"gsm_thickness": "120",
+"gsm_price": "45.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 236,
+"userId": 1,
+"data": {
+"paper_quality": "Star Dual - Opal/ Copper",
+"gsm_thickness": "285",
+"gsm_price": "99.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 237,
+"userId": 1,
+"data": {
+"paper_quality": "Star Dual - Quartz/ Onyx",
+"gsm_thickness": "120",
+"gsm_price": "45.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 238,
+"userId": 1,
+"data": {
+"paper_quality": "Star Dual - Quartz/ Onyx",
+"gsm_thickness": "285",
+"gsm_price": "99.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 239,
+"userId": 1,
+"data": {
+"paper_quality": "Star Dual - Gold/ Mars",
+"gsm_thickness": "120",
+"gsm_price": "45.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 240,
+"userId": 1,
+"data": {
+"paper_quality": "Star Dual - Gold/ Mars",
+"gsm_thickness": "285",
+"gsm_price": "99.00",
+"sheet_size": "28.3X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 241,
+"userId": 9,
+"data": {
+"paper_quality": "So  Silk Beauty Pink",
+"gsm_thickness": "130",
+"gsm_price": "74.00",
+"sheet_size": "28.3X40.1",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+},
+{
+"id": 242,
+"userId": 3,
+"data": {
+"paper_quality": "So Silk Beauty Pink",
+"gsm_thickness": "11130",
+"gsm_price": "70.00",
+"sheet_size": "28X40",
+"sheet_id": "0",
+"no_of_sheets": "0"
+}
+}
+],
+"gsm_prices": [
+{
+"id": 1,
+"userId": 15,
+"data": {
+"paper_quality": "Art paper",
+"paper_price_per_kg": "90.00"
+}
+},
+{
+"id": 2,
+"userId": 15,
+"data": {
+"paper_quality": "Maplitho",
+"paper_price_per_kg": "80.00"
+}
+},
+{
+"id": 3,
+"userId": 15,
+"data": {
+"paper_quality": "Duplex",
+"paper_price_per_kg": "70.00"
+}
+},
+{
+"id": 4,
+"userId": 15,
+"data": {
+"paper_quality": "Duplex Greyback",
+"paper_price_per_kg": "65.00"
+}
+},
+{
+"id": 5,
+"userId": 15,
+"data": {
+"paper_quality": "Cyber xl",
+"paper_price_per_kg": "80.00"
+}
+},
+{
+"id": 6,
+"userId": 15,
+"data": {
+"paper_quality": "Emami",
+"paper_price_per_kg": "75.00"
+}
+},
+{
+"id": 7,
+"userId": 15,
+"data": {
+"paper_quality": "Golden Kraft",
+"paper_price_per_kg": "75.00"
+}
+},
+{
+"id": 8,
+"userId": 15,
+"data": {
+"paper_quality": "Natural Kraft",
+"paper_price_per_kg": "55.00"
+}
+},
+{
+"id": 9,
+"userId": 15,
+"data": {
+"paper_quality": "Chromo Art Paper",
+"paper_price_per_kg": "85.00"
+}
+},
+{
+"id": 10,
+"userId": 1,
+"data": {
+"paper_quality": "Art paper",
+"paper_price_per_kg": "90.00"
+}
+},
+{
+"id": 11,
+"userId": 1,
+"data": {
+"paper_quality": "Maplitho",
+"paper_price_per_kg": "80.00"
+}
+},
+{
+"id": 12,
+"userId": 1,
+"data": {
+"paper_quality": "Duplex",
+"paper_price_per_kg": "70.00"
+}
+},
+{
+"id": 13,
+"userId": 1,
+"data": {
+"paper_quality": "Duplex Greyback",
+"paper_price_per_kg": "65.00"
+}
+},
+{
+"id": 14,
+"userId": 1,
+"data": {
+"paper_quality": "Cyber xl",
+"paper_price_per_kg": "80.00"
+}
+},
+{
+"id": 15,
+"userId": 1,
+"data": {
+"paper_quality": "Emami",
+"paper_price_per_kg": "75.00"
+}
+},
+{
+"id": 16,
+"userId": 1,
+"data": {
+"paper_quality": "Golden Kraft",
+"paper_price_per_kg": "75.00"
+}
+},
+{
+"id": 17,
+"userId": 1,
+"data": {
+"paper_quality": "Natural Kraft",
+"paper_price_per_kg": "55.00"
+}
+},
+{
+"id": 18,
+"userId": 1,
+"data": {
+"paper_quality": "Chromo Art Paper",
+"paper_price_per_kg": "85.00"
+}
+},
+{
+"id": 20,
+"userId": 3,
+"data": {
+"paper_quality": "Kraft",
+"paper_price_per_kg": "129.00"
+}
+},
+{
+"id": 21,
+"userId": 3,
+"data": {
+"paper_quality": "Duplex",
+"paper_price_per_kg": "70.00"
+}
+},
+{
+"id": 22,
+"userId": 3,
+"data": {
+"paper_quality": "Duplex Greyback",
+"paper_price_per_kg": "65.00"
+}
+},
+{
+"id": 23,
+"userId": 3,
+"data": {
+"paper_quality": "Cyber xl",
+"paper_price_per_kg": "80.00"
+}
+},
+{
+"id": 24,
+"userId": 3,
+"data": {
+"paper_quality": "Emami",
+"paper_price_per_kg": "75.00"
+}
+},
+{
+"id": 25,
+"userId": 3,
+"data": {
+"paper_quality": "Golden Kraft",
+"paper_price_per_kg": "75.00"
+}
+},
+{
+"id": 26,
+"userId": 3,
+"data": {
+"paper_quality": "Natural Kraft",
+"paper_price_per_kg": "559995.00"
+}
+},
+{
+"id": 27,
+"userId": 3,
+"data": {
+"paper_quality": "Chromo Art Paper",
+"paper_price_per_kg": "85.00"
+}
+},
+{
+"id": 28,
+"userId": 3,
+"data": {
+"paper_quality": "Art paper",
+"paper_price_per_kg": "90.00"
+}
+}
+],
+"sticker_sheets": [
+{
+"id": 5,
+"userId": 1,
+"data": {
+"sheet_size": "13x19",
+"sheet_width": "12.50",
+"sheet_height": "18.50",
+"sticker_brand": "Stay-on",
+"sticker_sheet_low_quality_price": "4.00",
+"sticker_sheet_high_quality_price": "5.00"
+}
+},
+{
+"id": 6,
+"userId": 1,
+"data": {
+"sheet_size": "18x23",
+"sheet_width": "17.50",
+"sheet_height": "22.50",
+"sticker_brand": "Fascal",
+"sticker_sheet_low_quality_price": "5.50",
+"sticker_sheet_high_quality_price": "6.00"
+}
+},
+{
+"id": 17,
+"userId": 9,
+"data": {
+"sheet_size": "13x19",
+"sheet_width": "0.00",
+"sheet_height": "0.00",
+"sticker_brand": "Stay-on",
+"sticker_sheet_low_quality_price": "0.00",
+"sticker_sheet_high_quality_price": "8.00"
+}
+},
+{
+"id": 18,
+"userId": 15,
+"data": {
+"sheet_size": "13x19",
+"sheet_width": "0.00",
+"sheet_height": "0.00",
+"sticker_brand": "Stay-on",
+"sticker_sheet_low_quality_price": "0.00",
+"sticker_sheet_high_quality_price": "5.30"
+}
+},
+{
+"id": 19,
+"userId": 3,
+"data": {
+"sheet_size": "13x19",
+"sheet_width": "0.00",
+"sheet_height": "0.00",
+"sticker_brand": "Stay-on",
+"sticker_sheet_low_quality_price": "0.00",
+"sticker_sheet_high_quality_price": "6.00"
+}
+},
+{
+"id": 20,
+"userId": 3,
+"data": {
+"sheet_size": "18x23",
+"sheet_width": "0.00",
+"sheet_height": "0.00",
+"sticker_brand": "Fascal",
+"sticker_sheet_low_quality_price": "0.00",
+"sticker_sheet_high_quality_price": "9.00"
+}
+}
+],
+"offsetprices": [
+{
+"id": 1,
+"userId": 1,
+"data": {
+"paper_size": "18X23",
+"sheet_area": "267096.00",
+"price": "2000.00",
+"no_of_impressions": "3100",
+"no_of_color": "4",
+"price_difference": "300.00",
+"printing_type": "Offset Regular",
+"status": "3"
+}
+},
+{
+"id": 2,
+"userId": 1,
+"data": {
+"paper_size": "18X25",
+"sheet_area": "290322.00",
+"price": "2300.00",
+"no_of_impressions": "3100",
+"no_of_color": "4",
+"price_difference": "300.00",
+"printing_type": "Offset Regular",
+"status": "3"
+}
+},
+{
+"id": 3,
+"userId": 1,
+"data": {
+"paper_size": "20X30",
+"sheet_area": "387096.00",
+"price": "3000.00",
+"no_of_impressions": "3100",
+"no_of_color": "4",
+"price_difference": "500.00",
+"printing_type": "Offset Regular",
+"status": "3"
+}
+},
+{
+"id": 7,
+"userId": 1,
+"data": {
+"paper_size": "23X36",
+"sheet_area": "534192.00",
+"price": "5000.00",
+"no_of_impressions": "3100",
+"no_of_color": "4",
+"price_difference": "600.00",
+"printing_type": "Offset Regular",
+"status": "3"
+}
+},
+{
+"id": 9,
+"userId": 1,
+"data": {
+"paper_size": "17X24",
+"sheet_area": "263225.00",
+"price": "2000.00",
+"no_of_impressions": "3100",
+"no_of_color": "4",
+"price_difference": "300.00",
+"printing_type": "Offset Regular",
+"status": "3"
+}
+},
+{
+"id": 11,
+"userId": 1,
+"data": {
+"paper_size": "12X18",
+"sheet_area": "139355.00",
+"price": "2000.00",
+"no_of_impressions": "3100",
+"no_of_color": "4",
+"price_difference": "200.00",
+"printing_type": "Offset Regular",
+"status": "3"
+}
+},
+{
+"id": 12,
+"userId": 1,
+"data": {
+"paper_size": "18X23",
+"sheet_area": "267096.00",
+"price": "500.00",
+"no_of_impressions": "1100",
+"no_of_color": "1",
+"price_difference": "200.00",
+"printing_type": "Offset Regular",
+"status": "3"
+}
+},
+{
+"id": 13,
+"userId": 1,
+"data": {
+"paper_size": "18X23",
+"sheet_area": "267096.00",
+"price": "1000.00",
+"no_of_impressions": "1100",
+"no_of_color": "2",
+"price_difference": "300.00",
+"printing_type": "Offset Regular",
+"status": "3"
+}
+},
+{
+"id": 15,
+"userId": 1,
+"data": {
+"paper_size": "18X25",
+"sheet_area": "290322.00",
+"price": "500.00",
+"no_of_impressions": "1100",
+"no_of_color": "1",
+"price_difference": "200.00",
+"printing_type": "Offset Regular",
+"status": "3"
+}
+},
+{
+"id": 16,
+"userId": 1,
+"data": {
+"paper_size": "18X25",
+"sheet_area": "290322.00",
+"price": "700.00",
+"no_of_impressions": "1100",
+"no_of_color": "2",
+"price_difference": "200.00",
+"printing_type": "Offset Regular",
+"status": "3"
+}
+},
+{
+"id": 17,
+"userId": 1,
+"data": {
+"paper_size": "20X30",
+"sheet_area": "387096.00",
+"price": "600.00",
+"no_of_impressions": "1100",
+"no_of_color": "1",
+"price_difference": "300.00",
+"printing_type": "Offset Regular",
+"status": "3"
+}
+},
+{
+"id": 18,
+"userId": 1,
+"data": {
+"paper_size": "23X36",
+"sheet_area": "534192.00",
+"price": "1000.00",
+"no_of_impressions": "1100",
+"no_of_color": "1",
+"price_difference": "500.00",
+"printing_type": "Offset Regular",
+"status": "3"
+}
+},
+{
+"id": 19,
+"userId": 1,
+"data": {
+"paper_size": "23X36",
+"sheet_area": "534192.00",
+"price": "2000.00",
+"no_of_impressions": "1100",
+"no_of_color": "2",
+"price_difference": "600.00",
+"printing_type": "Offset Regular",
+"status": "3"
+}
+},
+{
+"id": 20,
+"userId": 1,
+"data": {
+"paper_size": "17X24",
+"sheet_area": "263225.00",
+"price": "500.00",
+"no_of_impressions": "1100",
+"no_of_color": "1",
+"price_difference": "200.00",
+"printing_type": "Offset Regular",
+"status": "3"
+}
+},
+{
+"id": 21,
+"userId": 1,
+"data": {
+"paper_size": "17X24",
+"sheet_area": "263225.00",
+"price": "700.00",
+"no_of_impressions": "1100",
+"no_of_color": "2",
+"price_difference": "300.00",
+"printing_type": "Offset Regular",
+"status": "3"
+}
+},
+{
+"id": 22,
+"userId": 1,
+"data": {
+"paper_size": "20X30",
+"sheet_area": "387096.00",
+"price": "1100.00",
+"no_of_impressions": "3100",
+"no_of_color": "2",
+"price_difference": "400.00",
+"printing_type": "Offset Regular",
+"status": "3"
+}
+},
+{
+"id": 23,
+"userId": 15,
+"data": {
+"paper_size": "18X23",
+"sheet_area": "267096.24",
+"price": "2000.00",
+"no_of_impressions": "3100",
+"no_of_color": "4",
+"price_difference": "300.00",
+"printing_type": null,
+"status": "0"
+}
+},
+{
+"id": 24,
+"userId": 3,
+"data": {
+"paper_size": "18X25",
+"sheet_area": "290322.00",
+"price": "2500.00",
+"no_of_impressions": "3100",
+"no_of_color": "4",
+"price_difference": "400.00",
+"printing_type": null,
+"status": "0"
+}
+},
+{
+"id": 25,
+"userId": 3,
+"data": {
+"paper_size": "20X30",
+"sheet_area": "387096.00",
+"price": "3000.00",
+"no_of_impressions": "3000",
+"no_of_color": "1",
+"price_difference": "500.00",
+"printing_type": null,
+"status": "0"
+}
+},
+{
+"id": 26,
+"userId": 3,
+"data": {
+"paper_size": "20X30",
+"sheet_area": "387096.00",
+"price": "3500.00",
+"no_of_impressions": "3100",
+"no_of_color": "4",
+"price_difference": "600.00",
+"printing_type": null,
+"status": "0"
+}
+},
+{
+"id": 27,
+"userId": 3,
+"data": {
+"paper_size": "18X23",
+"sheet_area": "267096.24",
+"price": "2300.00",
+"no_of_impressions": "3100",
+"no_of_color": "4",
+"price_difference": "300.00",
+"printing_type": null,
+"status": "0"
+}
+},
+{
+"id": 29,
+"userId": 3,
+"data": {
+"paper_size": "23X36",
+"sheet_area": "534192.48",
+"price": "6500.00",
+"no_of_impressions": "3100",
+"no_of_color": "4",
+"price_difference": "700.00",
+"printing_type": null,
+"status": "0"
+}
+},
+{
+"id": 31,
+"userId": 3,
+"data": {
+"paper_size": "17X24",
+"sheet_area": "263225.28",
+"price": "2200.00",
+"no_of_impressions": "3100",
+"no_of_color": "4",
+"price_difference": "300.00",
+"printing_type": null,
+"status": "0"
+}
+},
+{
+"id": 32,
+"userId": 3,
+"data": {
+"paper_size": "12X18",
+"sheet_area": "139354.56",
+"price": "1600.00",
+"no_of_impressions": "3100",
+"no_of_color": "4",
+"price_difference": "200.00",
+"printing_type": null,
+"status": "0"
+}
+}
+],
+"offset_metpet": [
+{
+"id": 1,
+"userId": 1,
+"data": {
+"paper_size": "18X23",
+"sheet_area": "267096.00",
+"price": "24000.00",
+"no_of_impressions": "1000",
+"price_difference": "8000.00"
+}
+},
+{
+"id": 2,
+"userId": 1,
+"data": {
+"paper_size": "18X25",
+"sheet_area": "290322.00",
+"price": "24000.00",
+"no_of_impressions": "1000",
+"price_difference": "8000.00"
+}
+},
+{
+"id": 3,
+"userId": 1,
+"data": {
+"paper_size": "20X30",
+"sheet_area": "387096.00",
+"price": "28000.00",
+"no_of_impressions": "1000",
+"price_difference": "10000.00"
+}
+},
+{
+"id": 7,
+"userId": 1,
+"data": {
+"paper_size": "28X40",
+"sheet_area": "722579.00",
+"price": "35000.00",
+"no_of_impressions": "1000",
+"price_difference": "12000.00"
+}
+},
+{
+"id": 9,
+"userId": 1,
+"data": {
+"paper_size": "17X24",
+"sheet_area": "263225.00",
+"price": "24000.00",
+"no_of_impressions": "1000",
+"price_difference": "7000.00"
+}
+},
+{
+"id": 11,
+"userId": 1,
+"data": {
+"paper_size": "15X20",
+"sheet_area": "193548.00",
+"price": "18000.00",
+"no_of_impressions": "1000",
+"price_difference": "6000.00"
+}
+},
+{
+"id": 13,
+"userId": 1,
+"data": {
+"paper_size": "12X18",
+"sheet_area": "139355.00",
+"price": "18000.00",
+"no_of_impressions": "1000",
+"price_difference": "5000.00"
+}
+},
+{
+"id": 15,
+"userId": 9,
+"data": {
+"paper_size": "18X25",
+"sheet_area": "0.00",
+"price": "24000.00",
+"no_of_impressions": "1000",
+"price_difference": "8000.00"
+}
+}
+],
+"digital_printing": [
+{
+"id": 1,
+"userId": 1,
+"data": {
+"digital_size": "13x19",
+"use_main_sheet": "0",
+"size": "13X19",
+"sheet_width": "12.5",
+"sheet_height": "18.5",
+"printing_item": "Paper",
+"sheet_qty": "100",
+"min_qty_oneside": "10.00",
+"min_qty_bothside": "18.00",
+"bulk_qty_oneside": "8.00",
+"bulk_qty_bothside": "15.00"
+}
+},
+{
+"id": 2,
+"userId": 1,
+"data": {
+"digital_size": "13x19",
+"use_main_sheet": "0",
+"size": "13X19",
+"sheet_width": "12.5",
+"sheet_height": "18.5",
+"printing_item": "Card",
+"sheet_qty": "100",
+"min_qty_oneside": "10.00",
+"min_qty_bothside": "18.00",
+"bulk_qty_oneside": "8.50",
+"bulk_qty_bothside": "16.00"
+}
+},
+{
+"id": 3,
+"userId": 1,
+"data": {
+"digital_size": "13x19",
+"use_main_sheet": "0",
+"size": "13X19",
+"sheet_width": "12.5",
+"sheet_height": "18.5",
+"printing_item": "Sticker",
+"sheet_qty": "100",
+"min_qty_oneside": "10.00",
+"min_qty_bothside": "10.00",
+"bulk_qty_oneside": "8.00",
+"bulk_qty_bothside": "8.00"
+}
+},
+{
+"id": 4,
+"userId": 1,
+"data": {
+"digital_size": "13x19",
+"use_main_sheet": "1",
+"size": "13X19",
+"sheet_width": "12.5",
+"sheet_height": "18.5",
+"printing_item": "Only Printing",
+"sheet_qty": "100",
+"min_qty_oneside": "10.00",
+"min_qty_bothside": "18.00",
+"bulk_qty_oneside": "8.00",
+"bulk_qty_bothside": "15.00"
+}
+},
+{
+"id": 6,
+"userId": 1,
+"data": {
+"digital_size": "12x18",
+"use_main_sheet": "0",
+"size": "12X18",
+"sheet_width": "11.6",
+"sheet_height": "17.6",
+"printing_item": "Card",
+"sheet_qty": "100",
+"min_qty_oneside": "10.00",
+"min_qty_bothside": "18.00",
+"bulk_qty_oneside": "8.00",
+"bulk_qty_bothside": "15.00"
+}
+},
+{
+"id": 7,
+"userId": 1,
+"data": {
+"digital_size": "12x18",
+"use_main_sheet": "0",
+"size": "12X18",
+"sheet_width": "11.6",
+"sheet_height": "17.6",
+"printing_item": "Paper",
+"sheet_qty": "100",
+"min_qty_oneside": "10.00",
+"min_qty_bothside": "18.00",
+"bulk_qty_oneside": "8.00",
+"bulk_qty_bothside": "15.00"
+}
+},
+{
+"id": 8,
+"userId": 1,
+"data": {
+"digital_size": "12x18",
+"use_main_sheet": "0",
+"size": "12X18",
+"sheet_width": "11.6",
+"sheet_height": "17.6",
+"printing_item": "Sticker",
+"sheet_qty": "100",
+"min_qty_oneside": "10.00",
+"min_qty_bothside": "18.00",
+"bulk_qty_oneside": "8.00",
+"bulk_qty_bothside": "15.00"
+}
+},
+{
+"id": 9,
+"userId": 1,
+"data": {
+"digital_size": "12x18",
+"use_main_sheet": "1",
+"size": "12X18",
+"sheet_width": "11.6",
+"sheet_height": "17.6",
+"printing_item": "Only Printing",
+"sheet_qty": "100",
+"min_qty_oneside": "10.00",
+"min_qty_bothside": "18.00",
+"bulk_qty_oneside": "8.00",
+"bulk_qty_bothside": "15.00"
+}
+},
+{
+"id": 10,
+"userId": 1,
+"data": {
+"digital_size": "A3 (11.69X16.53)",
+"use_main_sheet": "0",
+"size": "11.69X16.53",
+"sheet_width": "11.2",
+"sheet_height": "16",
+"printing_item": "Card",
+"sheet_qty": "100",
+"min_qty_oneside": "10.00",
+"min_qty_bothside": "18.00",
+"bulk_qty_oneside": "8.00",
+"bulk_qty_bothside": "15.00"
+}
+},
+{
+"id": 11,
+"userId": 1,
+"data": {
+"digital_size": "A3 (11.69X16.53)",
+"use_main_sheet": "0",
+"size": "11.69X16.53",
+"sheet_width": "11.2",
+"sheet_height": "16",
+"printing_item": "Paper",
+"sheet_qty": "100",
+"min_qty_oneside": "10.00",
+"min_qty_bothside": "18.00",
+"bulk_qty_oneside": "8.00",
+"bulk_qty_bothside": "15.00"
+}
+},
+{
+"id": 12,
+"userId": 1,
+"data": {
+"digital_size": "A3 (11.69X16.53)",
+"use_main_sheet": "0",
+"size": "11.69X16.53",
+"sheet_width": "11.2",
+"sheet_height": "16",
+"printing_item": "Sticker",
+"sheet_qty": "100",
+"min_qty_oneside": "10.00",
+"min_qty_bothside": "18.00",
+"bulk_qty_oneside": "8.00",
+"bulk_qty_bothside": "15.00"
+}
+},
+{
+"id": 13,
+"userId": 1,
+"data": {
+"digital_size": "A3 (11.69X16.53)",
+"use_main_sheet": "1",
+"size": "11.69X16.53",
+"sheet_width": "11.2",
+"sheet_height": "16",
+"printing_item": "Only Printing",
+"sheet_qty": "100",
+"min_qty_oneside": "10.00",
+"min_qty_bothside": "18.00",
+"bulk_qty_oneside": "8.00",
+"bulk_qty_bothside": "15.00"
+}
+},
+{
+"id": 14,
+"userId": 1,
+"data": {
+"digital_size": "13x40",
+"use_main_sheet": "0",
+"size": "13X40",
+"sheet_width": "12.5",
+"sheet_height": "39.5",
+"printing_item": "Card",
+"sheet_qty": "100",
+"min_qty_oneside": "50.00",
+"min_qty_bothside": "80.00",
+"bulk_qty_oneside": "35.00",
+"bulk_qty_bothside": "65.00"
+}
+},
+{
+"id": 15,
+"userId": 1,
+"data": {
+"digital_size": "13x40",
+"use_main_sheet": "0",
+"size": "13X40",
+"sheet_width": "12.5",
+"sheet_height": "39.5",
+"printing_item": "Paper",
+"sheet_qty": "100",
+"min_qty_oneside": "50.00",
+"min_qty_bothside": "80.00",
+"bulk_qty_oneside": "35.00",
+"bulk_qty_bothside": "65.00"
+}
+},
+{
+"id": 16,
+"userId": 1,
+"data": {
+"digital_size": "13x40",
+"use_main_sheet": "0",
+"size": "13X40",
+"sheet_width": "12.5",
+"sheet_height": "39.5",
+"printing_item": "Sticker",
+"sheet_qty": "100",
+"min_qty_oneside": "50.00",
+"min_qty_bothside": "80.00",
+"bulk_qty_oneside": "35.00",
+"bulk_qty_bothside": "65.00"
+}
+},
+{
+"id": 17,
+"userId": 1,
+"data": {
+"digital_size": "13x40",
+"use_main_sheet": "1",
+"size": "13X40",
+"sheet_width": "12.5",
+"sheet_height": "39.5",
+"printing_item": "Only Printing",
+"sheet_qty": "100",
+"min_qty_oneside": "50.00",
+"min_qty_bothside": "80.00",
+"bulk_qty_oneside": "35.00",
+"bulk_qty_bothside": "65.00"
+}
+},
+{
+"id": 18,
+"userId": 3,
+"data": {
+"digital_size": "13x19",
+"use_main_sheet": "0",
+"size": "13X19",
+"sheet_width": "12.5",
+"sheet_height": "18.5",
+"printing_item": "",
+"sheet_qty": "100",
+"min_qty_oneside": "12.00",
+"min_qty_bothside": "18.00",
+"bulk_qty_oneside": "10.00",
+"bulk_qty_bothside": "16.00"
+}
+},
+{
+"id": 19,
+"userId": 3,
+"data": {
+"digital_size": "13x19",
+"use_main_sheet": "0",
+"size": "13X19",
+"sheet_width": "12.5",
+"sheet_height": "18.5",
+"printing_item": "",
+"sheet_qty": "100",
+"min_qty_oneside": "12.00",
+"min_qty_bothside": "18.00",
+"bulk_qty_oneside": "9.00",
+"bulk_qty_bothside": "15.00"
+}
+},
+{
+"id": 20,
+"userId": 3,
+"data": {
+"digital_size": "13x19",
+"use_main_sheet": "0",
+"size": "13X19",
+"sheet_width": "12.5",
+"sheet_height": "18.5",
+"printing_item": "",
+"sheet_qty": "100",
+"min_qty_oneside": "12.00",
+"min_qty_bothside": "20.00",
+"bulk_qty_oneside": "10.00",
+"bulk_qty_bothside": "16.00"
+}
+},
+{
+"id": 21,
+"userId": 3,
+"data": {
+"digital_size": "13x19",
+"use_main_sheet": "0",
+"size": "13X19",
+"sheet_width": "12.5",
+"sheet_height": "18.5",
+"printing_item": "",
+"sheet_qty": "100",
+"min_qty_oneside": "15.00",
+"min_qty_bothside": "10.00",
+"bulk_qty_oneside": "8.00",
+"bulk_qty_bothside": "8.00"
+}
+}
+],
+"lamination_prices": [
+{
+"id": 1,
+"userId": 1,
+"data": {
+"lamination_type": "Gloss Lamination",
+"min_price": "300.00",
+"price_per_inch": "0.30"
+}
+},
+{
+"id": 2,
+"userId": 1,
+"data": {
+"lamination_type": "Matt Lamination",
+"min_price": "350.00",
+"price_per_inch": "0.50"
+}
+},
+{
+"id": 3,
+"userId": 1,
+"data": {
+"lamination_type": "Velvet Lamination",
+"min_price": "600.00",
+"price_per_inch": "4.45"
+}
+},
+{
+"id": 4,
+"userId": 1,
+"data": {
+"lamination_type": "3D lamination",
+"min_price": "800.00",
+"price_per_inch": "5.00"
+}
+},
+{
+"id": 5,
+"userId": 1,
+"data": {
+"lamination_type": "Texture Lamination",
+"min_price": "600.00",
+"price_per_inch": "3.00"
+}
+},
+{
+"id": 6,
+"userId": 3,
+"data": {
+"lamination_type": "Gloss Lamination",
+"min_price": "300.00",
+"price_per_inch": "0.50"
+}
+},
+{
+"id": 7,
+"userId": 3,
+"data": {
+"lamination_type": "Matt Lamination",
+"min_price": "350.00",
+"price_per_inch": "0.60"
+}
+}
+],
+"coating_prices": [
+{
+"id": 2,
+"userId": 1,
+"data": {
+"coating_type": "Aqua Varnish",
+"size": "11.5X18",
+"min_price": "1500.00",
+"price_per_inch": "0.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 3,
+"userId": 1,
+"data": {
+"coating_type": "Full UV Coating",
+"size": "11.5X18",
+"min_price": "6000.00",
+"price_per_inch": "1.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 4,
+"userId": 1,
+"data": {
+"coating_type": "Texture Coating",
+"size": "11.5X18",
+"min_price": "2000.00",
+"price_per_inch": "1.80",
+"min_qty": "1000"
+}
+},
+{
+"id": 5,
+"userId": 1,
+"data": {
+"coating_type": "Nylon Coating",
+"size": "11.5X18",
+"min_price": "1800.00",
+"price_per_inch": "2.00",
+"min_qty": "1000"
+}
+},
+{
+"id": 6,
+"userId": 1,
+"data": {
+"coating_type": "Online Coating",
+"size": "11.5X18",
+"min_price": "1500.00",
+"price_per_inch": "0.60",
+"min_qty": "1000"
+}
+},
+{
+"id": 8,
+"userId": 1,
+"data": {
+"coating_type": "Online Coating",
+"size": "18X23",
+"min_price": "1800.00",
+"price_per_inch": "0.60",
+"min_qty": "1000"
+}
+},
+{
+"id": 9,
+"userId": 1,
+"data": {
+"coating_type": "Online Coating",
+"size": "30X40",
+"min_price": "3000.00",
+"price_per_inch": "0.60",
+"min_qty": "1000"
+}
+},
+{
+"id": 10,
+"userId": 1,
+"data": {
+"coating_type": "Aqua Varnish",
+"size": "18X23",
+"min_price": "2000.00",
+"price_per_inch": "0.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 11,
+"userId": 1,
+"data": {
+"coating_type": "Aqua Varnish",
+"size": "30X40",
+"min_price": "5000.00",
+"price_per_inch": "0.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 12,
+"userId": 1,
+"data": {
+"coating_type": "Online Coating",
+"size": "12X18",
+"min_price": "1500.00",
+"price_per_inch": "0.60",
+"min_qty": "1000"
+}
+},
+{
+"id": 13,
+"userId": 1,
+"data": {
+"coating_type": "Online Coating",
+"size": "18X25",
+"min_price": "1800.00",
+"price_per_inch": "0.60",
+"min_qty": "1000"
+}
+},
+{
+"id": 14,
+"userId": 1,
+"data": {
+"coating_type": "Online Coating",
+"size": "23X36",
+"min_price": "2500.00",
+"price_per_inch": "0.60",
+"min_qty": "1000"
+}
+},
+{
+"id": 15,
+"userId": 1,
+"data": {
+"coating_type": "Online Coating",
+"size": "15X20",
+"min_price": "1500.00",
+"price_per_inch": "0.60",
+"min_qty": "1000"
+}
+},
+{
+"id": 16,
+"userId": 1,
+"data": {
+"coating_type": "Online Coating",
+"size": "17X24",
+"min_price": "1800.00",
+"price_per_inch": "0.60",
+"min_qty": "1000"
+}
+},
+{
+"id": 17,
+"userId": 1,
+"data": {
+"coating_type": "Online Coating",
+"size": "25X36",
+"min_price": "2500.00",
+"price_per_inch": "0.60",
+"min_qty": "1000"
+}
+},
+{
+"id": 18,
+"userId": 1,
+"data": {
+"coating_type": "Aqua Varnish",
+"size": "12X18",
+"min_price": "1500.00",
+"price_per_inch": "0.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 19,
+"userId": 1,
+"data": {
+"coating_type": "Aqua Varnish",
+"size": "15X20",
+"min_price": "1800.00",
+"price_per_inch": "0.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 20,
+"userId": 1,
+"data": {
+"coating_type": "Aqua Varnish",
+"size": "17X24",
+"min_price": "2000.00",
+"price_per_inch": "0.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 21,
+"userId": 1,
+"data": {
+"coating_type": "Aqua Varnish",
+"size": "18X25",
+"min_price": "2000.00",
+"price_per_inch": "0.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 22,
+"userId": 1,
+"data": {
+"coating_type": "Aqua Varnish",
+"size": "23X36",
+"min_price": "4500.00",
+"price_per_inch": "0.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 23,
+"userId": 1,
+"data": {
+"coating_type": "Aqua Varnish",
+"size": "25X36",
+"min_price": "4500.00",
+"price_per_inch": "0.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 24,
+"userId": 1,
+"data": {
+"coating_type": "Aqua Varnish",
+"size": "20X30",
+"min_price": "2500.00",
+"price_per_inch": "0.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 25,
+"userId": 1,
+"data": {
+"coating_type": "Online Coating",
+"size": "20X30",
+"min_price": "2000.00",
+"price_per_inch": "0.60",
+"min_qty": "1000"
+}
+},
+{
+"id": 37,
+"userId": 1,
+"data": {
+"coating_type": "Nylon Coating",
+"size": "25X36",
+"min_price": "2800.00",
+"price_per_inch": "2.00",
+"min_qty": "1000"
+}
+},
+{
+"id": 38,
+"userId": 1,
+"data": {
+"coating_type": "Nylon Coating",
+"size": "17X24",
+"min_price": "2800.00",
+"price_per_inch": "2.00",
+"min_qty": "1000"
+}
+},
+{
+"id": 39,
+"userId": 1,
+"data": {
+"coating_type": "Nylon Coating",
+"size": "15X20",
+"min_price": "2500.00",
+"price_per_inch": "2.00",
+"min_qty": "1000"
+}
+},
+{
+"id": 40,
+"userId": 1,
+"data": {
+"coating_type": "Nylon Coating",
+"size": "18X23",
+"min_price": "2800.00",
+"price_per_inch": "2.00",
+"min_qty": "1000"
+}
+},
+{
+"id": 41,
+"userId": 1,
+"data": {
+"coating_type": "Nylon Coating",
+"size": "30X40",
+"min_price": "6500.00",
+"price_per_inch": "2.00",
+"min_qty": "1000"
+}
+},
+{
+"id": 42,
+"userId": 1,
+"data": {
+"coating_type": "Nylon Coating",
+"size": "12X18",
+"min_price": "2000.00",
+"price_per_inch": "2.00",
+"min_qty": "1000"
+}
+},
+{
+"id": 43,
+"userId": 1,
+"data": {
+"coating_type": "Nylon Coating",
+"size": "18X25",
+"min_price": "2800.00",
+"price_per_inch": "2.00",
+"min_qty": "1000"
+}
+},
+{
+"id": 44,
+"userId": 1,
+"data": {
+"coating_type": "Nylon Coating",
+"size": "23X36",
+"min_price": "6000.00",
+"price_per_inch": "2.00",
+"min_qty": "1000"
+}
+},
+{
+"id": 45,
+"userId": 1,
+"data": {
+"coating_type": "Nylon Coating",
+"size": "20X30",
+"min_price": "3500.00",
+"price_per_inch": "2.00",
+"min_qty": "1000"
+}
+},
+{
+"id": 46,
+"userId": 1,
+"data": {
+"coating_type": "Texture Coating",
+"size": "20X30",
+"min_price": "3500.00",
+"price_per_inch": "1.80",
+"min_qty": "1000"
+}
+},
+{
+"id": 47,
+"userId": 1,
+"data": {
+"coating_type": "Texture Coating",
+"size": "25X36",
+"min_price": "5000.00",
+"price_per_inch": "1.80",
+"min_qty": "1000"
+}
+},
+{
+"id": 48,
+"userId": 1,
+"data": {
+"coating_type": "Texture Coating",
+"size": "12X18",
+"min_price": "2000.00",
+"price_per_inch": "1.80",
+"min_qty": "1000"
+}
+},
+{
+"id": 49,
+"userId": 1,
+"data": {
+"coating_type": "Texture Coating",
+"size": "18X23",
+"min_price": "3000.00",
+"price_per_inch": "1.80",
+"min_qty": "1000"
+}
+},
+{
+"id": 50,
+"userId": 1,
+"data": {
+"coating_type": "Texture Coating",
+"size": "30X40",
+"min_price": "5500.00",
+"price_per_inch": "1.80",
+"min_qty": "1000"
+}
+},
+{
+"id": 51,
+"userId": 1,
+"data": {
+"coating_type": "Texture Coating",
+"size": "18X25",
+"min_price": "3000.00",
+"price_per_inch": "1.80",
+"min_qty": "1000"
+}
+},
+{
+"id": 52,
+"userId": 1,
+"data": {
+"coating_type": "Texture Coating",
+"size": "17X24",
+"min_price": "3000.00",
+"price_per_inch": "1.80",
+"min_qty": "1000"
+}
+},
+{
+"id": 53,
+"userId": 1,
+"data": {
+"coating_type": "Texture Coating",
+"size": "15X20",
+"min_price": "2500.00",
+"price_per_inch": "1.80",
+"min_qty": "1000"
+}
+},
+{
+"id": 54,
+"userId": 1,
+"data": {
+"coating_type": "Texture Coating",
+"size": "23X36",
+"min_price": "5000.00",
+"price_per_inch": "1.80",
+"min_qty": "1000"
+}
+},
+{
+"id": 55,
+"userId": 1,
+"data": {
+"coating_type": "Full UV Coating",
+"size": "15X20",
+"min_price": "2000.00",
+"price_per_inch": "1.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 56,
+"userId": 1,
+"data": {
+"coating_type": "Full UV Coating",
+"size": "17X24",
+"min_price": "2500.00",
+"price_per_inch": "1.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 57,
+"userId": 1,
+"data": {
+"coating_type": "Full UV Coating",
+"size": "18X25",
+"min_price": "2500.00",
+"price_per_inch": "1.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 58,
+"userId": 1,
+"data": {
+"coating_type": "Full UV Coating",
+"size": "30X40",
+"min_price": "6000.00",
+"price_per_inch": "1.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 59,
+"userId": 1,
+"data": {
+"coating_type": "Full UV Coating",
+"size": "18X23",
+"min_price": "2500.00",
+"price_per_inch": "1.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 60,
+"userId": 1,
+"data": {
+"coating_type": "Full UV Coating",
+"size": "12X18",
+"min_price": "1800.00",
+"price_per_inch": "1.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 61,
+"userId": 1,
+"data": {
+"coating_type": "Full UV Coating",
+"size": "25X36",
+"min_price": "5500.00",
+"price_per_inch": "1.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 62,
+"userId": 1,
+"data": {
+"coating_type": "Full UV Coating",
+"size": "20X30",
+"min_price": "3000.00",
+"price_per_inch": "1.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 63,
+"userId": 1,
+"data": {
+"coating_type": "Full UV Coating",
+"size": "23X36",
+"min_price": "5500.00",
+"price_per_inch": "1.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 64,
+"userId": 15,
+"data": {
+"coating_type": "Aqua Varnish",
+"size": "114.5X18",
+"min_price": "1500.00",
+"price_per_inch": "0.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 65,
+"userId": 1,
+"data": {
+"coating_type": "Aqua Varnish",
+"size": "11.69X16.53",
+"min_price": "1500.00",
+"price_per_inch": "0.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 66,
+"userId": 1,
+"data": {
+"coating_type": "Full UV Coating",
+"size": "11.69X16.53",
+"min_price": "6000.00",
+"price_per_inch": "1.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 67,
+"userId": 1,
+"data": {
+"coating_type": "Texture Coating",
+"size": "11.69X16.53",
+"min_price": "2000.00",
+"price_per_inch": "1.80",
+"min_qty": "1000"
+}
+},
+{
+"id": 68,
+"userId": 1,
+"data": {
+"coating_type": "Nylon Coating",
+"size": "11.69X16.53",
+"min_price": "1800.00",
+"price_per_inch": "2.00",
+"min_qty": "1000"
+}
+},
+{
+"id": 69,
+"userId": 1,
+"data": {
+"coating_type": "Online Coating",
+"size": "11.69X16.53",
+"min_price": "1500.00",
+"price_per_inch": "0.60",
+"min_qty": "1000"
+}
+},
+{
+"id": 70,
+"userId": 1,
+"data": {
+"coating_type": "Aqua Varnish",
+"size": "13X19",
+"min_price": "1500.00",
+"price_per_inch": "0.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 71,
+"userId": 1,
+"data": {
+"coating_type": "Full UV Coating",
+"size": "13X19",
+"min_price": "6000.00",
+"price_per_inch": "1.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 72,
+"userId": 1,
+"data": {
+"coating_type": "Texture Coating",
+"size": "13X19",
+"min_price": "2000.00",
+"price_per_inch": "1.80",
+"min_qty": "1000"
+}
+},
+{
+"id": 73,
+"userId": 1,
+"data": {
+"coating_type": "Nylon Coating",
+"size": "13X19",
+"min_price": "1800.00",
+"price_per_inch": "2.00",
+"min_qty": "1000"
+}
+},
+{
+"id": 74,
+"userId": 1,
+"data": {
+"coating_type": "Online Coating",
+"size": "13X19",
+"min_price": "1500.00",
+"price_per_inch": "0.60",
+"min_qty": "1000"
+}
+},
+{
+"id": 75,
+"userId": 1,
+"data": {
+"coating_type": "Aqua Varnish",
+"size": "13X40",
+"min_price": "2200.00",
+"price_per_inch": "0.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 76,
+"userId": 1,
+"data": {
+"coating_type": "Online Coating",
+"size": "13X40",
+"min_price": "2400.00",
+"price_per_inch": "0.60",
+"min_qty": "1000"
+}
+},
+{
+"id": 77,
+"userId": 1,
+"data": {
+"coating_type": "Nylon Coating",
+"size": "13X40",
+"min_price": "3200.00",
+"price_per_inch": "2.00",
+"min_qty": "1000"
+}
+},
+{
+"id": 78,
+"userId": 1,
+"data": {
+"coating_type": "Texture Coating",
+"size": "13X40",
+"min_price": "3500.00",
+"price_per_inch": "1.80",
+"min_qty": "1000"
+}
+},
+{
+"id": 79,
+"userId": 1,
+"data": {
+"coating_type": "Full UV Coating",
+"size": "13X40",
+"min_price": "3000.00",
+"price_per_inch": "1.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 80,
+"userId": 1,
+"data": {
+"coating_type": "Online Coating",
+"size": "28.3X39.8",
+"min_price": "3000.00",
+"price_per_inch": "0.60",
+"min_qty": "1000"
+}
+},
+{
+"id": 81,
+"userId": 1,
+"data": {
+"coating_type": "Aqua Varnish",
+"size": "28.3X39.8",
+"min_price": "5000.00",
+"price_per_inch": "0.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 82,
+"userId": 1,
+"data": {
+"coating_type": "Nylon Coating",
+"size": "28.3X39.8",
+"min_price": "6500.00",
+"price_per_inch": "2.00",
+"min_qty": "1000"
+}
+},
+{
+"id": 83,
+"userId": 1,
+"data": {
+"coating_type": "Texture Coating",
+"size": "28.3X39.8",
+"min_price": "5500.00",
+"price_per_inch": "1.80",
+"min_qty": "1000"
+}
+},
+{
+"id": 84,
+"userId": 1,
+"data": {
+"coating_type": "Full UV Coating",
+"size": "28.3X39.8",
+"min_price": "6000.00",
+"price_per_inch": "1.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 85,
+"userId": 15,
+"data": {
+"coating_type": "Aqua Varnish",
+"size": "11.5X18",
+"min_price": "1500.00",
+"price_per_inch": "0.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 86,
+"userId": 15,
+"data": {
+"coating_type": "Full UV Coating",
+"size": "11.5X18",
+"min_price": "6000.00",
+"price_per_inch": "1.50",
+"min_qty": "1000"
+}
+},
+{
+"id": 87,
+"userId": 15,
+"data": {
+"coating_type": "Texture Coating",
+"size": "11.5X18",
+"min_price": "2000.00",
+"price_per_inch": "1.70",
+"min_qty": "1000"
+}
+}
+],
+"specialeffect_prices": [
+{
+"id": 1,
+"userId": 1,
+"data": {
+"specialeffect_type": "Spot UV",
+"size": "11.5X18",
+"min_price": "1800.00",
+"price_per_inch": "0.72",
+"min_qty": "1000",
+"value": "1"
+}
+},
+{
+"id": 2,
+"userId": 1,
+"data": {
+"specialeffect_type": "Sand UV",
+"size": "11.5X18",
+"min_price": "3000.00",
+"price_per_inch": "1.20",
+"min_qty": "1000",
+"value": "2"
+}
+},
+{
+"id": 3,
+"userId": 1,
+"data": {
+"specialeffect_type": "Spot UV",
+"size": "18X23",
+"min_price": "2500.00",
+"price_per_inch": "0.72",
+"min_qty": "1000",
+"value": "1"
+}
+},
+{
+"id": 4,
+"userId": 1,
+"data": {
+"specialeffect_type": "Spot UV",
+"size": "30X40",
+"min_price": "3000.00",
+"price_per_inch": "0.72",
+"min_qty": "1000",
+"value": "1"
+}
+},
+{
+"id": 5,
+"userId": 1,
+"data": {
+"specialeffect_type": "Sand UV",
+"size": "18X23",
+"min_price": "3500.00",
+"price_per_inch": "1.20",
+"min_qty": "1000",
+"value": "2"
+}
+},
+{
+"id": 6,
+"userId": 1,
+"data": {
+"specialeffect_type": "Sand UV",
+"size": "30X40",
+"min_price": "4000.00",
+"price_per_inch": "1.20",
+"min_qty": "1000",
+"value": "2"
+}
+},
+{
+"id": 7,
+"userId": 1,
+"data": {
+"specialeffect_type": "Spot UV",
+"size": "12X18",
+"min_price": "1500.00",
+"price_per_inch": "0.72",
+"min_qty": "1000",
+"value": "1"
+}
+},
+{
+"id": 8,
+"userId": 1,
+"data": {
+"specialeffect_type": "Spot UV",
+"size": "18X25",
+"min_price": "1800.00",
+"price_per_inch": "0.72",
+"min_qty": "1000",
+"value": "1"
+}
+},
+{
+"id": 9,
+"userId": 1,
+"data": {
+"specialeffect_type": "Spot UV",
+"size": "23X36",
+"min_price": "3000.00",
+"price_per_inch": "0.72",
+"min_qty": "1000",
+"value": "1"
+}
+},
+{
+"id": 10,
+"userId": 1,
+"data": {
+"specialeffect_type": "Spot UV",
+"size": "15X20",
+"min_price": "1500.00",
+"price_per_inch": "0.72",
+"min_qty": "1000",
+"value": "1"
+}
+},
+{
+"id": 11,
+"userId": 1,
+"data": {
+"specialeffect_type": "Spot UV",
+"size": "17X24",
+"min_price": "1800.00",
+"price_per_inch": "0.72",
+"min_qty": "1000",
+"value": "1"
+}
+},
+{
+"id": 12,
+"userId": 1,
+"data": {
+"specialeffect_type": "Spot UV",
+"size": "25X36",
+"min_price": "3000.00",
+"price_per_inch": "0.72",
+"min_qty": "1000",
+"value": "1"
+}
+},
+{
+"id": 13,
+"userId": 1,
+"data": {
+"specialeffect_type": "Sand UV",
+"size": "12X18",
+"min_price": "2000.00",
+"price_per_inch": "1.20",
+"min_qty": "1000",
+"value": "2"
+}
+},
+{
+"id": 14,
+"userId": 1,
+"data": {
+"specialeffect_type": "Sand UV",
+"size": "15X20",
+"min_price": "2000.00",
+"price_per_inch": "1.20",
+"min_qty": "1000",
+"value": "2"
+}
+},
+{
+"id": 15,
+"userId": 1,
+"data": {
+"specialeffect_type": "Sand UV",
+"size": "17X24",
+"min_price": "2500.00",
+"price_per_inch": "1.20",
+"min_qty": "1000",
+"value": "2"
+}
+},
+{
+"id": 16,
+"userId": 1,
+"data": {
+"specialeffect_type": "Sand UV",
+"size": "18X25",
+"min_price": "2500.00",
+"price_per_inch": "1.20",
+"min_qty": "1000",
+"value": "2"
+}
+},
+{
+"id": 17,
+"userId": 1,
+"data": {
+"specialeffect_type": "Sand UV",
+"size": "23X36",
+"min_price": "4000.00",
+"price_per_inch": "1.20",
+"min_qty": "1000",
+"value": "2"
+}
+},
+{
+"id": 18,
+"userId": 1,
+"data": {
+"specialeffect_type": "Sand UV",
+"size": "25X36",
+"min_price": "4000.00",
+"price_per_inch": "1.20",
+"min_qty": "1000",
+"value": "2"
+}
+},
+{
+"id": 19,
+"userId": 1,
+"data": {
+"specialeffect_type": "Sand UV",
+"size": "20X30",
+"min_price": "3000.00",
+"price_per_inch": "1.20",
+"min_qty": "1000",
+"value": "2"
+}
+},
+{
+"id": 20,
+"userId": 1,
+"data": {
+"specialeffect_type": "Spot UV",
+"size": "20X30",
+"min_price": "2500.00",
+"price_per_inch": "0.72",
+"min_qty": "1000",
+"value": "1"
+}
+},
+{
+"id": 21,
+"userId": 1,
+"data": {
+"specialeffect_type": "Texture UV",
+"size": "12X18",
+"min_price": "1500.00",
+"price_per_inch": "0.72",
+"min_qty": "1000",
+"value": "3"
+}
+},
+{
+"id": 22,
+"userId": 1,
+"data": {
+"specialeffect_type": "Texture UV",
+"size": "18X25",
+"min_price": "2000.00",
+"price_per_inch": "0.72",
+"min_qty": "1000",
+"value": "3"
+}
+},
+{
+"id": 23,
+"userId": 1,
+"data": {
+"specialeffect_type": "Texture UV",
+"size": "15X20",
+"min_price": "1800.00",
+"price_per_inch": "0.72",
+"min_qty": "1000",
+"value": "3"
+}
+},
+{
+"id": 24,
+"userId": 1,
+"data": {
+"specialeffect_type": "Texture UV",
+"size": "17X24",
+"min_price": "2000.00",
+"price_per_inch": "0.72",
+"min_qty": "1000",
+"value": "3"
+}
+},
+{
+"id": 25,
+"userId": 1,
+"data": {
+"specialeffect_type": "Texture UV",
+"size": "20X30",
+"min_price": "2500.00",
+"price_per_inch": "0.72",
+"min_qty": "1000",
+"value": "3"
+}
+},
+{
+"id": 26,
+"userId": 1,
+"data": {
+"specialeffect_type": "Texture UV",
+"size": "23X36",
+"min_price": "2800.00",
+"price_per_inch": "0.72",
+"min_qty": "1000",
+"value": "3"
+}
+},
+{
+"id": 27,
+"userId": 1,
+"data": {
+"specialeffect_type": "Texture UV",
+"size": "30X40",
+"min_price": "3500.00",
+"price_per_inch": "0.72",
+"min_qty": "1000",
+"value": "3"
+}
+},
+{
+"id": 28,
+"userId": 1,
+"data": {
+"specialeffect_type": "Texture UV",
+"size": "22X28",
+"min_price": "2500.00",
+"price_per_inch": "0.72",
+"min_qty": "1000",
+"value": "3"
+}
+},
+{
+"id": 29,
+"userId": 1,
+"data": {
+"specialeffect_type": "Texture UV",
+"size": "11.5X18",
+"min_price": "1500.00",
+"price_per_inch": "0.72",
+"min_qty": "1000",
+"value": "3"
+}
+},
+{
+"id": 30,
+"userId": 1,
+"data": {
+"specialeffect_type": "Texture UV",
+"size": "25X36",
+"min_price": "2800.00",
+"price_per_inch": "0.72",
+"min_qty": "1000",
+"value": "3"
+}
+},
+{
+"id": 31,
+"userId": 3,
+"data": {
+"specialeffect_type": "Spot UV",
+"size": "11.5X18",
+"min_price": "2000.00",
+"price_per_inch": "0.80",
+"min_qty": "1000",
+"value": "0"
+}
+},
+{
+"id": 32,
+"userId": 3,
+"data": {
+"specialeffect_type": "Spot UV",
+"size": "18X23",
+"min_price": "2500.00",
+"price_per_inch": "0.80",
+"min_qty": "1000",
+"value": "0"
+}
+},
+{
+"id": 33,
+"userId": 3,
+"data": {
+"specialeffect_type": "Spot UV",
+"size": "18X25",
+"min_price": "2500.00",
+"price_per_inch": "0.80",
+"min_qty": "1000",
+"value": "0"
+}
+}
+],
+"binding": [
+{
+"id": 1,
+"userId": 1,
+"data": {
+"binding": "Perfect binding",
+"bindingType": "1",
+"binding_price_small": "4.00",
+"binding_price_medium": "6.00",
+"binding_price_large": "8.00",
+"binding_price_greaterthan_thousand_small": "3.50",
+"binding_price_greaterthan_thousand_medium": "4.00",
+"binding_price_greaterthan_thousand_large": "6.00",
+"minimum_price": "150.00",
+"impose_price": "60.00",
+"impose_price_greaterthan_thousand": "50.00",
+"folding_price": "60.00",
+"folding_price_greaterthan_thousand": "50.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "6"
+}
+},
+{
+"id": 3,
+"userId": 1,
+"data": {
+"binding": "Deluxe binding",
+"bindingType": "2",
+"binding_price_small": "30.00",
+"binding_price_medium": "40.00",
+"binding_price_large": "50.00",
+"binding_price_greaterthan_thousand_small": "25.00",
+"binding_price_greaterthan_thousand_medium": "35.00",
+"binding_price_greaterthan_thousand_large": "45.00",
+"minimum_price": "100.00",
+"impose_price": "60.00",
+"impose_price_greaterthan_thousand": "50.00",
+"folding_price": "60.00",
+"folding_price_greaterthan_thousand": "50.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "3"
+}
+},
+{
+"id": 4,
+"userId": 1,
+"data": {
+"binding": "Bill book binding",
+"bindingType": "3",
+"binding_price_small": "10.00",
+"binding_price_medium": "15.00",
+"binding_price_large": "20.00",
+"binding_price_greaterthan_thousand_small": "8.00",
+"binding_price_greaterthan_thousand_medium": "14.00",
+"binding_price_greaterthan_thousand_large": "18.00",
+"minimum_price": "100.00",
+"impose_price": "60.00",
+"impose_price_greaterthan_thousand": "50.00",
+"folding_price": "60.00",
+"folding_price_greaterthan_thousand": "50.00",
+"min_quantity": "10",
+"upto_thousand": "1000",
+"item_size": "4"
+}
+},
+{
+"id": 5,
+"userId": 1,
+"data": {
+"binding": "Wiro binding",
+"bindingType": "4",
+"binding_price_small": "20.00",
+"binding_price_medium": "25.00",
+"binding_price_large": "35.00",
+"binding_price_greaterthan_thousand_small": "16.00",
+"binding_price_greaterthan_thousand_medium": "20.00",
+"binding_price_greaterthan_thousand_large": "30.00",
+"minimum_price": "100.00",
+"impose_price": "60.00",
+"impose_price_greaterthan_thousand": "50.00",
+"folding_price": "60.00",
+"folding_price_greaterthan_thousand": "50.00",
+"min_quantity": "50",
+"upto_thousand": "1000",
+"item_size": "5"
+}
+},
+{
+"id": 6,
+"userId": 1,
+"data": {
+"binding": "Spiral binding",
+"bindingType": "5",
+"binding_price_small": "10.00",
+"binding_price_medium": "20.00",
+"binding_price_large": "25.00",
+"binding_price_greaterthan_thousand_small": "8.00",
+"binding_price_greaterthan_thousand_medium": "18.00",
+"binding_price_greaterthan_thousand_large": "20.00",
+"minimum_price": "100.00",
+"impose_price": "60.00",
+"impose_price_greaterthan_thousand": "50.00",
+"folding_price": "60.00",
+"folding_price_greaterthan_thousand": "50.00",
+"min_quantity": "50",
+"upto_thousand": "1000",
+"item_size": "6"
+}
+},
+{
+"id": 7,
+"userId": 1,
+"data": {
+"binding": "Center pinning",
+"bindingType": "6",
+"binding_price_small": "1.00",
+"binding_price_medium": "1.00",
+"binding_price_large": "1.00",
+"binding_price_greaterthan_thousand_small": "0.60",
+"binding_price_greaterthan_thousand_medium": "0.60",
+"binding_price_greaterthan_thousand_large": "0.60",
+"minimum_price": "150.00",
+"impose_price": "60.00",
+"impose_price_greaterthan_thousand": "50.00",
+"folding_price": "60.00",
+"folding_price_greaterthan_thousand": "50.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "7"
+}
+},
+{
+"id": 8,
+"userId": 1,
+"data": {
+"binding": "Pasting",
+"bindingType": "7",
+"binding_price_small": "10.00",
+"binding_price_medium": "20.00",
+"binding_price_large": "30.00",
+"binding_price_greaterthan_thousand_small": "8.00",
+"binding_price_greaterthan_thousand_medium": "16.00",
+"binding_price_greaterthan_thousand_large": "25.00",
+"minimum_price": "100.00",
+"impose_price": "60.00",
+"impose_price_greaterthan_thousand": "50.00",
+"folding_price": "60.00",
+"folding_price_greaterthan_thousand": "50.00",
+"min_quantity": "50",
+"upto_thousand": "1000",
+"item_size": "8"
+}
+},
+{
+"id": 9,
+"userId": 1,
+"data": {
+"binding": "Hard Board Binding",
+"bindingType": "8",
+"binding_price_small": "20.00",
+"binding_price_medium": "30.00",
+"binding_price_large": "35.00",
+"binding_price_greaterthan_thousand_small": "16.00",
+"binding_price_greaterthan_thousand_medium": "25.00",
+"binding_price_greaterthan_thousand_large": "30.00",
+"minimum_price": "300.00",
+"impose_price": "60.00",
+"impose_price_greaterthan_thousand": "50.00",
+"folding_price": "60.00",
+"folding_price_greaterthan_thousand": "50.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "9"
+}
+},
+{
+"id": 10,
+"userId": 1,
+"data": {
+"binding": "Rexine Binding",
+"bindingType": "9",
+"binding_price_small": "40.00",
+"binding_price_medium": "50.00",
+"binding_price_large": "60.00",
+"binding_price_greaterthan_thousand_small": "30.00",
+"binding_price_greaterthan_thousand_medium": "45.00",
+"binding_price_greaterthan_thousand_large": "55.00",
+"minimum_price": "300.00",
+"impose_price": "60.00",
+"impose_price_greaterthan_thousand": "50.00",
+"folding_price": "60.00",
+"folding_price_greaterthan_thousand": "50.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "10"
+}
+},
+{
+"id": 11,
+"userId": 1,
+"data": {
+"binding": "Cloth Binding",
+"bindingType": "10",
+"binding_price_small": "40.00",
+"binding_price_medium": "50.00",
+"binding_price_large": "60.00",
+"binding_price_greaterthan_thousand_small": "30.00",
+"binding_price_greaterthan_thousand_medium": "45.00",
+"binding_price_greaterthan_thousand_large": "55.00",
+"minimum_price": "400.00",
+"impose_price": "60.00",
+"impose_price_greaterthan_thousand": "50.00",
+"folding_price": "60.00",
+"folding_price_greaterthan_thousand": "50.00",
+"min_quantity": "50",
+"upto_thousand": "1000",
+"item_size": "11"
+}
+},
+{
+"id": 14,
+"userId": 1,
+"data": {
+"binding": "Section binding",
+"bindingType": "11",
+"binding_price_small": "20.00",
+"binding_price_medium": "30.00",
+"binding_price_large": "35.00",
+"binding_price_greaterthan_thousand_small": "16.00",
+"binding_price_greaterthan_thousand_medium": "25.00",
+"binding_price_greaterthan_thousand_large": "30.00",
+"minimum_price": "150.00",
+"impose_price": "60.00",
+"impose_price_greaterthan_thousand": "50.00",
+"folding_price": "60.00",
+"folding_price_greaterthan_thousand": "50.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "14"
+}
+},
+{
+"id": 26,
+"userId": 9,
+"data": {
+"binding": "Perfect binding",
+"bindingType": "0",
+"binding_price_small": "4.00",
+"binding_price_medium": "6.00",
+"binding_price_large": "8.00",
+"binding_price_greaterthan_thousand_small": "3.50",
+"binding_price_greaterthan_thousand_medium": "5.00",
+"binding_price_greaterthan_thousand_large": "6.00",
+"minimum_price": "150.00",
+"impose_price": "60.00",
+"impose_price_greaterthan_thousand": "50.00",
+"folding_price": "60.00",
+"folding_price_greaterthan_thousand": "50.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "0"
+}
+},
+{
+"id": 27,
+"userId": 9,
+"data": {
+"binding": "Deluxe binding",
+"bindingType": "0",
+"binding_price_small": "30.00",
+"binding_price_medium": "40.00",
+"binding_price_large": "50.00",
+"binding_price_greaterthan_thousand_small": "25.00",
+"binding_price_greaterthan_thousand_medium": "35.00",
+"binding_price_greaterthan_thousand_large": "45.00",
+"minimum_price": "100.00",
+"impose_price": "60.00",
+"impose_price_greaterthan_thousand": "50.00",
+"folding_price": "60.00",
+"folding_price_greaterthan_thousand": "50.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "0"
+}
+}
+],
+"binding_price": [
+{
+"id": 1,
+"userId": 1,
+"data": {
+"binding": "Perfect binding",
+"bindingType": "1",
+"price": "6.00",
+"greaterthan_thousand": "5.00",
+"minimum_price": "150.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "6",
+"no_of_pages": "160"
+}
+},
+{
+"id": 2,
+"userId": 1,
+"data": {
+"binding": "Perfect binding",
+"bindingType": "1",
+"price": "10.00",
+"greaterthan_thousand": "9.00",
+"minimum_price": "300.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "6",
+"no_of_pages": "320"
+}
+},
+{
+"id": 3,
+"userId": 1,
+"data": {
+"binding": "Deluxe binding",
+"bindingType": "2",
+"price": "40.00",
+"greaterthan_thousand": "35.00",
+"minimum_price": "100.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "3",
+"no_of_pages": "160"
+}
+},
+{
+"id": 4,
+"userId": 1,
+"data": {
+"binding": "Bill book binding",
+"bindingType": "3",
+"price": "10.00",
+"greaterthan_thousand": "9.00",
+"minimum_price": "100.00",
+"min_quantity": "10",
+"upto_thousand": "1000",
+"item_size": "4",
+"no_of_pages": "160"
+}
+},
+{
+"id": 5,
+"userId": 1,
+"data": {
+"binding": "Wiro binding",
+"bindingType": "4",
+"price": "25.00",
+"greaterthan_thousand": "24.00",
+"minimum_price": "100.00",
+"min_quantity": "50",
+"upto_thousand": "1000",
+"item_size": "5",
+"no_of_pages": "160"
+}
+},
+{
+"id": 6,
+"userId": 1,
+"data": {
+"binding": "Spiral binding",
+"bindingType": "5",
+"price": "20.00",
+"greaterthan_thousand": "18.00",
+"minimum_price": "100.00",
+"min_quantity": "50",
+"upto_thousand": "1000",
+"item_size": "6",
+"no_of_pages": "160"
+}
+},
+{
+"id": 7,
+"userId": 1,
+"data": {
+"binding": "Center pinning",
+"bindingType": "6",
+"price": "3.00",
+"greaterthan_thousand": "2.50",
+"minimum_price": "150.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "7",
+"no_of_pages": "160"
+}
+},
+{
+"id": 8,
+"userId": 1,
+"data": {
+"binding": "Pasting",
+"bindingType": "7",
+"price": "20.00",
+"greaterthan_thousand": "18.00",
+"minimum_price": "100.00",
+"min_quantity": "50",
+"upto_thousand": "1000",
+"item_size": "8",
+"no_of_pages": "160"
+}
+},
+{
+"id": 9,
+"userId": 1,
+"data": {
+"binding": "Hard Board Binding",
+"bindingType": "8",
+"price": "30.00",
+"greaterthan_thousand": "25.00",
+"minimum_price": "300.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "9",
+"no_of_pages": "160"
+}
+},
+{
+"id": 10,
+"userId": 1,
+"data": {
+"binding": "Rexine Binding",
+"bindingType": "9",
+"price": "60.00",
+"greaterthan_thousand": "50.00",
+"minimum_price": "300.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "10",
+"no_of_pages": "160"
+}
+},
+{
+"id": 11,
+"userId": 1,
+"data": {
+"binding": "Cloth Binding",
+"bindingType": "10",
+"price": "50.00",
+"greaterthan_thousand": "40.00",
+"minimum_price": "400.00",
+"min_quantity": "50",
+"upto_thousand": "1000",
+"item_size": "11",
+"no_of_pages": "160"
+}
+},
+{
+"id": 12,
+"userId": 1,
+"data": {
+"binding": "Perfect binding",
+"bindingType": "1",
+"price": "7.00",
+"greaterthan_thousand": "6.00",
+"minimum_price": "150.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "12",
+"no_of_pages": "160"
+}
+},
+{
+"id": 13,
+"userId": 1,
+"data": {
+"binding": "Perfect binding",
+"bindingType": "1",
+"price": "10.00",
+"greaterthan_thousand": "9.00",
+"minimum_price": "150.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "13",
+"no_of_pages": "320"
+}
+},
+{
+"id": 14,
+"userId": 1,
+"data": {
+"binding": "Section binding",
+"bindingType": "11",
+"price": "12.00",
+"greaterthan_thousand": "10.00",
+"minimum_price": "150.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "14",
+"no_of_pages": "160"
+}
+},
+{
+"id": 15,
+"userId": 1,
+"data": {
+"binding": "Section binding",
+"bindingType": "11",
+"price": "15.00",
+"greaterthan_thousand": "14.00",
+"minimum_price": "150.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "15",
+"no_of_pages": "320"
+}
+},
+{
+"id": 16,
+"userId": 1,
+"data": {
+"binding": "Deluxe binding",
+"bindingType": "2",
+"price": "45.00",
+"greaterthan_thousand": "40.00",
+"minimum_price": "100.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "16",
+"no_of_pages": "160"
+}
+},
+{
+"id": 17,
+"userId": 1,
+"data": {
+"binding": "Deluxe binding",
+"bindingType": "2",
+"price": "60.00",
+"greaterthan_thousand": "50.00",
+"minimum_price": "100.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "17",
+"no_of_pages": "320"
+}
+},
+{
+"id": 18,
+"userId": 1,
+"data": {
+"binding": "Bill book binding",
+"bindingType": "3",
+"price": "15.00",
+"greaterthan_thousand": "14.00",
+"minimum_price": "100.00",
+"min_quantity": "10",
+"upto_thousand": "1000",
+"item_size": "18",
+"no_of_pages": "160"
+}
+},
+{
+"id": 19,
+"userId": 1,
+"data": {
+"binding": "Bill book binding",
+"bindingType": "3",
+"price": "20.00",
+"greaterthan_thousand": "18.00",
+"minimum_price": "100.00",
+"min_quantity": "10",
+"upto_thousand": "1000",
+"item_size": "19",
+"no_of_pages": "320"
+}
+},
+{
+"id": 20,
+"userId": 1,
+"data": {
+"binding": "Perfect binding",
+"bindingType": "1",
+"price": "4.00",
+"greaterthan_thousand": "3.00",
+"minimum_price": "150.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "20",
+"no_of_pages": "160"
+}
+},
+{
+"id": 21,
+"userId": 1,
+"data": {
+"binding": "Perfect binding",
+"bindingType": "1",
+"price": "12.00",
+"greaterthan_thousand": "10.00",
+"minimum_price": "150.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "13",
+"no_of_pages": "321"
+}
+},
+{
+"id": 22,
+"userId": 1,
+"data": {
+"binding": "Perfect binding",
+"bindingType": "1",
+"price": "12.00",
+"greaterthan_thousand": "9.00",
+"minimum_price": "400.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "6",
+"no_of_pages": "321"
+}
+},
+{
+"id": 23,
+"userId": 1,
+"data": {
+"binding": "Deluxe binding",
+"bindingType": "2",
+"price": "45.00",
+"greaterthan_thousand": "40.00",
+"minimum_price": "300.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "3",
+"no_of_pages": "320"
+}
+},
+{
+"id": 24,
+"userId": 1,
+"data": {
+"binding": "Perfect binding",
+"bindingType": "1",
+"price": "11.00",
+"greaterthan_thousand": "10.00",
+"minimum_price": "400.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "3",
+"no_of_pages": "321"
+}
+},
+{
+"id": 25,
+"userId": 1,
+"data": {
+"binding": "Deluxe binding",
+"bindingType": "2",
+"price": "50.00",
+"greaterthan_thousand": "45.00",
+"minimum_price": "500.00",
+"min_quantity": "100",
+"upto_thousand": "1000",
+"item_size": "3",
+"no_of_pages": "321"
+}
+}
+],
+"pasting": [
+{
+"id": 1,
+"userId": 1,
+"data": {
+"card_quality": "Maplitho Paper Side Pasting",
+"min_qty": "1000",
+"min_price_small": "300.00",
+"min_price_medium": "350.00",
+"min_price_large": "500.00",
+"small_price": "80.00",
+"medium_price": "120.00",
+"large_price": "150.00"
+}
+},
+{
+"id": 2,
+"userId": 1,
+"data": {
+"card_quality": "Maplitho Paper Center Pasting",
+"min_qty": "1000",
+"min_price_small": "500.00",
+"min_price_medium": "550.00",
+"min_price_large": "600.00",
+"small_price": "150.00",
+"medium_price": "200.00",
+"large_price": "250.00"
+}
+},
+{
+"id": 3,
+"userId": 1,
+"data": {
+"card_quality": "Maplitho Paper Window Pasting",
+"min_qty": "1000",
+"min_price_small": "400.00",
+"min_price_medium": "450.00",
+"min_price_large": "550.00",
+"small_price": "120.00",
+"medium_price": "150.00",
+"large_price": "200.00"
+}
+},
+{
+"id": 4,
+"userId": 1,
+"data": {
+"card_quality": "Art/Special Paper Side Pasting",
+"min_qty": "1000",
+"min_price_small": "400.00",
+"min_price_medium": "450.00",
+"min_price_large": "500.00",
+"small_price": "100.00",
+"medium_price": "150.00",
+"large_price": "200.00"
+}
+},
+{
+"id": 5,
+"userId": 1,
+"data": {
+"card_quality": "Art/Special Paper Center Pasting",
+"min_qty": "1000",
+"min_price_small": "400.00",
+"min_price_medium": "500.00",
+"min_price_large": "500.00",
+"small_price": "100.00",
+"medium_price": "150.00",
+"large_price": "200.00"
+}
+},
+{
+"id": 6,
+"userId": 1,
+"data": {
+"card_quality": "Art/Special Paper Window Pasting",
+"min_qty": "1000",
+"min_price_small": "400.00",
+"min_price_medium": "550.00",
+"min_price_large": "500.00",
+"small_price": "100.00",
+"medium_price": "150.00",
+"large_price": "200.00"
+}
+},
+{
+"id": 7,
+"userId": 1,
+"data": {
+"card_quality": "Card Side Pasting",
+"min_qty": "1000",
+"min_price_small": "400.00",
+"min_price_medium": "500.00",
+"min_price_large": "500.00",
+"small_price": "100.00",
+"medium_price": "150.00",
+"large_price": "200.00"
+}
+},
+{
+"id": 8,
+"userId": 1,
+"data": {
+"card_quality": "Card Center Pasting",
+"min_qty": "1000",
+"min_price_small": "400.00",
+"min_price_medium": "550.00",
+"min_price_large": "500.00",
+"small_price": "100.00",
+"medium_price": "150.00",
+"large_price": "200.00"
+}
+},
+{
+"id": 9,
+"userId": 1,
+"data": {
+"card_quality": "Card Window Pasting",
+"min_qty": "1000",
+"min_price_small": "400.00",
+"min_price_medium": "600.00",
+"min_price_large": "500.00",
+"small_price": "100.00",
+"medium_price": "150.00",
+"large_price": "200.00"
+}
+},
+{
+"id": 10,
+"userId": 9,
+"data": {
+"card_quality": "Maplithoggg Paper Side Pasting",
+"min_qty": "1000",
+"min_price_small": "300.00",
+"min_price_medium": "350.00",
+"min_price_large": "500.00",
+"small_price": "80.00",
+"medium_price": "120.00",
+"large_price": "150.00"
+}
+}
+],
+"box_pasting": [
+{
+"id": 1,
+"userId": 1,
+"data": {
+"card_quality": "Duplex Side Pasting",
+"min_qty": "1000",
+"min_price_small": "300.00",
+"min_price_medium": "350.00",
+"min_price_large": "500.00",
+"small_price": "80.00",
+"medium_price": "120.00",
+"large_price": "150.00"
+}
+},
+{
+"id": 2,
+"userId": 1,
+"data": {
+"card_quality": "Duplex Side with Lock Bottom",
+"min_qty": "1000",
+"min_price_small": "500.00",
+"min_price_medium": "550.00",
+"min_price_large": "600.00",
+"small_price": "150.00",
+"medium_price": "200.00",
+"large_price": "250.00"
+}
+},
+{
+"id": 3,
+"userId": 1,
+"data": {
+"card_quality": "Cyber Excel Side Pasting",
+"min_qty": "1000",
+"min_price_small": "400.00",
+"min_price_medium": "450.00",
+"min_price_large": "550.00",
+"small_price": "120.00",
+"medium_price": "150.00",
+"large_price": "200.00"
+}
+},
+{
+"id": 4,
+"userId": 1,
+"data": {
+"card_quality": "Cyber Excel with Lock Bottom",
+"min_qty": "1000",
+"min_price_small": "400.00",
+"min_price_medium": "450.00",
+"min_price_large": "500.00",
+"small_price": "100.00",
+"medium_price": "150.00",
+"large_price": "200.00"
+}
+}
+],
+"creasing": [
+{
+"id": 1,
+"userId": 1,
+"data": {
+"no_of_lines": "9",
+"min_price": "300.00",
+"price_per_thousand": "300.00",
+"sheet_size": "18X23",
+"price_per_thousand2": "400.00",
+"price_per_thousand3": "200.00",
+"price_per_thousand4": "400.00"
+}
+},
+{
+"id": 5,
+"userId": 9,
+"data": {
+"no_of_lines": "4",
+"min_price": "300.00",
+"price_per_thousand": "300.00",
+"sheet_size": "18X23",
+"price_per_thousand2": "401.00",
+"price_per_thousand3": "200.00",
+"price_per_thousand4": "400.00"
+}
+}
+],
+"half_cutting": [
+{
+"id": 1,
+"userId": 1,
+"data": {
+"no_of_lines": "8",
+"min_price": "300.00",
+"price_per_thousand": "300.00",
+"sheet_size": "18X23",
+"sheet_area": "267096.00",
+"price_per_line": "40.00"
+}
+},
+{
+"id": 2,
+"userId": 1,
+"data": {
+"no_of_lines": "8",
+"min_price": "200.00",
+"price_per_thousand": "200.00",
+"sheet_size": "12X18",
+"sheet_area": "193548.00",
+"price_per_line": "30.00"
+}
+},
+{
+"id": 3,
+"userId": 1,
+"data": {
+"no_of_lines": "8",
+"min_price": "300.00",
+"price_per_thousand": "150.00",
+"sheet_size": "10X15",
+"sheet_area": "120645.00",
+"price_per_line": "25.00"
+}
+},
+{
+"id": 4,
+"userId": 9,
+"data": {
+"no_of_lines": "8",
+"min_price": "200.00",
+"price_per_thousand": "200.00",
+"sheet_size": "12X18",
+"sheet_area": "0.00",
+"price_per_line": "30.00"
+}
+}
+],
+"pouch": [
+{
+"id": 1,
+"userId": 1,
+"data": {
+"pouch_type": "Printed Pouch",
+"item_size": "31080.00",
+"min_qty": "100",
+"min_price": "700.00",
+"pouch_price": "3.00"
+}
+},
+{
+"id": 2,
+"userId": 1,
+"data": {
+"pouch_type": "Plain Pouch",
+"item_size": "31080.00",
+"min_qty": "100",
+"min_price": "400.00",
+"pouch_price": "2.00"
+}
+},
+{
+"id": 3,
+"userId": 9,
+"data": {
+"pouch_type": "Printed Pouch",
+"item_size": "",
+"min_qty": "100",
+"min_price": "700.00",
+"pouch_price": "3.00"
+}
+},
+{
+"id": 4,
+"userId": 9,
+"data": {
+"pouch_type": "Plain Pouch",
+"item_size": "",
+"min_qty": "100",
+"min_price": "400.00",
+"pouch_price": "2.00"
+}
+}
+],
+"embossing": [
+{
+"id": 1,
+"userId": 1,
+"data": {
+"min_qty": "1000",
+"min_price": "300.00",
+"price": "200.00"
+}
+},
+{
+"id": 2,
+"userId": 3,
+"data": {
+"min_qty": "1000",
+"min_price": "400.00",
+"price": "300.00"
+}
+}
+],
+"grinding": [
+{
+"id": 1,
+"userId": 1,
+"data": {
+"grinding_min_price": "300.00",
+"grinding_price": "0.50",
+"grinding_min_qty": "100"
+}
+},
+{
+"id": 3,
+"userId": 9,
+"data": {
+"grinding_min_price": "300.00",
+"grinding_price": "0.70",
+"grinding_min_qty": "100"
+}
+}
+],
+"punching": [
+{
+"id": 1,
+"userId": 1,
+"data": {
+"punching_small_price": "200.00",
+"punching_medium_price": "300",
+"punching_large_price": "400.00",
+"half_cut_small_price": "300.00",
+"half_cut_medium_price": "400.00",
+"half_cut_large_price": "500.00",
+"half_cut_min_price": "400.00",
+"punching_min_price": "300.00"
+}
+},
+{
+"id": 2,
+"userId": 3,
+"data": {
+"punching_small_price": "300.00",
+"punching_medium_price": "300",
+"punching_large_price": "400.00",
+"half_cut_small_price": "300.00",
+"half_cut_medium_price": "400.00",
+"half_cut_large_price": "500.00",
+"half_cut_min_price": "400.00",
+"punching_min_price": "300.00"
+}
+}
+]
+}

@@ -1,0 +1,8 @@
+-- AlterTable
+ALTER TABLE `Customer` ADD COLUMN `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    ADD COLUMN `legacyId` INTEGER NULL;
+
+-- AlterTable
+ALTER TABLE `PriceItem` MODIFY `data` JSON NOT NULL;
+
+

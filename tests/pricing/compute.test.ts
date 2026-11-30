@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import { computeItem } from "@/modules/pricing/compute";
+import { PricingError } from "@/modules/pricing/types";
+import { listsForLegacyUser, quotes } from "./legacy-harness";
+
+const stored = (id: number) => quotes.find((q) => q.legacyId === id)!;
+
+describe("computeItem end to end on real legacy quotations", () => {
+  it("#291 — 1000 brochures, 12 pages, 1/16, Art paper 300 GSM, 4-colour offset, matt lamination both sides", () => {
+    const q = computeItem(listsForLegacyUser(stored(291).legacyUserId), {
+      product: "Brochures",
+      quantity: 1000,
+      pagesInItem: 12,
+      itemSize: { kind: "standard", value: "1/16" },
+      printing: { kind: "offset", sheetSize: "23X36", paper: { quality: "Art paper", gsm: 300 }, pressSize: "18X23", colors: 4, sides: "one", samePrinting: true },
+      lamination: { type: "Matt Lamination", bothSides: true },
+    });
+    expect(q.sheets).toEqual({ size: "23X36", count: 375 });
+    // Old app: 11121.07 with Art paper at ₹85/kg (its "contains" lookup picked Chromo Art Paper).
+    // Owner decision 2026-11-30: exact name wins → ₹90/kg; only the paper line changes, by 90/85.
+    const oldPaper = Number((stored(291).lines as Record<string, unknown>).TotalSheetPrice);
+    expect(q.lines.find((l) => l.key === "paper")!.amount).toBeCloseTo((oldPaper * 90) / 85, 6);
+    expect(q.totalRounded).toBeCloseTo(stored(291).storedTotal! + (oldPaper * 5) / 85, 2);
+  });
+
+  it("#295 — 1000 business cards, digital both sides, gloss lamination, texture coating, embossing, punching, 50% service", () => {
+    const q = computeItem(listsForLegacyUser(stored(295).legacyUserId), {
+      product: "Buisness Cards",
+      quantity: 1000,
+      itemSize: { kind: "custom", width: 3.62205, height: 2.12598, unit: "inch" },
+      printing: { kind: "digital", sheetSize: "13X40", item: "Card", sides: "both" },
+      lamination: { type: "Gloss Lamination", bothSides: true },
+      coating: { type: "Texture Coating", bothSides: false },
+      embossing: { dyeCharges: 0 },
+      punching: { size: "Medium", halfCut: false },
+      serviceCharge: { kind: "percent", value: 50 },
+    });
+    expect(q.sheets.count).toBe(19);
+    expect(q.lines.map((l) => [l.key, l.amount])).toEqual([
+      ["digital", 1520],
+      ["lamination", 300],
+      ["coating", 3500],
+      ["punching", 300],
+      ["embossing", 300],
+    ]);
+    expect(q.serviceCharge).toBe(2960);
+    expect(q.totalRounded).toBe(stored(295).storedTotal); // 8880
+  });
+});
+
+describe("computeItem validation", () => {
+  const lists = listsForLegacyUser(3);
+  const base = {
+    product: "Flyers",
+    quantity: 1000,
+    itemSize: { kind: "standard", value: "1/8" },
+    printing: { kind: "offset", sheetSize: "23X36", paper: { quality: "Art paper", gsm: 130 }, pressSize: "18X23", colors: 4, sides: "one", samePrinting: true },
+  };
+  it("rejects incomplete or invalid specs with a readable message", () => {
+    expect(() => computeItem(lists, { ...base, quantity: 0 })).toThrow(PricingError);
+    expect(() => computeItem(lists, { ...base, printing: { ...base.printing, colors: undefined } })).toThrow(/colours/);
+    expect(() => computeItem(lists, { ...base, itemSize: { kind: "standard", value: "A4" } })).toThrow(/1\/16/);
+  });
+  it("reports a missing price instead of returning a wrong number", () => {
+    expect(() => computeItem(lists, { ...base, printing: { ...base.printing, paper: { quality: "Unobtainium", gsm: 130 } } })).toThrow(/No price found/);
+  });
+  it("prices a valid spec", () => {
+    const q = computeItem(lists, base);
+    expect(q.total).toBeGreaterThan(0);
+    expect(q.lines.map((l) => l.key)).toEqual(["paper", "offset"]);
+  });
+});
+
+describe("Stickers (owner: use the old system)", () => {
+  const lists = {
+    sticker_sheets: [{ source: "global" as const, order: 1, data: { sheet_size: "12X18", sheet_width: "12", sheet_height: "18", sticker_brand: "Avery", sticker_sheet_low_quality_price: "5.00", sticker_sheet_high_quality_price: "9.00" } }],
+    gsm_prices: [{ source: "global" as const, order: 1, data: { paper_quality: "Chromo", paper_price_per_kg: "100.00" } }],
+    offsetprices: [{ source: "global" as const, order: 1, data: { paper_size: "12X18", no_of_color: "4", price: "1500.00", no_of_impressions: "1000", price_difference: "200.00" } }],
+  };
+  const stickers = (product: string) => ({
+    product, quantity: 1000, itemSize: { kind: "custom", width: 3, height: 3, unit: "inch" },
+    printing: { kind: "offset", sheetSize: "12X18", paper: { quality: "Chromo", gsm: 80 }, pressSize: "12X18", colors: 4, sides: "one", samePrinting: true },
+  });
+  it("uses the sticker sheet size for imposition and prices paper from the normal paper list", () => {
+    const q = computeItem(lists, stickers("Stickers"));
+    expect(q.sheets).toEqual({ size: "12X18", count: Math.ceil(1000 / 24) }); // 4 × 6 = 24 per sheet
+    const paper = q.lines.find((l) => l.key === "paper")!.amount;
+    expect(paper).toBeCloseTo((12 * 18 * 80 * 42) / 1554 / 1000 * 100, 9); // per-kg formula, not sticker prices
+  });
+  it("lamination on a sticker sheet uses the label area like regular sheets", () => {
+    const withLam = { ...lists, lamination_prices: [{ source: "global" as const, order: 1, data: { lamination_type: "Gloss", min_price: "0", price_per_inch: "0.50" } }] };
+    const q = computeItem(withLam, { ...stickers("Stickers"), lamination: { type: "Gloss", bothSides: false } });
+    expect(q.lines.find((l) => l.key === "lamination")!.amount).toBeCloseTo(((12 * 18 * 0.5) / 100) * 42, 9);
+  });
+    it("sticker sheet sizes are only valid for the Stickers product", () => {
+    expect(() => computeItem(lists, stickers("Flyers"))).toThrow(/sheet size 12X18/);
+  });
+});

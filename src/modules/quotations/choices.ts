@@ -1,0 +1,111 @@
+import { sheetsForItem, type ItemSizeInput } from "@/modules/pricing/imposition";
+import { regularPaperWeightKg } from "@/modules/pricing/paper";
+import type { BuilderOptions } from "./options";
+
+/**
+ * Dependent dropdown choices for the quotation builder (legacy finalise.php flow:
+ * product → size → pages → quantity → sheet size (with sheets needed) → paper type → quality → GSM).
+ * Pure functions: run in the browser; counts use the same helpers as the pricing engine.
+ */
+
+export type ItemBasics = { product?: string; quantity?: number; pagesInItem?: number; itemSize?: ItemSizeInput };
+
+const lc = (s: string | undefined) => String(s ?? "").trim().toLowerCase();
+
+/** Legacy "Buisness Cards" (sic) standard size: 3.62205 × 2.12598 inch (92 × 54 mm). */
+export const BUSINESS_CARD_SIZE = { width: 3.62205, height: 2.12598 } as const;
+export const isBusinessCard = (product?: string) => /^bu(i)?s(i)?ness cards?$/i.test(String(product ?? "").trim());
+
+export function isReady(b: ItemBasics): b is Required<Pick<ItemBasics, "quantity" | "itemSize">> & ItemBasics {
+  if (!b.quantity || b.quantity < 1 || !b.itemSize) return false;
+  if (b.itemSize.kind === "custom") return b.itemSize.width > 0 && b.itemSize.height > 0;
+  return /^[^/]+\/\d+$/.test(b.itemSize.value);
+}
+
+function count(b: ItemBasics, w: number, h: number): number | null {
+  if (!isReady(b)) return null;
+  try {
+    return sheetsForItem(b.quantity!, b.pagesInItem ?? 1, b.itemSize!, w, h);
+  } catch {
+    return null; // item does not fit on this sheet
+  }
+}
+
+export type SheetChoice = { size: string; special: boolean; sticker: boolean; sheets: number };
+
+/** Parent sheets the item fits on, with sheets needed (legacy Estimate::sheets_calculation dropdown). */
+export function sheetChoices(o: BuilderOptions, b: ItemBasics): SheetChoice[] {
+  const out: SheetChoice[] = [];
+  for (const s of o.sheets) {
+    const c = count(b, s.width, s.height);
+    if (c !== null) out.push({ size: s.size, special: s.special, sticker: false, sheets: c });
+  }
+  if (lc(b.product) === "stickers") {
+    for (const s of o.stickerSheets) {
+      if (out.some((x) => lc(x.size) === lc(s.size))) continue;
+      const c = count(b, s.width, s.height);
+      if (c !== null) out.push({ size: s.size, special: false, sticker: true, sheets: c });
+    }
+  }
+  return out;
+}
+
+export type DigitalChoice = { size: string; items: string[]; sheets: number };
+
+/** Digital sheet sizes the item fits on, with sheets needed (legacy digital_sheets_calculation). */
+export function digitalChoices(o: BuilderOptions, b: ItemBasics): DigitalChoice[] {
+  const bySize = new Map<string, DigitalChoice>();
+  for (const d of o.digital) {
+    const key = lc(d.size);
+    const existing = bySize.get(key);
+    if (existing) {
+      if (!existing.items.includes(d.item)) existing.items.push(d.item);
+      continue;
+    }
+    const c = count(b, d.width, d.height);
+    if (c !== null) bySize.set(key, { size: d.size, items: [d.item], sheets: c });
+  }
+  return [...bySize.values()];
+}
+
+/** Paper qualities for the chosen sheet: regular sheet → regular papers; special sheet → special papers on that sheet. */
+export function qualityChoices(o: BuilderOptions, sheetSize: string, special: boolean): string[] {
+  if (!special) return o.regularPapers;
+  return [...new Set(o.specialPapers.filter((p) => lc(p.sheetSize) === lc(sheetSize)).map((p) => p.quality))].sort((a, b) => a.localeCompare(b));
+}
+
+/**
+ * GSM choices. Regular: legacy paper_gsm rows matched like `quality LIKE %q% AND sheet_size LIKE %s%`
+ * (any GSM prices correctly per kg, so the builder also allows a typed GSM). Special: only GSMs that
+ * have a price for this exact sheet size (what the engine can price).
+ */
+export function gsmChoices(o: BuilderOptions, sheetSize: string, quality: string, special: boolean): number[] {
+  const q = lc(quality);
+  const s = lc(sheetSize);
+  const list = special
+    ? o.specialPapers.filter((p) => lc(p.quality) === q && lc(p.sheetSize) === s).map((p) => p.gsm)
+    : o.paperGsm.filter((p) => lc(p.quality).includes(q) && lc(p.sheetSize).includes(s)).map((p) => p.gsm);
+  return [...new Set(list.filter((g) => g > 0))].sort((a, b) => a - b); // a 0-GSM row (bad legacy data) is never offered
+}
+
+export type PaperEstimate = { price: number; detail: string };
+
+/** Paper cost for the chosen sheet/paper/GSM and sheets — same formulas as the engine (regular per kg, special per sheet). */
+export function paperEstimate(o: BuilderOptions, sheetSize: string, special: boolean, quality: string, gsm: number | undefined, sheets: number): PaperEstimate | null {
+  if (!quality || !gsm || !sheets) return null;
+  if (special) {
+    const row = o.specialPapers.find((p) => lc(p.quality) === lc(quality) && p.gsm === gsm && lc(p.sheetSize) === lc(sheetSize));
+    if (!row) return null;
+    const n = Math.ceil(sheets);
+    return { price: row.pricePerSheet * n, detail: `${n} sheets × ₹${row.pricePerSheet.toFixed(2)}/sheet` };
+  }
+  // Same row the engine picks: unit row with this exact name, else first unit row containing it, else the global row.
+  const q = lc(quality);
+  const row =
+    o.regularRates.find((p) => p.unit && lc(p.quality) === q) ??
+    o.regularRates.find((p) => p.unit && lc(p.quality).includes(q)) ??
+    o.regularRates.find((p) => !p.unit && lc(p.quality) === q);
+  if (!row) return null;
+  const kg = regularPaperWeightKg(sheetSize, gsm, sheets);
+  return { price: kg * row.perKg, detail: `${kg.toFixed(2)} kg × ₹${row.perKg.toFixed(2)}/kg` };
+}

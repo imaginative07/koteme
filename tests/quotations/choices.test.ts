@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+import { computeItem } from "@/modules/pricing/compute";
+import { builderOptions } from "@/modules/quotations/options";
+import { BUSINESS_CARD_SIZE, digitalChoices, gsmChoices, isBusinessCard, paperEstimate, qualityChoices, sheetChoices } from "@/modules/quotations/choices";
+import { listsForLegacyUser, quotes } from "../pricing/legacy-harness";
+
+/** The builder's dependent dropdowns must show exactly what the engine will price. */
+const userId = quotes.find((q) => q.legacyId === 291)!.legacyUserId;
+const lists = listsForLegacyUser(userId);
+const o = builderOptions(lists);
+const brochure = { product: "Brochures", quantity: 1000, pagesInItem: 12, itemSize: { kind: "standard" as const, value: "1/16" } };
+
+describe("builder dependent choices", () => {
+  it("sheet sizes list sheets needed equal to the engine's count, grouped regular / special", () => {
+    const choices = sheetChoices(o, brochure);
+    expect(choices.find((c) => c.size === "23X36")?.sheets).toBe(375); // legacy #291
+    expect(choices.some((c) => c.special)).toBe(true);
+    const custom = { product: "Flyers", quantity: 500, pagesInItem: 1, itemSize: { kind: "custom" as const, width: 210, height: 297, unit: "mm" as const } };
+    for (const c of sheetChoices(o, custom).filter((x) => !x.special).slice(0, 4)) {
+      const q = computeItem(lists, { ...custom, printing: { kind: "offset", sheetSize: c.size, pressSize: o.pressSizes[0].size, colors: o.pressSizes[0].colors[0], sides: "one", samePrinting: true } });
+      expect(q.sheets.count).toBe(c.sheets);
+    }
+  });
+
+  it("hides sheets the item does not fit on; nothing fits → empty list", () => {
+    const huge = { product: "Posters", quantity: 10, itemSize: { kind: "custom" as const, width: 2000, height: 3000, unit: "mm" as const } };
+    expect(sheetChoices(o, huge)).toEqual([]);
+    expect(sheetChoices(o, { ...huge, quantity: undefined })).toEqual([]);
+  });
+
+  it("regular paper estimate equals the engine's per-kg paper line (#291: Art paper 300 GSM on 23X36)", () => {
+    const sheet = sheetChoices(o, brochure).find((c) => c.size === "23X36")!;
+    const est = paperEstimate(o, "23X36", false, "Art paper", 300, sheet.sheets)!;
+    const q = computeItem(lists, { ...brochure, printing: { kind: "offset", sheetSize: "23X36", paper: { quality: "Art paper", gsm: 300 }, pressSize: "18X23", colors: 4, sides: "one", samePrinting: true } });
+    const paperLine = q.lines.find((l) => /paper/i.test(l.label))!;
+    expect(est.price).toBeCloseTo(paperLine.amount, 6);
+    expect(est.detail).toMatch(/kg × ₹/);
+  });
+
+  it("special sheet → only special qualities for that sheet; GSMs only those priced on it; estimate per sheet", () => {
+    const special = sheetChoices(o, brochure).find((c) => c.special)!;
+    const qs = qualityChoices(o, special.size, true);
+    expect(qs.length).toBeGreaterThan(0);
+    expect(qs).not.toContain(o.regularPapers[0]);
+    const gsm = gsmChoices(o, special.size, qs[0], true)[0];
+    const est = paperEstimate(o, special.size, true, qs[0], gsm, special.sheets)!;
+    const q = computeItem(lists, { ...brochure, printing: { kind: "offset", sheetSize: special.size, paper: { quality: qs[0], gsm }, pressSize: "18X23", colors: 4, sides: "one", samePrinting: true } });
+    expect(est.price).toBeCloseTo(q.lines.find((l) => /paper/i.test(l.label))!.amount, 6);
+  });
+
+  it("regular GSM list follows legacy paper_gsm (quality + sheet), e.g. Art paper on 23X36", () => {
+    const g = gsmChoices(o, "23X36", "Art paper", false);
+    expect(g.length).toBeGreaterThan(3);
+    expect(g).toEqual([...g].sort((a, b) => a - b));
+  });
+
+  it("digital sheet sizes carry sheets needed and their printable items", () => {
+    const bc = { product: "Buisness Cards", quantity: 1000, itemSize: { kind: "custom" as const, ...BUSINESS_CARD_SIZE, unit: "inch" as const } };
+    const d = digitalChoices(o, bc);
+    const s13x40 = d.find((x) => x.size === "13X40");
+    expect(s13x40?.items).toContain("Card");
+    const q = computeItem(lists, { ...bc, printing: { kind: "digital", sheetSize: "13X40", item: "Card", sides: "both" } });
+    expect(q.sheets.count).toBe(s13x40!.sheets);
+  });
+
+  it("product flags: pages + upcoming from the product list; business-card name variants", () => {
+    expect(o.products.find((p) => p.name === "Brochures")?.hasPages).toBe(true);
+    expect(o.products.find((p) => p.name === "Flyers")?.hasPages).toBe(false);
+    expect(o.products.find((p) => p.name === "Cartons")?.upcoming).toBe(true);
+    expect(isBusinessCard("Buisness Cards")).toBe(true);
+    expect(isBusinessCard("Business Card")).toBe(true);
+    expect(isBusinessCard("Brochures")).toBe(false);
+  });
+});

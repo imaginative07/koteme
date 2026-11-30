@@ -1,0 +1,253 @@
+import { Prisma } from "@prisma/client";
+import { randomBytes } from "node:crypto";
+import { z } from "zod";
+import { prisma, type Tx } from "@/lib/db/prisma";
+import { normaliseEmail } from "@/lib/auth/email";
+import {
+  MIN_PASSWORD_LENGTH,
+  burnPasswordCheck,
+  hashPassword,
+  verifyLegacyPassword,
+  verifyPassword,
+} from "@/lib/auth/password";
+import { consumeToken, createToken } from "@/lib/auth/tokens";
+import { sendEmail } from "@/lib/notify/email";
+import { checkSignupEmailDomain } from "@/lib/auth/email-domain";
+
+// ---------------------------------------------------------------------------
+// Sign-up (printing unit + owner) — docs/architecture/11-authentication.md
+// ---------------------------------------------------------------------------
+
+export const signupSchema = z.object({
+  name: z.string().trim().min(2, "Enter your name").max(100),
+  email: z.string().trim().email("Enter a valid email").max(191),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\+?[0-9 ]{8,16}$/, "Enter a valid phone number"),
+  password: z.string().min(MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters`).max(200),
+  unitName: z.string().trim().min(2, "Enter your printing unit name").max(120),
+  city: z.string().trim().max(60).optional().or(z.literal("")),
+  state: z.string().trim().max(60).optional().or(z.literal("")),
+});
+export type SignupInput = z.infer<typeof signupSchema>;
+
+export type SignupResult = { ok: true; userId: string; organizationId: string } | { ok: false; error: string };
+
+function slugify(name: string): string {
+  const base = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 40);
+  return `${base || "unit"}-${randomBytes(3).toString("hex")}`;
+}
+
+/** Gives a unit its first monthly allowance from its plan. Idempotent per period (ledger unique key). */
+export async function startCreditPeriod(tx: Tx, organizationId: string, planCredits: number, periodStart: Date) {
+  await tx.creditLedger.create({
+    data: {
+      organizationId,
+      delta: planCredits,
+      monthlyDelta: planCredits,
+      reason: "PLAN_GRANT",
+      bucket: "MONTHLY",
+      periodStart,
+      note: "Monthly plan allowance",
+    },
+  });
+  await tx.organization.update({
+    where: { id: organizationId },
+    data: { monthlyCredits: planCredits, currentPeriodStart: periodStart },
+  });
+}
+
+export async function signUp(input: unknown): Promise<SignupResult> {
+  const parsed = signupSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  const data = parsed.data;
+  const email = normaliseEmail(data.email);
+
+  const setting = await prisma.platformSetting.findUnique({ where: { key: "signup.open" } });
+  if (setting && setting.value === false) return { ok: false, error: "Sign-up is closed at the moment." };
+
+  // Real email domains only (no test / throwaway / blocked domains; must have a mail server).
+  const blocked = await prisma.platformSetting.findUnique({ where: { key: "signup.blockedDomains" } });
+  const domainCheck = await checkSignupEmailDomain(email, Array.isArray(blocked?.value) ? (blocked.value as string[]) : []);
+  if (!domainCheck.ok) return { ok: false, error: domainCheck.error };
+
+  const freePlan = await prisma.plan.findFirst({ where: { isDefault: true, active: true } });
+  if (!freePlan) throw new Error("No default plan configured: run the seed");
+
+  const passwordHash = await hashPassword(data.password);
+
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      const now = new Date();
+      const user = await tx.user.create({
+        data: { email, name: data.name, phone: data.phone, passwordHash, onboardedAt: now },
+      });
+      const org = await tx.organization.create({
+        data: {
+          name: data.unitName,
+          city: data.city || null,
+          state: data.state || null,
+          status: "PENDING_VERIFICATION",
+          slug: slugify(data.unitName),
+          planId: freePlan.id,
+        },
+      });
+      await tx.membership.create({ data: { userId: user.id, organizationId: org.id, role: "OWNER" } });
+      await startCreditPeriod(tx, org.id, freePlan.creditsPerMonth, now);
+      return { userId: user.id, organizationId: org.id };
+    });
+
+    await sendVerificationEmail(result.userId);
+    return { ok: true, ...result };
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      // Same message whether or not the account exists elsewhere is not possible here (the user must
+      // know to log in); this matches common practice and is rate limited at the action layer.
+      return { ok: false, error: "An account with this email already exists. Log in or reset your password." };
+    }
+    throw error;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Email verification
+// ---------------------------------------------------------------------------
+
+function appUrl(path: string): string {
+  return new URL(path, process.env.APP_URL ?? "http://localhost:3000").toString();
+}
+
+export async function sendVerificationEmail(userId: string): Promise<void> {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user?.email || user.emailVerified) return;
+  const token = await createToken("verify-email", user.id);
+  await sendEmail({
+    to: user.email,
+    subject: "Confirm your Koteme email",
+    text: `Hello ${user.name},\n\nConfirm your email to activate your printing unit:\n${appUrl(`/verify-email?token=${token}`)}\n\nThis link works once and expires in 24 hours.`,
+  });
+}
+
+/** "Resend the confirmation email": same reply whether or not the account exists (no enumeration). */
+export async function resendVerification(emailInput: string): Promise<void> {
+  const user = await prisma.user.findUnique({ where: { email: normaliseEmail(emailInput) }, select: { id: true, emailVerified: true } });
+  if (user && !user.emailVerified) await sendVerificationEmail(user.id);
+}
+
+export async function verifyEmail(rawToken: string): Promise<boolean> {
+  const userId = await consumeToken("verify-email", rawToken);
+  if (!userId) return false;
+  await prisma.$transaction(async (tx) => {
+    await tx.user.update({ where: { id: userId }, data: { emailVerified: new Date() } });
+    // Activate the units this user owns that were waiting for verification.
+    const owned = await tx.membership.findMany({ where: { userId, role: "OWNER" }, select: { organizationId: true } });
+    await tx.organization.updateMany({
+      where: { id: { in: owned.map((m) => m.organizationId) }, status: "PENDING_VERIFICATION" },
+      data: { status: "ACTIVE" },
+    });
+  });
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// Password login (used by the Auth.js Credentials provider)
+// ---------------------------------------------------------------------------
+
+export type LoginResult =
+  | { ok: true; user: { id: string; email: string; name: string; sessionVersion: number } }
+  | { ok: false; reason: "invalid" | "unverified" };
+
+/**
+ * Email + password check.
+ * - Normal accounts must have a verified email.
+ * - Imported legacy accounts (never verified in the old app) may log in with their old password,
+ *   which is then rehashed with argon2id and the legacy wrapper cleared.
+ */
+export async function authenticateWithPassword(emailInput: string, password: string): Promise<LoginResult> {
+  const email = normaliseEmail(emailInput);
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user) {
+    await burnPasswordCheck(password);
+    return { ok: false, reason: "invalid" };
+  }
+
+  // Imported legacy accounts (legacySource set by the import) keep access without a verified
+  // email — they had access in the old app — on the first AND every later login.
+  const isLegacyAccount = user.legacySource !== null;
+
+  if (user.passwordHash && (await verifyPassword(user.passwordHash, password))) {
+    if (!user.emailVerified && !isLegacyAccount) return { ok: false, reason: "unverified" };
+    return { ok: true, user: { id: user.id, email, name: user.name, sessionVersion: user.sessionVersion } };
+  }
+
+  if (!user.passwordHash && user.legacyPasswordWrapped && (await verifyLegacyPassword(user.legacyPasswordWrapped, password))) {
+    const passwordHash = await hashPassword(password);
+    // Conditional update: if two logins race, only one rehash wins; both are valid logins.
+    await prisma.user.updateMany({
+      where: { id: user.id, legacyPasswordWrapped: user.legacyPasswordWrapped },
+      data: { passwordHash, legacyPasswordWrapped: null },
+    });
+    if (!user.emailVerified) await sendVerificationEmail(user.id);
+    return { ok: true, user: { id: user.id, email, name: user.name, sessionVersion: user.sessionVersion } };
+  }
+
+  if (!user.passwordHash && !user.legacyPasswordWrapped) await burnPasswordCheck(password);
+  return { ok: false, reason: "invalid" };
+}
+
+// ---------------------------------------------------------------------------
+// Password reset
+// ---------------------------------------------------------------------------
+
+/** Always behaves the same whether or not the email exists (no account enumeration). */
+export async function requestPasswordReset(emailInput: string): Promise<void> {
+  const email = normaliseEmail(emailInput);
+  const user = await prisma.user.findUnique({ where: { email } });
+  if (!user) return;
+  const token = await createToken("reset-password", user.id);
+  await sendEmail({
+    to: email,
+    subject: "Reset your Koteme password",
+    text: `Hello ${user.name},\n\nReset your password here:\n${appUrl(`/reset-password?token=${token}`)}\n\nThis link works once and expires in 1 hour. If you did not ask for this, ignore this email.`,
+  });
+}
+
+export async function resetPassword(rawToken: string, newPassword: string): Promise<{ ok: boolean; error?: string }> {
+  if (newPassword.length < MIN_PASSWORD_LENGTH) {
+    return { ok: false, error: `Use at least ${MIN_PASSWORD_LENGTH} characters` };
+  }
+  const userId = await consumeToken("reset-password", rawToken);
+  if (!userId) return { ok: false, error: "This link is invalid or has expired." };
+  const passwordHash = await hashPassword(newPassword);
+  await prisma.user.update({
+    where: { id: userId },
+    data: {
+      passwordHash,
+      legacyPasswordWrapped: null,
+      // The reset link proves the inbox, so the email counts as verified.
+      emailVerified: new Date(),
+      // Ends every existing session (JWTs carry the old version).
+      sessionVersion: { increment: 1 },
+    },
+  });
+  await activateOwnedUnits(userId);
+  return { ok: true };
+}
+
+async function activateOwnedUnits(userId: string) {
+  const owned = await prisma.membership.findMany({ where: { userId, role: "OWNER" }, select: { organizationId: true } });
+  await prisma.organization.updateMany({
+    where: { id: { in: owned.map((m) => m.organizationId) }, status: "PENDING_VERIFICATION" },
+    data: { status: "ACTIVE" },
+  });
+}
+
+/** "Sign out everywhere": every JWT issued before this call stops working. */
+export async function revokeAllSessions(userId: string): Promise<void> {
+  await prisma.user.update({ where: { id: userId }, data: { sessionVersion: { increment: 1 } } });
+}

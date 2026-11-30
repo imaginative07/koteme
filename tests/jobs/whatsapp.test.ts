@@ -1,0 +1,67 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { prisma } from "@/lib/db/prisma";
+import { tenantDb } from "@/lib/tenancy/tenant-db";
+import { toE164, type WhatsAppSender } from "@/lib/notify/whatsapp";
+import { createCustomer } from "@/modules/customers/service";
+import { createJob, setWorkStatus } from "@/modules/jobs/service";
+import { notifyJobStatus, statusMessage } from "@/modules/jobs/notify";
+import { resetDb } from "../helpers";
+
+function fake(configured = true, fail = false) {
+  const sent: { to: string; body: string }[] = [];
+  const sender: WhatsAppSender = {
+    configured: () => configured,
+    send: async (to, body) => {
+      if (fail) return { ok: false, error: "Provider error (500)" };
+      sent.push({ to, body });
+      return { ok: true };
+    },
+  };
+  return { sender, sent };
+}
+
+let orgId: string, jobId: string;
+beforeEach(async () => {
+  await resetDb();
+  orgId = (await prisma.organization.create({ data: { name: "Asha Prints", phone: "+91 90000 11111" } })).id;
+  const db = tenantDb(orgId);
+  const c = await createCustomer(db, { companyName: "Ravi Traders", contactPerson: "Ravi", mobile: "9876543210" });
+  jobId = (await createJob(db, { customerId: c.id, title: "Visiting cards" })).id;
+});
+
+describe("WhatsApp on job status change", () => {
+  it("normalises Indian numbers", () => {
+    expect(toE164("98765 43210")).toBe("+919876543210");
+    expect(toE164("09876543210")).toBe("+919876543210");
+    expect(toE164("919876543210")).toBe("+919876543210");
+    expect(toE164("+44 7700 900123")).toBe("+447700900123");
+    expect(toE164("12345")).toBeNull();
+    expect(toE164("0201234567")).toBeNull(); // landline
+  });
+  it("sends a readable message to the customer's number and logs it", async () => {
+    const { sender, sent } = fake();
+    expect(await notifyJobStatus(sender, { organizationId: orgId, jobId, status: "COMPLETED" })).toEqual({ sent: true });
+    expect(sent).toEqual([{ to: "+919876543210", body: 'Hello Ravi, your order "Visiting cards" with Asha Prints is ready. For any questions call +91 90000 11111. Thank you.' }]);
+    expect(await prisma.messageLog.count({ where: { organizationId: orgId, status: "SENT" } })).toBe(1);
+  });
+  it("does not send when switched off, not set up, or no number; a provider failure is logged, not thrown", async () => {
+    const { sender } = fake();
+    await prisma.organization.update({ where: { id: orgId }, data: { whatsappOnStatus: false } });
+    expect(await notifyJobStatus(sender, { organizationId: orgId, jobId, status: "ONGOING" })).toMatchObject({ sent: false, reason: /off in Settings/ });
+    await prisma.organization.update({ where: { id: orgId }, data: { whatsappOnStatus: true } });
+    expect(await notifyJobStatus(fake(false).sender, { organizationId: orgId, jobId, status: "ONGOING" })).toMatchObject({ sent: false, reason: /not set up/ });
+    expect(await notifyJobStatus(fake(true, true).sender, { organizationId: orgId, jobId, status: "ONGOING" })).toMatchObject({ sent: false });
+    expect(await prisma.messageLog.count({ where: { status: "FAILED" } })).toBe(1);
+    await prisma.customer.updateMany({ data: { mobile: null } });
+    expect(await notifyJobStatus(sender, { organizationId: orgId, jobId, status: "ONGOING" })).toMatchObject({ sent: false, reason: /no valid/ });
+    expect(await notifyJobStatus(sender, { organizationId: "other", jobId, status: "ONGOING" })).toMatchObject({ sent: false, reason: /not found/ });
+  });
+  it("only a real change counts as a change", async () => {
+    const db = tenantDb(orgId);
+    expect(await setWorkStatus(db, jobId, "PENDING")).toEqual({ changed: false, status: "PENDING" });
+    expect(await setWorkStatus(db, jobId, "DELIVERED")).toEqual({ changed: true, status: "DELIVERED" });
+  });
+  it("message wording per status", () => {
+    expect(statusMessage({ name: "A", job: "J", unit: "U", status: "DELIVERED" })).toBe('Hello A, your order "J" with U has been delivered. Thank you.');
+  });
+});

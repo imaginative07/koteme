@@ -1,0 +1,19 @@
+old/error_log
+*.sql
+!database/legacy/gsm_prices.sql
+!prisma/migrations/**/*.sql
+*.pkl
+.env
+.env*
+!.env.example
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+
+# Never in this repo: the copy of the old PHP app (hardcoded secrets, customer uploads/logos) and
+# local tool settings. The old app lives on the `main` branch.
+old/
+.claude/
+.DS_Store
+*.log

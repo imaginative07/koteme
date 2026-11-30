@@ -1,0 +1,102 @@
+"use server";
+
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { AuthError } from "next-auth";
+import { signIn, signOut } from "@/lib/auth/auth";
+import { rateLimit } from "@/lib/rate-limit";
+import { normaliseEmail } from "@/lib/auth/email";
+import { requestPasswordReset, resendVerification, resetPassword, signUp } from "@/modules/accounts/accounts";
+import type { FormState } from "@/components/ui/form";
+
+/**
+ * Client IP for rate limiting. Headers are only trusted when the deployment says so:
+ * - CLIENT_IP_HEADER: a header the edge proxy OVERWRITES (e.g. "x-real-ip" from nginx,
+ *   "cf-connecting-ip" on Cloudflare, "x-vercel-forwarded-for" on Vercel);
+ * - otherwise TRUSTED_PROXY_HOPS=n: take the n-th entry from the RIGHT of X-Forwarded-For
+ *   (the one our own proxy appended), never the client-controlled leftmost entry.
+ * With neither set (local dev), every request shares one bucket.
+ */
+async function clientIp(): Promise<string> {
+  const h = await headers();
+  const trustedHeader = process.env.CLIENT_IP_HEADER;
+  if (trustedHeader) return h.get(trustedHeader)?.trim() || "unknown";
+  const hops = Number(process.env.TRUSTED_PROXY_HOPS ?? 0);
+  if (hops > 0) {
+    const chain = (h.get("x-forwarded-for") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+    return chain[chain.length - hops] ?? "unknown";
+  }
+  return "local";
+}
+
+const field = (form: FormData, name: string) => String(form.get(name) ?? "");
+
+export async function signupAction(_: FormState, form: FormData): Promise<FormState> {
+  if (!rateLimit(`signup:${await clientIp()}`, 5, 60 * 60 * 1000)) {
+    return { error: "Too many sign-ups from this network. Try again later." };
+  }
+  const result = await signUp({
+    name: field(form, "name"),
+    email: field(form, "email"),
+    phone: field(form, "phone"),
+    password: field(form, "password"),
+    unitName: field(form, "unitName"),
+    city: field(form, "city"),
+    state: field(form, "state"),
+  });
+  if (!result.ok) return { error: result.error };
+  redirect("/verify-email?sent=1");
+}
+
+export async function loginAction(_: FormState, form: FormData): Promise<FormState> {
+  if (!rateLimit(`login-ip:${await clientIp()}`, 30, 15 * 60 * 1000)) {
+    return { error: "Too many attempts. Try again in a few minutes." };
+  }
+  try {
+    await signIn("credentials", {
+      email: field(form, "email"),
+      password: field(form, "password"),
+      redirectTo: "/home",
+    });
+  } catch (error) {
+    if (error instanceof AuthError) {
+      const code = (error as AuthError & { code?: string }).code;
+      if (code === "unverified") return { error: "Confirm your email first. We sent you a link when you signed up — need a new one? Use “Resend confirmation” below." };
+      if (code === "rate_limited") return { error: "Too many attempts. Try again in a few minutes." };
+      return { error: "Email or password is incorrect." };
+    }
+    throw error; // includes the redirect thrown on success
+  }
+  return undefined;
+}
+
+export async function forgotPasswordAction(_: FormState, form: FormData): Promise<FormState> {
+  const email = field(form, "email");
+  const allowed =
+    rateLimit(`reset:${await clientIp()}`, 5, 60 * 60 * 1000) &&
+    // Per-address limit stops reset-email bombing of one person from many IPs.
+    rateLimit(`reset-email:${normaliseEmail(email)}`, 3, 60 * 60 * 1000);
+  if (allowed && email) await requestPasswordReset(email);
+  // Same answer whether or not the account exists.
+  return { message: "If an account exists for that email, a reset link is on its way." };
+}
+
+export async function resetPasswordAction(_: FormState, form: FormData): Promise<FormState> {
+  const password = field(form, "password");
+  if (password !== field(form, "confirm")) return { error: "The passwords do not match." };
+  const result = await resetPassword(field(form, "token"), password);
+  if (!result.ok) return { error: result.error };
+  redirect("/login?reset=1");
+}
+
+export async function logoutAction() {
+  await signOut({ redirectTo: "/login" });
+}
+
+/** Resend the sign-up confirmation email (same reply whether or not the account exists). */
+export async function resendVerificationAction(_: FormState, form: FormData): Promise<FormState> {
+  const email = field(form, "email");
+  const ok = rateLimit(`verify-resend-ip:${await clientIp()}`, 10, 60 * 60 * 1000) && rateLimit(`verify-resend:${normaliseEmail(email)}`, 3, 60 * 60 * 1000);
+  if (ok && email.includes("@")) await resendVerification(email);
+  return { message: "If that email has an account waiting for confirmation, we have sent a new link. Check your inbox and spam folder." };
+}

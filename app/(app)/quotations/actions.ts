@@ -1,0 +1,146 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { requireTenant } from "@/lib/auth/session";
+import { computeItem, type ItemQuote } from "@/modules/pricing/compute";
+import { listsForOrg } from "@/modules/pricing/lists";
+import { PricingError } from "@/modules/pricing/types";
+import { CreditError } from "@/modules/billing/credits";
+import { quotationPdf } from "@/modules/quotations/document";
+import { sendEmail } from "@/lib/notify/email";
+import { EmailLimitError, checkAndLogQuotationEmail } from "@/modules/quotations/email-limits";
+import {
+  QuotationError, cancel, createDraft, deleteDraft, duplicate, finalise, saveDraft, startRevision, type Actor,
+} from "@/modules/quotations/service";
+
+async function actor(): Promise<Actor> {
+  const { user, organization, role } = await requireTenant();
+  return { userId: user.id, organizationId: organization.id, role };
+}
+
+type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
+
+function fail(error: unknown): { ok: false; error: string } {
+  if (error instanceof QuotationError || error instanceof CreditError || error instanceof PricingError) return { ok: false, error: error.message };
+  if (error instanceof z.ZodError) return { ok: false, error: "Reload the page and try again." };
+  throw error;
+}
+
+/** Live price of one part while building (server-side engine, nothing stored). */
+export async function previewPartAction(spec: unknown): Promise<Result<ItemQuote>> {
+  const a = await actor();
+  try {
+    return { ok: true, data: computeItem(await listsForOrg(a.organizationId), spec) };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function saveQuotationAction(id: string | null, expected: { revision: number; version: number }, input: unknown): Promise<Result<{ id: string }>> {
+  const a = await actor();
+  try {
+    const exp = z.object({ revision: z.number().int().min(1), version: z.number().int().min(1) }).parse(expected);
+    const q = id ? await saveDraft(a, id, exp, input) : await createDraft(a, input);
+    revalidatePath("/quotations");
+    return { ok: true, data: { id: q.id } };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+const lifecycle = z.object({
+  id: z.string().min(1),
+  revision: z.coerce.number().int().min(1),
+  version: z.coerce.number().int().min(1),
+  confirmedCost: z.coerce.number().int().min(0).default(0),
+});
+type Lifecycle = z.infer<typeof lifecycle>;
+
+const parseLifecycle = (form: FormData) =>
+  lifecycle.safeParse({ id: form.get("id"), revision: form.get("revision"), version: form.get("version"), confirmedCost: form.get("confirmedCost") ?? undefined });
+
+async function run(form: FormData, fn: (a: Actor, id: string, e: Lifecycle) => Promise<{ id: string }>) {
+  const p = parseLifecycle(form);
+  if (!p.success) redirect("/quotations");
+  let target = p.data.id;
+  try {
+    target = (await fn(await actor(), p.data.id, p.data)).id;
+  } catch (e) {
+    const r = fail(e);
+    redirect(`/quotations/${p.data.id}?error=${encodeURIComponent(r.error)}`);
+  }
+  revalidatePath("/quotations");
+  redirect(`/quotations/${target}`);
+}
+
+export async function finaliseAction(form: FormData) {
+  await run(form, finalise);
+}
+export async function reviseAction(form: FormData) {
+  await run(form, startRevision);
+}
+export async function cancelAction(form: FormData) {
+  await run(form, cancel);
+}
+export async function duplicateAction(form: FormData) {
+  await run(form, (a, id) => duplicate(a, id));
+}
+export async function deleteDraftAction(form: FormData) {
+  const p = parseLifecycle(form);
+  if (!p.success) redirect("/quotations");
+  try {
+    await deleteDraft(await actor(), p.data.id, p.data);
+  } catch (e) {
+    redirect(`/quotations/${p.data.id}?error=${encodeURIComponent(fail(e).error)}`);
+  }
+  revalidatePath("/quotations");
+  redirect("/quotations");
+}
+
+const quickCustomer = z.object({
+  companyName: z.string().trim().min(2, "Enter the customer's company or name").max(120),
+  contactPerson: z.string().trim().max(80).optional(),
+  mobile: z.string().trim().regex(/^\+?[0-9 ]{8,16}$/, "Enter a valid phone").optional().or(z.literal("")),
+});
+
+export async function quickAddCustomerAction(input: unknown): Promise<Result<{ id: string; companyName: string }>> {
+  const { db } = await requireTenant();
+  const p = quickCustomer.safeParse(input);
+  if (!p.success) return { ok: false, error: p.error.issues[0]?.message ?? "Invalid customer" };
+  const c = await db.customer.create({
+    data: { companyName: p.data.companyName, contactPerson: p.data.contactPerson || null, mobile: p.data.mobile || null } as never,
+  });
+  return { ok: true, data: { id: c.id, companyName: c.companyName } };
+}
+
+const sendSchema = z.object({ id: z.string().min(1), to: z.string().trim().pipe(z.email("Enter a valid email address")) });
+
+/**
+ * Emails a FINALISED quotation as a PDF attachment. Recipient defaults to the customer's email on the
+ * form (the user can change it). Rate limited per unit. In development the email is only logged.
+ */
+export async function emailQuotationAction(form: FormData) {
+  const { db, organization, user } = await requireTenant();
+  const p = sendSchema.safeParse({ id: form.get("id"), to: form.get("to") });
+  const id = String(form.get("id") ?? "");
+  if (!p.success) redirect(`/quotations/${id}?error=${encodeURIComponent(p.error.issues[0]?.message ?? "Invalid email")}`);
+  const r = await quotationPdf(db, organization.id, p.data.id);
+  if (!r) redirect("/quotations");
+  if (r.quotation.status !== "FINALISED") redirect(`/quotations/${id}?error=${encodeURIComponent("Only a finalised quotation can be emailed.")}`);
+  try {
+    await checkAndLogQuotationEmail(db, { quotationId: r.quotation.id, to: p.data.to, customerEmail: r.quotation.customer?.email ?? null, userId: user.id });
+  } catch (e) {
+    if (e instanceof EmailLimitError) redirect(`/quotations/${id}?error=${encodeURIComponent(e.message)}`);
+    throw e;
+  }
+  await sendEmail({
+    to: p.data.to,
+    replyTo: user.email ?? undefined,
+    subject: `Quotation ${r.quotation.number} from ${r.unitName}`,
+    text: `Hello,\n\nPlease find attached quotation ${r.quotation.number} from ${r.unitName}.\nTotal: Rs. ${Number(r.quotation.total).toFixed(2)}\n\nThank you,\n${r.unitName}`,
+    attachments: [{ filename: r.file, content: r.pdf, contentType: "application/pdf" }],
+  });
+  redirect(`/quotations/${id}?sent=1`);
+}

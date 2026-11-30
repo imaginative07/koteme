@@ -1,0 +1,147 @@
+import { all, eq, pickRow, requireRow } from "./lookup";
+import { MM_PER_INCH, parseSize, piecesPerSheet } from "./imposition";
+import { floatval, intval, type PriceLists, type PriceRow } from "./types";
+
+type ItemSize = { standard: string } | { width: number; height: number; unit: "mm" | "inch" };
+type SizeLabel = "Small" | "Medium" | "Large";
+
+function inches(item: { width: number; height: number; unit: "mm" | "inch" }): [number, number] {
+  return item.unit === "mm" ? [item.width / MM_PER_INCH, item.height / MM_PER_INCH] : [item.width, item.height];
+}
+
+/** Where a finishing step is applied: an offset press sheet cut from a parent sheet, or a digital sheet. */
+export type PrintedOn =
+  | { kind: "offset"; parentSheetSize: string; parentSheets: number; pressSize: string; itemSize: ItemSize }
+  | { kind: "digital"; sheetSize: string; sheets: number };
+
+/**
+ * Estimate.php coating_price(): impressions = parent sheets × items-per-sheet × sides
+ * (standard sizes: press sheets per parent sheet, 0 counted as 1; custom sizes: items per press sheet).
+ * ≤ 1000 impressions → min_price; else ceil(area × price_per_inch × impressions / 100), floored at min_price.
+ */
+export function coating(lists: PriceLists, input: { type: string; bothSides: boolean; on: PrintedOn }) {
+  let area: number;
+  let selectedSize: string;
+  let items = 1;
+  let sheets: number;
+  if (input.on.kind === "offset") {
+    const [ow, oh] = parseSize(input.on.pressSize);
+    selectedSize = input.on.pressSize;
+    area = ow * oh;
+    sheets = input.on.parentSheets;
+    if ("standard" in input.on.itemSize) {
+      const [pw, ph] = parseSize(input.on.parentSheetSize);
+      items = piecesPerSheet(pw, ph, ow, oh, true); // press sheets per parent sheet, 0 counted as 1
+    } else {
+      const [iw, ih] = inches(input.on.itemSize);
+      items = piecesPerSheet(ow, oh, iw, ih);
+    }
+  } else {
+    const [w, h] = parseSize(input.on.sheetSize);
+    selectedSize = input.on.sheetSize;
+    area = w * h;
+    sheets = input.on.sheets;
+  }
+  const row = requireRow(
+    pickRow(lists, "coating_prices", all(eq("coating_type", input.type), eq("size", selectedSize))),
+    `coating "${input.type}" on ${selectedSize}`,
+  );
+  const impressions = floatval(sheets) * floatval(items) * floatval(input.bothSides ? 2 : 1);
+  const min = floatval(row.min_price);
+  if (impressions <= 1000) return { price: min, items, impressions };
+  const calc = Math.ceil((area * floatval(row.price_per_inch) * impressions) / 100);
+  return { price: calc < min ? min : calc, items, impressions };
+}
+
+/**
+ * Estimate.php specialeffect_price(): impressions = (int)sheets × (int)items × uv (1 single, 2 both);
+ * standard sizes: items = press sheets per parent sheet; custom sizes: items per press sheet.
+ */
+export function specialEffect(lists: PriceLists, input: { type: string; bothSides: boolean; on: PrintedOn }) {
+  let area: number;
+  let selectedSize: string;
+  let items = 1;
+  let sheets: number;
+  if (input.on.kind === "offset") {
+    const [pw, ph] = parseSize(input.on.parentSheetSize);
+    const [ow, oh] = parseSize(input.on.pressSize);
+    selectedSize = input.on.pressSize;
+    area = ow * oh;
+    sheets = input.on.parentSheets;
+    if ("standard" in input.on.itemSize) items = piecesPerSheet(pw, ph, ow, oh);
+    else {
+      const [iw, ih] = inches(input.on.itemSize);
+      items = piecesPerSheet(ow, oh, iw, ih);
+    }
+  } else {
+    const [w, h] = parseSize(input.on.sheetSize);
+    selectedSize = input.on.sheetSize;
+    area = w * h;
+    sheets = input.on.sheets;
+  }
+  const row = requireRow(
+    pickRow(lists, "specialeffect_prices", all(eq("specialeffect_type", input.type), eq("size", selectedSize))),
+    `special effect "${input.type}" on ${selectedSize}`,
+  );
+  const impressions = intval(sheets) * intval(items) * (input.bothSides ? 2 : 1);
+  const min = floatval(row.min_price);
+  if (impressions <= 1000) return { price: min, items, impressions };
+  const calc = Math.ceil((area * floatval(row.price_per_inch) * impressions) / 100);
+  return { price: calc <= min ? min : calc, items, impressions };
+}
+
+/**
+ * Estimate.php creasing_price(): uses the FIRST creasing row (unit first) whatever its sheet size.
+ * 1,000–10,000 qty: per started 1000 × price_per_thousand (lines ≤ row's no_of_lines) or ×2 rate;
+ * > 10,000: rates 3 / 4; < 1000: min_price.
+ */
+export function creasing(lists: PriceLists, input: { lines: number; quantity: number }) {
+  const row = requireRow(pickRow(lists, "creasing", () => true), "creasing");
+  const q = input.quantity;
+  const thousands = Math.ceil(q / 1000);
+  const within = input.lines <= floatval(row.no_of_lines);
+  if (q >= 1000 && q <= 10000) return { price: thousands * floatval(within ? row.price_per_thousand : row.price_per_thousand2) };
+  if (q > 10000) return { price: thousands * floatval(within ? row.price_per_thousand3 : row.price_per_thousand4) };
+  return { price: floatval(row.min_price) };
+}
+
+/** Estimate.php getpunching(): > 1000 → qty/1000 × size rate; else the min price (punching or half cut). */
+export function punching(lists: PriceLists, input: { size: SizeLabel; quantity: number; halfCut: boolean }) {
+  const row = requireRow(pickRow(lists, "punching", () => true), "punching");
+  const qty = Math.ceil(Math.abs(input.quantity));
+  const prefix = input.halfCut ? "half_cut" : "punching";
+  const rate = floatval(row[`${prefix}_${input.size.toLowerCase()}_price`]);
+  if (qty > 1000) return { price: (qty / 1000) * rate, quantity: qty };
+  return { price: floatval(row[`${prefix}_min_price`]), quantity: qty };
+}
+
+/** Estimate.php Embossing_price(): qty < min_qty → min_price + dye; else qty/1000 × price + dye. */
+export function embossing(lists: PriceLists, input: { quantity: number; dyeCharges?: number }) {
+  const row = requireRow(pickRow(lists, "embossing", () => true), "embossing");
+  const dye = input.dyeCharges || 0;
+  if (input.quantity < floatval(row.min_qty)) return { price: floatval(row.min_price) + dye };
+  return { price: (input.quantity / 1000) * floatval(row.price) + dye };
+}
+
+/** Estimate.php pouch_price(): qty ≤ min_qty → min_price, else pouch_price × qty. */
+export function pouch(lists: PriceLists, input: { type: string; quantity: number }) {
+  const row = requireRow(pickRow(lists, "pouch", eq("pouch_type", input.type)), `pouch "${input.type}"`);
+  if (input.quantity <= floatval(row.min_qty)) return { price: floatval(row.min_price) };
+  return { price: floatval(row.pouch_price) * input.quantity };
+}
+
+/** Estimate.php Envelope_price(): envelope → `pasting`, box → `box_pasting`; qty < min_qty → min by size, else qty/1000 × size rate. */
+export function pasting(lists: PriceLists, input: { table: "pasting" | "box_pasting"; cardQuality: string; size: SizeLabel; quantity: number }) {
+  const row: PriceRow = requireRow(pickRow(lists, input.table, eq("card_quality", input.cardQuality)), `pasting "${input.cardQuality}"`);
+  const s = input.size.toLowerCase();
+  if (input.quantity < floatval(row.min_qty)) return { price: floatval(row[`min_price_${s}`]) };
+  return { price: (input.quantity / 1000) * floatval(row[`${s}_price`]) };
+}
+
+/** Estimate.php grinding_price(): sheets ≤ min qty → ceil(min price); else ceil(area × sheets × rate / 100). */
+export function grinding(lists: PriceLists, input: { sheetSize: string; sheets: number }) {
+  const row = requireRow(pickRow(lists, "grinding", () => true), "grinding");
+  const [w, h] = parseSize(input.sheetSize);
+  if (input.sheets <= floatval(row.grinding_min_qty)) return { price: Math.ceil(floatval(row.grinding_min_price)) };
+  return { price: Math.ceil((w * h * input.sheets * floatval(row.grinding_price)) / 100) };
+}

@@ -1,0 +1,679 @@
+"use client";
+
+import { useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import type { BuilderOptions } from "@/modules/quotations/options";
+import {
+  BUSINESS_CARD_SIZE, digitalChoices, gsmChoices, isBusinessCard, isReady, paperEstimate, qualityChoices, sheetChoices,
+  type ItemBasics, type SheetChoice,
+} from "@/modules/quotations/choices";
+import type { ItemQuote } from "@/modules/pricing/compute";
+import { CustomerPicker } from "./customer-picker";
+import { previewPartAction, quickAddCustomerAction, saveQuotationAction } from "../../../app/(app)/quotations/actions";
+
+type Spec = Record<string, unknown> & {
+  product?: string;
+  quantity?: number;
+  pagesInItem?: number;
+  itemSize?: { kind: "standard"; value: string } | { kind: "custom"; width: number; height: number; unit: "mm" | "inch" };
+  printing?: Record<string, unknown>;
+};
+type Part = { label: string; spec: Spec };
+type Item = { title: string; parts: Part[] };
+type Customer = { id: string; companyName: string };
+type ExtraRowInput = { description: string; quantity?: number; amount: number };
+
+const input = "mt-1 block w-full rounded-md border border-neutral-300 bg-white px-2 py-1.5 text-sm";
+const money = (n: number) => `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const num = (v: string) => (v === "" ? undefined : Number(v));
+
+function L({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="block text-sm">
+      <span className="font-medium">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+type Paper = { sheetSize?: string; quality?: string; gsm?: number };
+
+const BC_STANDARD = "bc-standard";
+const isBcStandard = (s: Spec["itemSize"]) =>
+  s?.kind === "custom" && s.unit === "inch" && s.width === BUSINESS_CARD_SIZE.width && s.height === BUSINESS_CARD_SIZE.height;
+
+function productOf(o: BuilderOptions, name?: string) {
+  return o.products.find((p) => p.name.toLowerCase() === String(name ?? "").toLowerCase());
+}
+
+/** Sheet + paper as the form shows them, whatever the printing kind (offset: parent sheet; digital: optional paper sheet). */
+function paperView(spec: Spec): Paper {
+  const pr = (spec.printing ?? {}) as Record<string, unknown>;
+  const paper = (pr.paper ?? {}) as Paper;
+  return pr.kind === "digital" ? { sheetSize: paper.sheetSize, quality: paper.quality, gsm: paper.gsm } : { sheetSize: pr.sheetSize as string | undefined, quality: paper.quality, gsm: paper.gsm };
+}
+
+/**
+ * Keeps dependent fields valid after any change (legacy finalise.php resets the next dropdowns when an
+ * earlier one changes): pages only for products with pages; sheet must fit the item; quality must exist
+ * for the sheet; special-paper GSM must be priced for that sheet; press size / colours / digital item
+ * must exist; binding needs more than one page.
+ */
+function normalize(spec: Spec, o: BuilderOptions): Spec {
+  const s: Spec = { ...spec };
+  const prod = productOf(o, s.product);
+  if (prod && !prod.hasPages) s.pagesInItem = 1;
+  if ((s.pagesInItem ?? 1) <= 1 && s.binding) s.binding = undefined;
+  const basics = { product: s.product, quantity: s.quantity, pagesInItem: s.pagesInItem, itemSize: s.itemSize as ItemBasics["itemSize"] };
+  const pr = { ...((s.printing ?? {}) as Record<string, unknown>) };
+
+  // Sheet + paper
+  const sheets = sheetChoices(o, basics);
+  const view = paperView(s);
+  let sheetSize = view.sheetSize;
+  if (sheets.length && !sheets.some((c) => c.size === sheetSize)) sheetSize = pr.kind === "digital" && !view.quality ? undefined : preferredSheet(sheets).size;
+  const sheet = sheets.find((c) => c.size === sheetSize);
+  let paper: Paper | undefined = view.quality ? { quality: view.quality, gsm: view.gsm } : undefined;
+  if (paper && sheet) {
+    const qualities = qualityChoices(o, sheet.size, sheet.special);
+    if (!qualities.some((q) => q.toLowerCase() === paper!.quality!.toLowerCase())) paper = qualities[0] ? { quality: qualities[0], gsm: paper.gsm } : undefined;
+    if (paper) {
+      const gsms = gsmChoices(o, sheet.size, paper.quality!, sheet.special);
+      if ((sheet.special || !paper.gsm) && gsms.length && !gsms.includes(Number(paper.gsm))) paper = { ...paper, gsm: gsms[0] };
+    }
+  }
+
+  if (pr.kind === "digital") {
+    const dig = digitalChoices(o, basics);
+    if (dig.length && !dig.some((d) => d.size === pr.sheetSize)) pr.sheetSize = dig[0].size;
+    const items = dig.find((d) => d.size === pr.sheetSize)?.items ?? [];
+    if (items.length && !items.includes(String(pr.item))) pr.item = items[0];
+    pr.paper = paper && sheetSize ? { sheetSize, quality: paper.quality, gsm: paper.gsm } : undefined;
+  } else {
+    if (sheetSize) pr.sheetSize = sheetSize;
+    pr.paper = paper;
+    const presses = pr.metpet ? o.metpetSizes : o.pressSizes.map((p) => p.size);
+    if (presses.length && !presses.includes(String(pr.pressSize))) pr.pressSize = presses[0];
+    if (!pr.metpet) {
+      const colors = o.pressSizes.find((p) => p.size === pr.pressSize)?.colors ?? [];
+      if (colors.length && !colors.includes(Number(pr.colors))) pr.colors = colors.includes(4) ? 4 : colors[0];
+    }
+  }
+  s.printing = pr;
+  return s;
+}
+
+/** Default parent sheet: 23X36 (most used in the old app) if the item fits it, else the first regular sheet. */
+function preferredSheet(sheets: SheetChoice[]): SheetChoice {
+  return sheets.find((c) => c.size.toUpperCase() === "23X36") ?? sheets.find((c) => !c.special && !c.sticker) ?? sheets[0];
+}
+
+function emptySpec(o: BuilderOptions): Spec {
+  const product = o.products.find((p) => !p.upcoming)?.name ?? "";
+  return normalize(
+    {
+      product,
+      quantity: 1000,
+      pagesInItem: 1,
+      itemSize: isBusinessCard(product) ? { kind: "custom", ...BUSINESS_CARD_SIZE, unit: "inch" } : { kind: "standard", value: o.standardSizes[0] ?? "1/16" },
+      printing: { kind: "offset", sheetSize: "", paper: { quality: o.regularPapers[0] ?? "", gsm: undefined }, pressSize: "", colors: 4, sides: "one", samePrinting: true, metpet: false },
+      extras: {},
+    },
+    o,
+  );
+}
+
+/** One part's spec form, in the legacy order; each choice narrows the next dropdowns. */
+function PartForm({ spec, onChange, o }: { spec: Spec; onChange: (s: Spec) => void; o: BuilderOptions }) {
+  const set = (patch: Partial<Spec>) => onChange(normalize({ ...spec, ...patch }, o));
+  const pr = (spec.printing ?? {}) as Record<string, unknown>;
+  const setP = (patch: Record<string, unknown>) => set({ printing: { ...pr, ...patch } });
+  const size = spec.itemSize!;
+  const toggle = (key: string, value: unknown) => set({ [key]: spec[key] ? undefined : value });
+  const opt = (key: string) => spec[key] as Record<string, unknown> | undefined;
+  const prod = productOf(o, spec.product);
+  const bc = isBusinessCard(spec.product);
+  const basics: ItemBasics = { product: spec.product, quantity: spec.quantity, pagesInItem: spec.pagesInItem, itemSize: size as ItemBasics["itemSize"] };
+  const ready = isReady(basics);
+  const sheets = sheetChoices(o, basics);
+  const view = paperView(spec);
+  const sheet = sheets.find((c) => c.size === view.sheetSize);
+  const qualities = sheet ? qualityChoices(o, sheet.size, sheet.special) : [];
+  const gsms = sheet && view.quality ? gsmChoices(o, sheet.size, view.quality, sheet.special) : [];
+  const [otherGsm, setOtherGsm] = useState(false);
+  // Regular paper is priced per kg, so any GSM works: type it when the list has none or "Other" is chosen.
+  const typedGsm = !!sheet && !sheet.special && (otherGsm || gsms.length === 0 || (!!view.gsm && !gsms.includes(Number(view.gsm))));
+  const estimate = sheet && view.quality ? paperEstimate(o, sheet.size, sheet.special, view.quality, view.gsm, sheet.sheets) : null;
+  const digital = pr.kind === "digital";
+  const dig = digitalChoices(o, basics);
+  const digSel = dig.find((d) => d.size === pr.sheetSize);
+  const printingType = digital ? "digital" : pr.metpet ? "metpet" : "regular";
+
+  const setPaper = (p: Paper | undefined) => {
+    if (digital) return setP({ paper: p && (p.sheetSize ?? view.sheetSize) ? { sheetSize: p.sheetSize ?? view.sheetSize, quality: p.quality, gsm: p.gsm } : undefined });
+    return setP({ ...(p?.sheetSize ? { sheetSize: p.sheetSize } : {}), paper: p?.quality ? { quality: p.quality, gsm: p.gsm } : undefined });
+  };
+  const pickSheet = (size: string) => {
+    setOtherGsm(false);
+    const c = sheets.find((x) => x.size === size);
+    // A new sheet resets paper to the first quality / GSM valid for it (legacy resets quality + thickness).
+    const q = c ? qualityChoices(o, c.size, c.special)[0] : undefined;
+    if (digital) return setP({ paper: size && q ? { sheetSize: size, quality: q, gsm: c ? gsmChoices(o, size, q, c.special)[0] : undefined } : undefined });
+    setP({ sheetSize: size, paper: view.quality && q ? { quality: q, gsm: c ? gsmChoices(o, size, q, c.special)[0] ?? view.gsm : view.gsm } : view.quality ? undefined : pr.paper });
+  };
+  const groups: [string, SheetChoice[]][] = [
+    ["Regular paper sizes", sheets.filter((c) => !c.special && !c.sticker)],
+    ["Special paper sizes", sheets.filter((c) => c.special)],
+    ["Sticker sheets", sheets.filter((c) => c.sticker)],
+  ];
+  const sheetLabel = (c: SheetChoice) => `${c.size} — ${c.sheets.toLocaleString("en-IN")} sheet${c.sheets === 1 ? "" : "s"}`;
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-3 sm:grid-cols-4">
+        <L label="Product">
+          <select
+            className={input}
+            value={spec.product}
+            onChange={(e) => {
+              const next = e.target.value;
+              const toBc = isBusinessCard(next);
+              const fromBc = bc && !toBc && isBcStandard(size);
+              set({
+                product: next,
+                ...(toBc && size.kind === "standard" ? { itemSize: { kind: "custom", ...BUSINESS_CARD_SIZE, unit: "inch" } } : {}),
+                ...(fromBc ? { itemSize: { kind: "standard", value: o.standardSizes[0] ?? "1/16" } } : {}),
+              });
+            }}
+          >
+            {!prod && spec.product && <option value={spec.product}>{spec.product}</option>}
+            {o.products.map((p) => (
+              <option key={p.name} value={p.name} disabled={p.upcoming}>{p.name}{p.upcoming ? " (coming soon)" : ""}</option>
+            ))}
+          </select>
+        </L>
+        <L label="Item size">
+          <select
+            className={input}
+            value={size.kind === "standard" ? size.value : bc && isBcStandard(size) ? BC_STANDARD : "custom"}
+            onChange={(e) => {
+              const v = e.target.value;
+              set({
+                itemSize:
+                  v === BC_STANDARD ? { kind: "custom", ...BUSINESS_CARD_SIZE, unit: "inch" }
+                  : v === "custom" ? { kind: "custom", width: 0, height: 0, unit: "mm" }
+                  : { kind: "standard", value: v },
+              });
+            }}
+          >
+            {bc ? <option value={BC_STANDARD}>Standard size (92 × 54 mm)</option> : o.standardSizes.map((s) => <option key={s} value={s}>{s} sheet</option>)}
+            <option value="custom">Custom size…</option>
+          </select>
+        </L>
+        {prod?.hasPages !== false && (
+          <L label="Pages per item">
+            <input className={input} type="number" min={1} value={spec.pagesInItem ?? 1} onChange={(e) => set({ pagesInItem: num(e.target.value) })} />
+          </L>
+        )}
+        <L label="Quantity">
+          <input className={input} type="number" min={1} value={spec.quantity ?? ""} onChange={(e) => set({ quantity: num(e.target.value) })} />
+        </L>
+      </div>
+      {size.kind === "custom" && !(bc && isBcStandard(size)) && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          <L label="Width"><input className={input} type="number" step="0.01" min={0} value={size.width || ""} onChange={(e) => set({ itemSize: { ...size, width: Number(e.target.value) } })} /></L>
+          <L label="Height"><input className={input} type="number" step="0.01" min={0} value={size.height || ""} onChange={(e) => set({ itemSize: { ...size, height: Number(e.target.value) } })} /></L>
+          <L label="Unit">
+            <select className={input} value={size.unit} onChange={(e) => set({ itemSize: { ...size, unit: e.target.value as "mm" | "inch" } })}>
+              <option value="mm">Millimetre</option><option value="inch">Inch</option>
+            </select>
+          </L>
+        </div>
+      )}
+
+      <fieldset className="rounded-md border border-neutral-200 p-3">
+        <legend className="px-1 text-sm font-medium">Sheet &amp; paper{digital ? " (optional for digital)" : ""}</legend>
+        {!ready ? (
+          <p className="text-sm text-neutral-500">Enter the item size and quantity to see the sheet sizes and sheets needed.</p>
+        ) : sheets.length === 0 ? (
+          <p role="alert" className="text-sm text-red-700">The item is larger than every sheet size. Please check the item size.</p>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-4">
+            <L label="Sheet size — sheets needed">
+              <select className={input} value={view.sheetSize ?? ""} onChange={(e) => pickSheet(e.target.value)}>
+                {digital && <option value="">No paper (customer supplies)</option>}
+                {groups.filter(([, cs]) => cs.length).map(([g, cs]) => (
+                  <optgroup key={g} label={g}>{cs.map((c) => <option key={c.size} value={c.size}>{sheetLabel(c)}</option>)}</optgroup>
+                ))}
+              </select>
+            </L>
+            {sheet && (
+              <>
+                <L label={`Paper quality (${sheet.special ? "special" : "regular"} paper)`}>
+                  <select className={input} value={view.quality ?? ""} onChange={(e) => { setOtherGsm(false); const q = e.target.value; setPaper(q ? { quality: q, gsm: gsmChoices(o, sheet.size, q, sheet.special)[0] ?? view.gsm ?? 130 } : undefined); }}>
+                    <option value="">No paper (customer supplies)</option>
+                    {qualities.map((q) => <option key={q} value={q}>{q}</option>)}
+                  </select>
+                </L>
+                {view.quality && (
+                  <L label="Paper thickness (GSM)">
+                    {typedGsm ? (
+                      <div className="flex gap-1">
+                        <input className={input} type="number" min={1} value={view.gsm ?? ""} onChange={(e) => setPaper({ quality: view.quality, gsm: num(e.target.value) })} />
+                        {gsms.length > 0 && <button type="button" className="mt-1 whitespace-nowrap text-xs underline" onClick={() => { setOtherGsm(false); setPaper({ quality: view.quality, gsm: gsms[0] }); }}>List</button>}
+                      </div>
+                    ) : gsms.length ? (
+                      <select className={input} value={String(view.gsm ?? "")} onChange={(e) => (e.target.value === "other" ? setOtherGsm(true) : setPaper({ quality: view.quality, gsm: Number(e.target.value) }))}>
+                        {gsms.map((g) => <option key={g} value={g}>{g} GSM</option>)}
+                        {!sheet.special && <option value="other">Other GSM…</option>}
+                      </select>
+                    ) : (
+                      <p className="mt-1 text-sm text-red-700">No GSM priced for this paper on {sheet.size}.</p>
+                    )}
+                  </L>
+                )}
+                <div className="text-sm sm:self-end">
+                  <p className="text-neutral-500">{sheet.sheets.toLocaleString("en-IN")} sheets of {sheet.size}</p>
+                  {estimate && <p><span className="font-medium">Paper ≈ {money(estimate.price)}</span> <span className="text-neutral-500">({estimate.detail})</span></p>}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+      </fieldset>
+
+      <fieldset className="rounded-md border border-neutral-200 p-3">
+        <legend className="px-1 text-sm font-medium">Printing</legend>
+        <div className="grid gap-3 sm:grid-cols-4">
+          <L label="Printing type">
+            <select
+              className={input}
+              value={printingType}
+              onChange={(e) => {
+                const v = e.target.value;
+                const paper = view.quality && view.sheetSize ? view : undefined;
+                if (v === "digital") return set({ printing: { kind: "digital", sheetSize: "", item: "", sides: pr.sides ?? "one", paper: paper ? { sheetSize: paper.sheetSize, quality: paper.quality, gsm: paper.gsm } : undefined } });
+                set({ printing: { kind: "offset", sheetSize: view.sheetSize ?? "", paper: paper ? { quality: paper.quality, gsm: paper.gsm } : undefined, pressSize: "", colors: 4, sides: pr.sides ?? "one", samePrinting: true, metpet: v === "metpet" } });
+              }}
+            >
+              <option value="regular">Offset — regular</option>
+              {o.metpetSizes.length > 0 && <option value="metpet">Offset — metpet</option>}
+              {o.digital.length > 0 && <option value="digital">Digital</option>}
+            </select>
+          </L>
+          {!digital ? (
+            <>
+              <L label="Printing (press) size">
+                <select className={input} value={String(pr.pressSize)} onChange={(e) => setP({ pressSize: e.target.value })}>
+                  {(pr.metpet ? o.metpetSizes : o.pressSizes.map((p) => p.size)).map((s) => <option key={s}>{s}</option>)}
+                </select>
+              </L>
+              {!pr.metpet && (
+                <L label="Printing colours">
+                  <select className={input} value={Number(pr.colors ?? 4)} onChange={(e) => setP({ colors: Number(e.target.value) })}>
+                    {(o.pressSizes.find((p) => p.size === pr.pressSize)?.colors ?? [1, 2, 4]).map((c) => <option key={c} value={c}>{c === 4 ? "4 (multicolour)" : c}</option>)}
+                  </select>
+                </L>
+              )}
+              <L label="Sides">
+                <select className={input} value={String(pr.sides)} onChange={(e) => setP({ sides: e.target.value })}>
+                  <option value="one">One side</option><option value="both">Back to back</option>
+                </select>
+              </L>
+              {!pr.metpet && (
+                <L label="Same / different printing">
+                  <select className={input} value={pr.samePrinting ? "same" : "different"} onChange={(e) => setP({ samePrinting: e.target.value === "same" })}>
+                    <option value="same">Same printing</option><option value="different">Different printing</option>
+                  </select>
+                </L>
+              )}
+            </>
+          ) : !ready ? null : dig.length === 0 ? (
+            <p role="alert" className="text-sm text-red-700 sm:col-span-3">The item is larger than every digital sheet size.</p>
+          ) : (
+            <>
+              <L label="Digital sheet — sheets needed">
+                <select className={input} value={String(pr.sheetSize)} onChange={(e) => setP({ sheetSize: e.target.value })}>
+                  {dig.map((d) => <option key={d.size} value={d.size}>{d.size} — {d.sheets.toLocaleString("en-IN")} sheets</option>)}
+                </select>
+              </L>
+              <L label="Print on">
+                <select className={input} value={String(pr.item)} onChange={(e) => setP({ item: e.target.value })}>
+                  {(digSel?.items ?? []).map((it) => <option key={it}>{it}</option>)}
+                </select>
+              </L>
+              <L label="Sides">
+                <select className={input} value={String(pr.sides)} onChange={(e) => setP({ sides: e.target.value })}>
+                  <option value="one">One side</option><option value="both">Both sides</option>
+                </select>
+              </L>
+            </>
+          )}
+        </div>
+      </fieldset>
+
+      <fieldset className="rounded-md border border-neutral-200 p-3">
+        <legend className="px-1 text-sm font-medium">Finishing</legend>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Toggle label="Lamination" on={!!opt("lamination")} onToggle={() => toggle("lamination", { type: o.lamination[0], bothSides: false })}>
+            <Pick value={String(opt("lamination")?.type)} options={o.lamination} onChange={(v) => set({ lamination: { ...opt("lamination"), type: v } })} />
+            <Sides value={!!opt("lamination")?.bothSides} onChange={(b) => set({ lamination: { ...opt("lamination"), bothSides: b } })} />
+          </Toggle>
+          <Toggle
+            label="Binding"
+            on={!!opt("binding")}
+            disabled={(spec.pagesInItem ?? 1) <= 1}
+            hint={(spec.pagesInItem ?? 1) <= 1 ? (prod?.hasPages === false ? "Not available for this product." : "Enter the number of pages first.") : undefined}
+            onToggle={() => toggle("binding", { type: o.binding[0], size: "small" })}
+          >
+            <Pick value={String(opt("binding")?.type)} options={o.binding} onChange={(v) => set({ binding: { ...opt("binding"), type: v } })} />
+            <Pick value={String(opt("binding")?.size)} options={["small", "medium", "large"]} onChange={(v) => set({ binding: { ...opt("binding"), size: v } })} />
+          </Toggle>
+          <Toggle label="Coating" on={!!opt("coating")} onToggle={() => toggle("coating", { type: o.coating[0]?.type, bothSides: false })}>
+            <Pick value={String(opt("coating")?.type)} options={[...new Set(o.coating.map((c) => c.type))]} onChange={(v) => set({ coating: { ...opt("coating"), type: v } })} />
+            <Sides value={!!opt("coating")?.bothSides} onChange={(b) => set({ coating: { ...opt("coating"), bothSides: b } })} />
+          </Toggle>
+          <Toggle label="Special effect / UV" on={!!opt("specialEffect")} onToggle={() => toggle("specialEffect", { type: o.specialEffects[0]?.type, bothSides: false })}>
+            <Pick value={String(opt("specialEffect")?.type)} options={[...new Set(o.specialEffects.map((c) => c.type))]} onChange={(v) => set({ specialEffect: { ...opt("specialEffect"), type: v } })} />
+            <Sides value={!!opt("specialEffect")?.bothSides} onChange={(b) => set({ specialEffect: { ...opt("specialEffect"), bothSides: b } })} />
+          </Toggle>
+          <Toggle label="Punching / half cut" on={!!opt("punching")} onToggle={() => toggle("punching", { size: "Small", halfCut: false })}>
+            <Pick value={String(opt("punching")?.size)} options={["Small", "Medium", "Large"]} onChange={(v) => set({ punching: { ...opt("punching"), size: v } })} />
+            <input className={input} type="number" min={1} placeholder={`Punching qty (default ${spec.quantity ?? ""})`} value={Number(opt("punching")?.quantity ?? 0) || ""} onChange={(e) => set({ punching: { ...opt("punching"), quantity: num(e.target.value) } })} />
+            <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={!!opt("punching")?.halfCut} onChange={(e) => set({ punching: { ...opt("punching"), halfCut: e.target.checked } })} />Half cut</label>
+          </Toggle>
+          <Toggle label="Pasting" on={!!opt("pasting")} onToggle={() => toggle("pasting", { table: o.pasting[0]?.table, cardQuality: o.pasting[0]?.quality, size: "Small" })}>
+            <select
+              className={input}
+              value={String(opt("pasting")?.table)}
+              onChange={(e) => { const table = e.target.value; set({ pasting: { ...opt("pasting"), table, cardQuality: o.pasting.find((p) => p.table === table)?.quality } }); }}
+            >
+              {o.pasting.some((p) => p.table === "pasting") && <option value="pasting">Envelope</option>}
+              {o.pasting.some((p) => p.table === "box_pasting") && <option value="box_pasting">Box</option>}
+            </select>
+            <Pick value={String(opt("pasting")?.size)} options={["Small", "Medium", "Large"]} onChange={(v) => set({ pasting: { ...opt("pasting"), size: v } })} />
+            <select className={`${input} col-span-2`} value={String(opt("pasting")?.cardQuality)} onChange={(e) => set({ pasting: { ...opt("pasting"), cardQuality: e.target.value } })}>
+              {o.pasting.filter((p) => p.table === opt("pasting")?.table).map((p) => <option key={p.quality} value={p.quality}>{opt("pasting")?.table === "box_pasting" ? "Side pasting: " : "Paper & pasting: "}{p.quality}</option>)}
+            </select>
+          </Toggle>
+          <Toggle label="Creasing" on={!!spec.creasingLines} onToggle={() => set({ creasingLines: spec.creasingLines ? undefined : 1 })}>
+            <select className={input} value={Number(spec.creasingLines ?? 1)} onChange={(e) => set({ creasingLines: Number(e.target.value) })}>
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n} line{n > 1 ? "s" : ""}</option>)}
+            </select>
+          </Toggle>
+          <Toggle label="Embossing" on={!!opt("embossing")} onToggle={() => toggle("embossing", { dyeCharges: 0 })}>
+            <input className={input} type="number" min={0} placeholder="Emboss dye charges ₹ (if any)" value={Number(opt("embossing")?.dyeCharges ?? 0) || ""} onChange={(e) => set({ embossing: { dyeCharges: Number(e.target.value) } })} />
+          </Toggle>
+          <Toggle label="Pouch" on={!!opt("pouch")} onToggle={() => toggle("pouch", { type: o.pouches[0] })}>
+            <Pick value={String(opt("pouch")?.type)} options={o.pouches} onChange={(v) => set({ pouch: { type: v } })} />
+          </Toggle>
+          <div className="rounded-md bg-neutral-50 p-2">
+            <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={!!spec.grinding} onChange={(e) => set({ grinding: e.target.checked || undefined })} />Grinding</label>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset className="grid gap-3 rounded-md border border-neutral-200 p-3 sm:grid-cols-4">
+        <legend className="px-1 text-sm font-medium">Extra charges</legend>
+        {(["designing", "handling", "miscellaneous"] as const).map((k) => (
+          <L key={k} label={`${k[0].toUpperCase()}${k.slice(1)} ₹`}>
+            <input className={input} type="number" min={0} value={Number((spec.extras as Record<string, number>)?.[k] ?? 0) || ""} onChange={(e) => set({ extras: { ...(spec.extras as object), [k]: num(e.target.value) } })} />
+          </L>
+        ))}
+        <L label="Service charge">
+          <div className="flex gap-1">
+            <input className={input} type="number" min={0} value={Number((spec.serviceCharge as { value?: number })?.value ?? 0) || ""} onChange={(e) => set({ serviceCharge: e.target.value ? { kind: (spec.serviceCharge as { kind?: string })?.kind ?? "percent", value: Number(e.target.value) } : undefined })} />
+            <select className={input} value={(spec.serviceCharge as { kind?: string })?.kind ?? "percent"} onChange={(e) => spec.serviceCharge && set({ serviceCharge: { ...(spec.serviceCharge as object), kind: e.target.value } })}>
+              <option value="percent">%</option><option value="rupees">₹</option>
+            </select>
+          </div>
+        </L>
+      </fieldset>
+    </div>
+  );
+}
+
+function Toggle({ label, on, onToggle, disabled, hint, children }: { label: string; on: boolean; onToggle: () => void; disabled?: boolean; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-md bg-neutral-50 p-2">
+      <label className={`flex items-center gap-2 text-sm font-medium ${disabled ? "text-neutral-400" : ""}`}><input type="checkbox" checked={on} disabled={disabled && !on} onChange={onToggle} />{label}</label>
+      {hint && <p className="mt-1 text-xs text-neutral-500">{hint}</p>}
+      {on && <div className="mt-2 grid grid-cols-2 gap-2">{children}</div>}
+    </div>
+  );
+}
+function Pick({ value, options, onChange }: { value: string; options: string[]; onChange: (v: string) => void }) {
+  return <select className={input} value={value} onChange={(e) => onChange(e.target.value)}>{options.map((x) => <option key={x}>{x}</option>)}</select>;
+}
+function Sides({ value, onChange }: { value: boolean; onChange: (b: boolean) => void }) {
+  return (
+    <select className={input} value={value ? "both" : "one"} onChange={(e) => onChange(e.target.value === "both")}>
+      <option value="one">One side</option><option value="both">Both sides</option>
+    </select>
+  );
+}
+
+export function QuoteBuilder(props: {
+  id: string | null;
+  revision: number;
+  version: number;
+  options: BuilderOptions;
+  customers: Customer[];
+  customerLocked: boolean;
+  /** Pre-selected customer for a new quotation (e.g. started from the customer's page). */
+  defaultCustomerId?: string;
+  initial?: { customerId: string | null; items: Item[]; notes?: string; gstPercent?: number; extraRows?: ExtraRowInput[] };
+}) {
+  const o = props.options;
+  const router = useRouter();
+  const [customers, setCustomers] = useState(props.customers);
+  const [customerId, setCustomerId] = useState<string | null>(props.initial?.customerId ?? props.defaultCustomerId ?? null);
+  const [items, setItems] = useState<Item[]>(
+    // A part without the basics (e.g. an old-app item that could not be converted) starts from a fresh form.
+    props.initial?.items.map((it) => ({ ...it, parts: it.parts.map((p) => (p.spec?.itemSize && p.spec?.printing ? p : { ...p, spec: emptySpec(o) })) })) ?? [
+      { title: "Item 1", parts: [{ label: "Main", spec: emptySpec(o) }] },
+    ],
+  );
+  const [notes, setNotes] = useState(props.initial?.notes ?? "");
+  const [gst, setGst] = useState<string>(props.initial?.gstPercent ? String(props.initial.gstPercent) : "");
+  const [extraRows, setExtraRows] = useState<{ description: string; quantity: string; amount: string }[]>(
+    (props.initial?.extraRows ?? []).map((r) => ({ description: r.description, quantity: r.quantity ? String(r.quantity) : "", amount: String(r.amount) })),
+  );
+  const setRow = (k: number, patch: Partial<{ description: string; quantity: string; amount: string }>) => setExtraRows(extraRows.map((r, i) => (i === k ? { ...r, ...patch } : r)));
+  const extraTotal = extraRows.reduce((a, r) => a + (Number(r.amount) || 0), 0);
+  const [quotes, setQuotes] = useState<Record<string, ItemQuote | string>>({});
+  const [message, setMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
+  const [pending, start] = useTransition();
+  const [newCustomer, setNewCustomer] = useState<{ companyName: string; contactPerson: string; mobile: string } | null>(null);
+
+  /** The item name follows the main part's product until the user types their own name. */
+  const autoTitle = (title: string, it: Item) => /^Item \d+$/.test(title.trim()) || title.trim() === "" || title === it.parts[0]?.spec.product;
+  const setPart = (i: number, j: number, spec: Spec) =>
+    setItems(
+      items.map((it, a) => {
+        if (a !== i) return it;
+        const title = j === 0 && spec.product && spec.product !== it.parts[0]?.spec.product && autoTitle(it.title, it) ? spec.product : it.title;
+        return { ...it, title, parts: it.parts.map((p, b) => (b !== j ? p : { ...p, spec })) };
+      }),
+    );
+  const setPartLabel = (i: number, j: number, label: string) =>
+    setItems(items.map((it, a) => (a !== i ? it : { ...it, parts: it.parts.map((p, b) => (b !== j ? p : { ...p, label })) })));
+  /** Old app "Next (for outer impression)": another part of the same item, priced separately and added to the item. */
+  const addPart = (i: number) =>
+    setItems(
+      items.map((it, a) => {
+        if (a !== i) return it;
+        const main = it.parts[0].spec;
+        const base = emptySpec(o);
+        // Same product, quantity and size as the main part; the user changes paper / printing for the cover.
+        const spec = { ...base, product: main.product, quantity: main.quantity, itemSize: main.itemSize, pagesInItem: it.parts.length === 1 ? 1 : main.pagesInItem };
+        return { ...it, parts: [...it.parts, { label: it.parts.length === 1 ? "Outer / cover" : `Part ${it.parts.length + 1}`, spec }] };
+      }),
+    );
+
+  const total = useMemo(() => {
+    let t = 0;
+    for (const v of Object.values(quotes)) if (typeof v !== "string") t += v.total;
+    return t;
+  }, [quotes]);
+
+  function preview(i: number, j: number) {
+    start(async () => {
+      const r = await previewPartAction(items[i].parts[j].spec);
+      setQuotes((q) => ({ ...q, [`${i}.${j}`]: r.ok ? r.data! : r.error }));
+    });
+  }
+  function save() {
+    setMessage(null);
+    start(async () => {
+      const r = await saveQuotationAction(props.id, { revision: props.revision, version: props.version }, {
+        customerId,
+        items,
+        notes: notes || undefined,
+        gstPercent: gst ? Number(gst) : undefined,
+        extraRows: extraRows
+          .filter((r) => r.description.trim() || r.amount)
+          .map((r) => ({ description: r.description.trim(), quantity: r.quantity ? Number(r.quantity) : undefined, amount: Number(r.amount) || 0 })),
+      });
+      if (!r.ok) return setMessage({ kind: "error", text: r.error });
+      setMessage({ kind: "ok", text: "Saved" });
+      router.push(`/quotations/${r.data!.id}`);
+      router.refresh();
+    });
+  }
+  function addCustomer() {
+    if (!newCustomer) return;
+    start(async () => {
+      const r = await quickAddCustomerAction(newCustomer);
+      if (!r.ok) return setMessage({ kind: "error", text: r.error });
+      setCustomers([...customers, r.data!]);
+      setCustomerId(r.data!.id);
+      setNewCustomer(null);
+    });
+  }
+
+  return (
+    <div className="space-y-6">
+      <section className="rounded-lg border border-neutral-200 bg-white p-4">
+        <div className="text-sm">
+          <span className="font-medium">Customer</span> <span className="text-xs text-neutral-500">(needed to finalise)</span>
+          <div className="flex items-start gap-2">
+            <div className="flex-1">
+              <CustomerPicker customers={customers} value={customerId} onChange={setCustomerId} disabled={props.customerLocked} />
+            </div>
+            {!props.customerLocked && <button type="button" className="mt-1 whitespace-nowrap rounded-md border px-3 py-1.5 text-sm" onClick={() => setNewCustomer({ companyName: "", contactPerson: "", mobile: "" })}>New customer</button>}
+          </div>
+        </div>
+        {props.customerLocked && <p className="mt-1 text-xs text-neutral-500">A finalised quotation keeps its customer. Use “Duplicate as new” for another customer.</p>}
+        {newCustomer && (
+          <div className="mt-3 grid gap-2 sm:grid-cols-4">
+            <input className={input} placeholder="Company / name" value={newCustomer.companyName} onChange={(e) => setNewCustomer({ ...newCustomer, companyName: e.target.value })} />
+            <input className={input} placeholder="Contact person" value={newCustomer.contactPerson} onChange={(e) => setNewCustomer({ ...newCustomer, contactPerson: e.target.value })} />
+            <input className={input} placeholder="Mobile" value={newCustomer.mobile} onChange={(e) => setNewCustomer({ ...newCustomer, mobile: e.target.value })} />
+            <button type="button" className="rounded-md bg-neutral-900 px-3 text-sm text-white" onClick={addCustomer}>Add</button>
+          </div>
+        )}
+      </section>
+
+      {items.map((item, i) => (
+        <section key={i} className="rounded-lg border border-neutral-200 bg-white p-4">
+          <div className="mb-3 flex flex-wrap items-end gap-3">
+            <label className="block min-w-[16rem] flex-1 text-sm sm:max-w-md">
+              <span className="font-medium">Item {items.length > 1 ? i + 1 : ""} name</span> <span className="text-xs text-neutral-500">(printed on the quotation)</span>
+              <input className={`${input} font-medium`} maxLength={120} placeholder="e.g. Brochure 12 pages" value={item.title} onChange={(e) => setItems(items.map((it, a) => (a === i ? { ...it, title: e.target.value } : it)))} />
+            </label>
+            {items.length > 1 && <button type="button" className="ml-auto pb-2 text-sm text-red-700 underline" onClick={() => setItems(items.filter((_, a) => a !== i))}>Remove item</button>}
+          </div>
+          {item.parts.length > 1 && (
+            <p className="mb-3 rounded-md bg-neutral-50 px-3 py-2 text-xs text-neutral-600">
+              This item has {item.parts.length} parts (e.g. inner pages and an outer cover printed on different paper). Each part is priced on its own and the quotation shows them as separate rows under this item.
+            </p>
+          )}
+          {item.parts.map((part, j) => {
+            const q = quotes[`${i}.${j}`];
+            return (
+              <div key={j} className="mb-4 border-t border-neutral-100 pt-3">
+                {item.parts.length > 1 && (
+                  <div className="mb-2 flex items-center justify-between gap-3">
+                    <label className="flex items-center gap-2 text-sm">
+                      <span className="font-semibold">Part {j + 1}:</span>
+                      <input className="rounded-md border border-neutral-300 px-2 py-1 text-sm" maxLength={40} list="part-labels" value={part.label} onChange={(e) => setPartLabel(i, j, e.target.value)} aria-label={`Part ${j + 1} name`} />
+                    </label>
+                    {j > 0 && <button type="button" className="text-sm text-red-700 underline" onClick={() => setItems(items.map((it, a) => (a === i ? { ...it, parts: it.parts.filter((_, b) => b !== j) } : it)))}>Remove part</button>}
+                  </div>
+                )}
+                <PartForm spec={part.spec} onChange={(s) => setPart(i, j, s)} o={o} />
+                <div className="mt-3 flex items-start gap-4">
+                  <button type="button" disabled={pending} className="rounded-md border px-3 py-1.5 text-sm" onClick={() => preview(i, j)}>Calculate price</button>
+                  {typeof q === "string" && <p role="alert" className="text-sm text-red-700">{q}</p>}
+                  {q && typeof q !== "string" && (
+                    <table className="text-sm">
+                      <tbody>
+                        <tr><td className="pr-4 text-neutral-500">Sheets</td><td>{q.sheets.count} × {q.sheets.size}</td></tr>
+                        {q.lines.map((l) => <tr key={l.key}><td className="pr-4">{l.label}</td><td className="text-right">{money(l.amount)}</td></tr>)}
+                        {q.serviceCharge > 0 && <tr><td className="pr-4">Service charge</td><td className="text-right">{money(q.serviceCharge)}</td></tr>}
+                        <tr className="font-semibold"><td className="pr-4">Part total</td><td className="text-right">{money(q.totalRounded)}</td></tr>
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+          {item.parts.length < 3 && (
+            <button type="button" className="mt-1 w-full rounded-md border border-dashed border-neutral-300 px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-50" onClick={() => addPart(i)}>
+              + Next part of this item — e.g. outer impression / cover on different paper
+            </button>
+          )}
+        </section>
+      ))}
+      <datalist id="part-labels">
+        <option value="Main" /><option value="Inner pages" /><option value="Outer / cover" /><option value="Inner pages 2" />
+      </datalist>
+      <button type="button" className="rounded-md border px-3 py-1.5 text-sm" onClick={() => setItems([...items, { title: `Item ${items.length + 1}`, parts: [{ label: "Main", spec: emptySpec(o) }] }])}>+ Add item</button>
+
+      <section className="rounded-lg border border-neutral-200 bg-white p-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-sm font-medium">Extra rows</h2>
+            <p className="text-xs text-neutral-500">Anything else to charge, e.g. delivery or plate making. Printed as its own row.</p>
+          </div>
+          {extraRows.length < 20 && (
+            <button type="button" className="rounded-md border px-3 py-1.5 text-sm" onClick={() => setExtraRows([...extraRows, { description: "", quantity: "", amount: "" }])}>+ Add row</button>
+          )}
+        </div>
+        {extraRows.length > 0 && (
+          <div className="mt-3 space-y-2">
+            {extraRows.map((r, k) => (
+              <div key={k} className="grid grid-cols-12 gap-2">
+                <input className={`${input} col-span-12 sm:col-span-7`} placeholder="Description" maxLength={200} value={r.description} onChange={(e) => setRow(k, { description: e.target.value })} />
+                <input className={`${input} col-span-4 sm:col-span-2`} type="number" min={1} placeholder="Qty (optional)" value={r.quantity} onChange={(e) => setRow(k, { quantity: e.target.value })} />
+                <input className={`${input} col-span-6 sm:col-span-2`} type="number" min={0} step="0.01" placeholder="Amount ₹" value={r.amount} onChange={(e) => setRow(k, { amount: e.target.value })} />
+                <button type="button" className="col-span-2 mt-1 text-sm text-red-700 sm:col-span-1" aria-label={`Remove row ${k + 1}`} onClick={() => setExtraRows(extraRows.filter((_, i) => i !== k))}>✕</button>
+              </div>
+            ))}
+            <p className="text-right text-sm text-neutral-600">Extra rows: <strong>{money(extraTotal)}</strong></p>
+          </div>
+        )}
+      </section>
+
+      <div className="grid gap-3 sm:grid-cols-4">
+        <div className="sm:col-span-3">
+          <L label="Notes on the quotation">
+            <textarea className={input} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </L>
+        </div>
+        <L label="GST % on the quotation (optional)">
+          <input className={input} type="number" min={0} max={100} step="0.01" placeholder="e.g. 18" value={gst} onChange={(e) => setGst(e.target.value)} />
+        </L>
+      </div>
+      <div className="sticky bottom-0 flex items-center justify-between border-t border-neutral-200 bg-white py-3">
+        <span className="text-sm text-neutral-600">Calculated so far: <strong>{money(total + extraTotal)}</strong> (the server re-prices everything on save)</span>
+        <div className="flex items-center gap-3">
+          {message && <span role={message.kind === "error" ? "alert" : "status"} className={message.kind === "error" ? "text-sm text-red-700" : "text-sm text-green-700"}>{message.text}</span>}
+          <button type="button" disabled={pending} onClick={save} className="rounded-md bg-neutral-900 px-4 py-2 text-white disabled:opacity-60">{pending ? "Saving…" : "Save draft"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}

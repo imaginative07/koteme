@@ -1,0 +1,21 @@
+import Link from "next/link";
+import { requireTenant } from "@/lib/auth/session";
+import { listsForOrg } from "@/modules/pricing/lists";
+import { builderOptions } from "@/modules/quotations/options";
+import { QuoteBuilder } from "@/components/quotations/builder";
+
+export default async function NewQuotationPage({ searchParams }: { searchParams: Promise<{ customerId?: string }> }) {
+  const { customerId } = await searchParams;
+  const { organization, db } = await requireTenant();
+  const [lists, customers] = await Promise.all([
+    listsForOrg(organization.id),
+    db.customer.findMany({ where: { deletedAt: null }, select: { id: true, companyName: true }, orderBy: { companyName: "asc" } }),
+  ]);
+  return (
+    <main>
+      <Link href="/quotations" className="text-sm underline">← Quotations</Link>
+      <h1 className="mt-2 mb-6 text-2xl font-semibold">New quotation</h1>
+      <QuoteBuilder id={null} revision={1} version={1} options={builderOptions(lists)} customers={customers} customerLocked={false} defaultCustomerId={customers.some((c) => c.id === customerId) ? customerId : undefined} />
+    </main>
+  );
+}

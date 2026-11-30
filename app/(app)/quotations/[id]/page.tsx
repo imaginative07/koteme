@@ -1,0 +1,148 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { requireTenant } from "@/lib/auth/session";
+import { listsForOrg } from "@/modules/pricing/lists";
+import { builderOptions } from "@/modules/quotations/options";
+import { previewFinalise, type QuotationDoc } from "@/modules/quotations/service";
+import { QuoteBuilder } from "@/components/quotations/builder";
+import { cancelAction, deleteDraftAction, duplicateAction, emailQuotationAction, finaliseAction, reviseAction } from "../actions";
+
+/** The server enforces the 24 h window again on cancel; this only decides whether to show the button. */
+function withinCancelWindow(finalisedAt: Date | null): boolean {
+  return !!finalisedAt && new Date().getTime() - finalisedAt.getTime() < 24 * 3600 * 1000;
+}
+
+const money = (n: number) => `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+export default async function QuotationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; sent?: string }> }) {
+  const { id } = await params;
+  const { error, sent } = await searchParams;
+  const { db, organization, role, user } = await requireTenant();
+  const q = await db.quotation.findFirst({ where: { id }, include: { customer: { select: { companyName: true, email: true } } } });
+  if (!q) notFound();
+  const doc = q.itemsJson as unknown as QuotationDoc;
+  const hidden = (
+    <>
+      <input type="hidden" name="id" value={q.id} />
+      <input type="hidden" name="revision" value={q.revision} />
+      <input type="hidden" name="version" value={q.version} />
+    </>
+  );
+  const canCancel = q.status === "FINALISED" && role === "OWNER" && withinCancelWindow(q.finalisedAt);
+
+  return (
+    <main>
+      <Link href="/quotations" className="text-sm underline">← Quotations</Link>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <h1 className="text-2xl font-semibold">{q.number ?? "Draft quotation"}</h1>
+        <span className="rounded bg-neutral-100 px-2 py-0.5 text-xs">{q.status.toLowerCase()} · revision {q.revision}</span>
+        <span className="text-sm text-neutral-600">{q.customer?.companyName ?? "No customer yet"}</span>
+      </div>
+      {error && <p role="alert" className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      {sent && <p role="status" className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">Quotation emailed.</p>}
+      <p className="mt-3 text-sm">
+        {/* PDF route handler: plain link (new tab, no client navigation) is intended */}
+        <a href={`/quotations/${q.id}/pdf`} target="_blank" rel="noopener" className="underline">Open PDF</a>
+      </p>
+
+      {q.status === "DRAFT" ? (
+        <>
+          <FinaliseBar id={q.id} actor={{ userId: user.id, organizationId: organization.id, role }} hidden={hidden} />
+          <div className="mt-6">
+            <QuoteBuilder
+              id={q.id}
+              revision={q.revision}
+              version={q.version}
+              options={builderOptions(await listsForOrg(organization.id))}
+              customers={await db.customer.findMany({ where: { deletedAt: null }, select: { id: true, companyName: true }, orderBy: { companyName: "asc" } })}
+              customerLocked={!!q.firstFinalisedAt}
+              initial={{
+                customerId: q.customerId,
+                items: doc.items.map((i) => ({ title: i.title, parts: i.parts.map((p) => ({ label: p.label, spec: p.spec as Record<string, unknown> })) })),
+                notes: doc.notes,
+                gstPercent: doc.gstPercent,
+                extraRows: doc.extraRows,
+              }}
+            />
+          </div>
+          {!q.firstFinalisedAt && (
+            <form action={deleteDraftAction} className="mt-6">{hidden}<button className="text-sm text-red-700 underline">Delete draft</button></form>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="mt-4 flex flex-wrap gap-3">
+            {q.status === "FINALISED" && <form action={reviseAction}>{hidden}<button className="rounded-md border px-3 py-1.5 text-sm">Edit (new revision)</button></form>}
+            <form action={duplicateAction}>{hidden}<button className="rounded-md border px-3 py-1.5 text-sm">Duplicate as new</button></form>
+            {q.status === "FINALISED" && <Link href={`/jobs/new?quotationId=${q.id}`} className="rounded-md border px-3 py-1.5 text-sm">Create job</Link>}
+            {q.status === "FINALISED" && (
+              <form action={emailQuotationAction} className="flex gap-2">
+                <input type="hidden" name="id" value={q.id} />
+                <input name="to" type="email" required defaultValue={q.customer?.email ?? ""} placeholder="customer@email" className="rounded-md border border-neutral-300 px-2 py-1.5 text-sm" />
+                <button className="rounded-md border px-3 py-1.5 text-sm">Email PDF</button>
+              </form>
+            )}
+            {canCancel && <form action={cancelAction}>{hidden}<button className="rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-700">Cancel (refund credit)</button></form>}
+          </div>
+          <div className="mt-6 space-y-4">
+            {doc.items.map((item, i) => (
+              <section key={i} className="rounded-lg border border-neutral-200 bg-white p-4">
+                <h2 className="font-medium">{item.title}</h2>
+                {item.parts.map((p, j) => (
+                  <div key={j} className="mt-3">
+                    <div className="text-sm font-semibold">{p.label}{p.result?.sheets.count ? ` — ${p.result.sheets.count} × ${p.result.sheets.size}` : ""}</div>
+                    {p.legacyDescription && <ul className="mt-1 text-xs text-neutral-600">{p.legacyDescription.map((d, k) => <li key={k}>{d}</li>)}</ul>}
+                    {p.legacyNotes?.map((n, k) => <p key={k} className="mt-1 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">{n}</p>)}
+                    {p.result && (
+                      <table className="mt-1 text-sm">
+                        <tbody>
+                          {p.result.lines.map((l) => <tr key={l.key}><td className="pr-6">{l.label}</td><td className="text-right">{money(l.amount)}</td></tr>)}
+                          {p.result.serviceCharge > 0 && <tr><td className="pr-6">Service charge</td><td className="text-right">{money(p.result.serviceCharge)}</td></tr>}
+                          {p.price != null && <tr className="font-medium"><td className="pr-6">Price on quotation (rounded up)</td><td className="text-right">{money(p.price)}</td></tr>}
+                        </tbody>
+                      </table>
+                    )}
+                  </div>
+                ))}
+              </section>
+            ))}
+            {doc.extraRows && doc.extraRows.length > 0 && (
+              <section className="rounded-lg border border-neutral-200 bg-white p-4">
+                <h2 className="font-medium">Extra rows</h2>
+                <table className="mt-2 text-sm">
+                  <tbody>
+                    {doc.extraRows.map((r, k) => (
+                      <tr key={k}><td className="pr-6">{r.description}{r.quantity ? ` × ${r.quantity}` : ""}</td><td className="text-right">{money(r.amount)}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </section>
+            )}
+            {Number(q.taxAmount) > 0 && (
+              <p className="text-sm text-neutral-600">Subtotal {money(Number(q.subtotal))} · GST {doc.gstPercent}% {money(Number(q.taxAmount))}</p>
+            )}
+            <p className="text-lg font-semibold">Total {money(Number(q.total))}</p>
+            {doc.legacyTotal !== undefined && (
+              <p className="text-sm text-neutral-600">Imported from the old app — total there: {money(doc.legacyTotal)}{Number(q.total) !== doc.legacyTotal ? " (prices here are rounded up per item, as the old printed quotation did; edits re-price with today's prices)" : ""}</p>
+            )}
+          </div>
+        </>
+      )}
+    </main>
+  );
+}
+
+async function FinaliseBar({ id, actor, hidden }: { id: string; actor: { userId: string; organizationId: string; role: "OWNER" | "STAFF" }; hidden: React.ReactNode }) {
+  const p = await previewFinalise(actor, id);
+  return (
+    <form action={finaliseAction} className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-neutral-200 bg-white p-3">
+      {hidden}
+      <input type="hidden" name="confirmedCost" value={p.cost} />
+      <span className="text-sm">
+        {p.cost === 0 ? "Finalising this is free" : `Finalising costs ${p.cost} credit${p.cost > 1 ? "s" : ""}`} — {p.why}. You have {p.balance} credit(s).
+      </span>
+      <button className="rounded-md bg-green-700 px-4 py-2 text-sm text-white" disabled={p.cost > p.balance}>Finalise</button>
+      <span className="text-xs text-neutral-500">Save your changes first; finalising re-prices the saved version.</span>
+    </form>
+  );
+}

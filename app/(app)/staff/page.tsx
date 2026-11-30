@@ -1,0 +1,50 @@
+import { requireTenant } from "@/lib/auth/session";
+import { prisma } from "@/lib/db/prisma";
+import { inviteAction, removeStaffAction, revokeInviteAction } from "./actions";
+
+export default async function StaffPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
+  const sp = await searchParams;
+  const { organization, role, db } = await requireTenant();
+  if (role !== "OWNER") return <main><h1 className="text-2xl font-semibold">Staff</h1><p className="mt-4 text-neutral-600">Only the unit owner manages staff.</p></main>;
+  const [members, invites] = await Promise.all([
+    db.membership.findMany({ include: { user: { select: { name: true, email: true } } }, orderBy: { role: "asc" } }),
+    prisma.invite.findMany({ where: { organizationId: organization.id, acceptedAt: null, expiresAt: { gt: new Date() } }, orderBy: { expiresAt: "asc" } }),
+  ]);
+  const staff = members.filter((m) => m.role === "STAFF");
+  const max = organization.plan?.maxStaff ?? 0;
+  const used = staff.length + invites.length;
+  return (
+    <main className="max-w-3xl">
+      <h1 className="text-2xl font-semibold">Staff</h1>
+      <p className="mt-1 text-sm text-neutral-600">{used} of {max} staff seat(s) used on the {organization.plan?.name ?? "current"} plan. Staff can create and finalise quotations (using the unit&apos;s credits) and manage customers and jobs; only you can cancel quotations, change prices, delete, export or manage staff.</p>
+      {sp.error && <p role="alert" className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{sp.error}</p>}
+      {sp.ok && <p role="status" className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">{sp.ok}</p>}
+      <form action={inviteAction} className="mt-6 flex gap-2">
+        <input name="email" type="email" required placeholder="staff@email.com" className="w-full max-w-sm rounded-md border border-neutral-300 px-3 py-2 text-sm" />
+        <button disabled={used >= max} className="rounded-md bg-neutral-900 px-4 py-2 text-sm text-white disabled:opacity-50">Invite</button>
+      </form>
+      <h2 className="mt-8 font-medium">Team</h2>
+      <ul className="mt-2 divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-white text-sm">
+        {members.map((m) => (
+          <li key={m.id} className="flex items-center justify-between px-3 py-2">
+            <span>{m.user.name} · {m.user.email} · <em>{m.role.toLowerCase()}</em></span>
+            {m.role === "STAFF" && <form action={removeStaffAction}><input type="hidden" name="id" value={m.id} /><button className="text-red-700 underline">Remove</button></form>}
+          </li>
+        ))}
+      </ul>
+      {invites.length > 0 && (
+        <>
+          <h2 className="mt-8 font-medium">Pending invites</h2>
+          <ul className="mt-2 divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-white text-sm">
+            {invites.map((i) => (
+              <li key={i.id} className="flex items-center justify-between px-3 py-2">
+                <span>{i.email} · expires {i.expiresAt.toLocaleDateString("en-IN")}</span>
+                <form action={revokeInviteAction}><input type="hidden" name="id" value={i.id} /><button className="text-red-700 underline">Cancel invite</button></form>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </main>
+  );
+}
