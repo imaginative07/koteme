@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireTenant } from "@/lib/auth/session";
 import { rateLimit } from "@/lib/rate-limit";
-import { StaffError, createInvite, removeStaff, revokeInvite } from "@/modules/staff/service";
+import { StaffError, createInvite, removeStaff, revokeInvite, setStaffPermissions } from "@/modules/staff/service";
 
 async function owner() {
   const { user, organization, role } = await requireTenant();
@@ -43,4 +43,14 @@ export async function removeStaffAction(form: FormData) {
   }
   revalidatePath("/staff");
   back("Staff member removed and signed out.", "ok");
+}
+export async function permissionsAction(form: FormData) {
+  try {
+    await setStaffPermissions(await owner(), String(form.get("id") ?? ""), form.getAll("perm").map(String));
+  } catch (e) {
+    if (e instanceof StaffError) back(e.message);
+    throw e;
+  }
+  revalidatePath("/staff");
+  back("Permissions saved.", "ok");
 }

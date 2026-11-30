@@ -1,6 +1,8 @@
 import { requireTenant } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
-import { inviteAction, removeStaffAction, revokeInviteAction } from "./actions";
+import { PERMISSIONS, PERMISSION_PRESETS, permissionsOf } from "@/lib/auth/permissions";
+import { StaffPermissions } from "@/components/staff/staff-permissions";
+import { inviteAction, permissionsAction, removeStaffAction, revokeInviteAction } from "./actions";
 
 export default async function StaffPage({ searchParams }: { searchParams: Promise<{ error?: string; ok?: string }> }) {
   const sp = await searchParams;
@@ -26,9 +28,19 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
       <h2 className="mt-8 font-medium">Team</h2>
       <ul className="mt-2 divide-y divide-neutral-100 rounded-lg border border-neutral-200 bg-white text-sm">
         {members.map((m) => (
-          <li key={m.id} className="flex items-center justify-between px-3 py-2">
+          <li key={m.id} className="flex flex-wrap items-center justify-between gap-y-2 px-3 py-2">
             <span>{m.user.name} · {m.user.email} · <em>{m.role.toLowerCase()}</em></span>
             {m.role === "STAFF" && <form action={removeStaffAction}><input type="hidden" name="id" value={m.id} /><button className="text-red-700 underline">Remove</button></form>}
+            {m.role === "STAFF" && (
+              <StaffPermissions
+                id={m.id}
+                action={permissionsAction}
+                granted={[...permissionsOf({ role: "STAFF", permissions: m.permissions })]}
+                labels={PERMISSIONS}
+                presets={PERMISSION_PRESETS}
+                inventoryOnPlan={!!organization.plan?.inventory}
+              />
+            )}
           </li>
         ))}
       </ul>

@@ -1,10 +1,12 @@
 import { requireTenant } from "@/lib/auth/session";
+import { can } from "@/lib/auth/permissions";
 import { AppNav, type NavGroup } from "@/components/app-nav";
 import { logoutAction } from "../(auth)/actions";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const { user, organization, role } = await requireTenant();
+  const { user, organization, role, permissions } = await requireTenant();
   const owner = role === "OWNER";
+  const inventory = can({ role, permissions }, "inventory.view");
   const credits = organization.monthlyCredits + organization.bonusCredits;
   const groups: NavGroup[] = [
     {
@@ -13,6 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         { href: "/quotations", label: "Quotations", icon: "doc" },
         { href: "/jobs", label: "Jobs", icon: "box" },
         { href: "/customers", label: "Customers", icon: "users" },
+        ...(inventory ? [{ href: "/inventory", label: "Inventory", icon: "stock" } as const] : []),
       ],
     },
     { title: "Setup", items: [{ href: "/price-masters", label: "Price lists", icon: "tag" }, ...(owner ? [{ href: "/staff", label: "Staff", icon: "team" } as const] : [])] },

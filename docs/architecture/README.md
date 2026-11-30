@@ -14,6 +14,7 @@
 | [11-authentication.md](11-authentication.md) | Email/password + Google sign-in, onboarding, account linking, invites, setup steps |
 | [12-price-masters.md](12-price-masters.md) | Price lists as built: generic PriceItem, registry, override keys, rules, import |
 | [13-pricing-engine.md](13-pricing-engine.md) | Pricing engine port: fidelity rules, legacy quirks, golden-test results, status |
+| [16-inventory.md](16-inventory.md) | Inventory design: stock ledger, purchases, auto-deduct from jobs, staff permissions, Pro/Max only |
 | [07-migration-plan.md](07-migration-plan.md) | Phases, golden-test strategy, cutover, open questions |
 
 Legacy code: `old/` (moved unchanged on 2026-11-30).

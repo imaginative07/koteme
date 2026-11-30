@@ -45,6 +45,9 @@ export const requireTenant = cache(async () => {
   return {
     user,
     role: membership.role,
+    /** Membership id + STAFF permission keys (src/lib/auth/permissions.ts), read fresh every request. */
+    membershipId: membership.id,
+    permissions: membership.permissions,
     organization: membership.organization,
     db: tenantDb(membership.organizationId),
   };

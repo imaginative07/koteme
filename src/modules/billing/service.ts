@@ -278,6 +278,7 @@ const planEditSchema = z.object({
   creditsPerMonth: z.coerce.number().int().min(0).max(1_000_000),
   maxStaff: z.coerce.number().int().min(0).max(1000),
   aiMessagesPerMonth: z.coerce.number().int().min(0).max(10_000_000),
+  inventory: z.boolean().optional(), // omitted = unchanged
   active: z.boolean(),
 });
 

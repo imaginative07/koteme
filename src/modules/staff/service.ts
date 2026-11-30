@@ -6,6 +6,7 @@ import { normaliseEmail } from "@/lib/auth/email";
 import { MIN_PASSWORD_LENGTH, hashPassword } from "@/lib/auth/password";
 import { TX_OPTIONS, lockOrganization } from "@/modules/billing/credits";
 import { sendEmail } from "@/lib/notify/email";
+import { normalisePermissions } from "@/lib/auth/permissions";
 
 /**
  * Staff invites (docs/architecture/11-authentication.md "Staff invites" + 14 step 4):
@@ -85,6 +86,18 @@ export async function removeStaff(owner: Owner, membershipId: string) {
     await tx.membership.delete({ where: { id: m.id } });
     await tx.user.update({ where: { id: m.userId }, data: { sessionVersion: { increment: 1 } } });
   }, TX_OPTIONS);
+}
+
+/**
+ * Owner sets what one staff member may do (inventory keys for now). Unknown keys are dropped.
+ * Read fresh on every request (requireTenant), so the change applies on the staff member's next click.
+ */
+export async function setStaffPermissions(owner: Owner, membershipId: string, keys: unknown) {
+  assertOwner(owner);
+  const permissions = normalisePermissions(keys);
+  const { count } = await prisma.membership.updateMany({ where: { id: membershipId, organizationId: owner.organizationId, role: "STAFF" }, data: { permissions } });
+  if (count !== 1) throw new StaffError("Staff member not found.");
+  return permissions;
 }
 
 /** Read-only lookup for the accept page (no state change). */
