@@ -80,6 +80,8 @@ model Organization {
   slug         String?      @unique         // public quote widget URL
   inventoryMultiLocation Boolean @default(false) // inventory: several stores/godowns (else one "Main store")
   inventoryWastagePct    Decimal @default(5) @db.Decimal(5, 2) // inventory phase 4: extra paper % issued to a job
+  inventoryLowStockEmail Boolean @default(true)  // daily email to the owner listing out-of-stock / low items
+  inventoryLowStockEmailedOn DateTime? @db.Date  // last digest day (IST), so a re-run sends at most one a day
   members      Membership[]
   customers    Customer[]
   quotations   Quotation[]
@@ -541,6 +543,7 @@ model InventoryLocation {
   balances       StockBalance[]
   movements      StockMovement[]
   purchases      Purchase[]
+  counts         StockCount[]
   createdAt      DateTime        @default(now())
   @@unique([organizationId, id])
   @@unique([organizationId, name])
@@ -567,6 +570,7 @@ model InventoryItem {
   movements      StockMovement[]
   purchaseLines  PurchaseLine[]
   jobMaterials   JobMaterial[]
+  countLines     StockCountLine[]
   createdAt      DateTime          @default(now())
   updatedAt      DateTime          @updatedAt
   @@unique([organizationId, id])
@@ -739,4 +743,37 @@ model JobMaterial {
   createdAt      DateTime       @default(now())
   @@unique([organizationId, id])
   @@index([organizationId, jobId])
+}
+
+// ---------- Stock counts (inventory phase 5) ----------
+// A physical count of one store. Counted quantities are entered (blank = not counted); POSTING writes one
+// ADJUST (reason "count") per line whose count differs from the balance AT THAT MOMENT, and stores the
+// system quantity it was compared with.
+
+model StockCount {
+  id             String            @id @default(cuid())
+  organizationId String
+  locationId     String
+  status         String            @default("DRAFT") @db.VarChar(10) // DRAFT | POSTED | CANCELLED
+  note           String?           @db.VarChar(300)
+  createdById    String
+  postedAt       DateTime?
+  location       InventoryLocation @relation(fields: [organizationId, locationId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  lines          StockCountLine[]
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  @@unique([organizationId, id])
+  @@index([organizationId, status])
+}
+
+model StockCountLine {
+  id             String        @id @default(cuid())
+  organizationId String
+  countId        String
+  itemId         String
+  countedQty     Decimal       @db.Decimal(14, 3)
+  systemQty      Decimal?      @db.Decimal(14, 3)   // balance at posting
+  count          StockCount    @relation(fields: [organizationId, countId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  item           InventoryItem @relation(fields: [organizationId, itemId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  @@unique([organizationId, countId, itemId])
 }

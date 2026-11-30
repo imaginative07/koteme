@@ -35,3 +35,4 @@ Production refuses to start an email send without `SMTP_URL`, so sign-ups need i
 - Razorpay webhook (when keys are set): `https://<domain>/api/webhooks/razorpay`, events
   `payment.authorized`, `payment.captured`, `order.paid`.
 - Daily job (cron): `npx tsx scripts/jobs/roll-credit-periods.ts`.
+- Daily job (cron, e.g. 08:00 IST): `npx tsx scripts/jobs/inventory-low-stock.ts` — low-stock email to unit owners (at most one per unit per day).

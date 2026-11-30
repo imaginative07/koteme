@@ -82,15 +82,16 @@ export async function defaultLocationId(tx: Tx, organizationId: string) {
 const MAX_QTY = D("1000000000"); // 1e9 stock units per entry and per balance
 const MAX_COST = D("100000000"); // ₹1e8 per stock unit
 
-export async function write<T>(actor: InvActor, fn: (tx: Tx) => Promise<T>): Promise<T> {
+export async function write<T>(actor: InvActor, fn: (tx: Tx) => Promise<T>, opts: { timeoutMs?: number } = {}): Promise<T> {
   try {
     return await prisma.$transaction(async (tx) => {
       await assertEnabled(tx, actor.organizationId);
       await ensureSetup(tx, actor.organizationId);
       return fn(tx);
-    }, TX_OPTIONS);
+    }, { ...TX_OPTIONS, ...(opts.timeoutMs ? { timeout: opts.timeoutMs } : {}) });
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && (e.code === "P2020" || e.code === "P2033")) throw new InventoryError("The number is too large.");
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2028") throw new InventoryError("That took too long and nothing was saved. Try again, or split the work into smaller parts.");
     throw e;
   }
 }

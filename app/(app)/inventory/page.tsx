@@ -27,6 +27,9 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           <p className="text-sm text-neutral-500">Paper, ink, plates and everything else you keep in stock.{totalValue !== null && <> Stock value <strong className="text-neutral-800">{rs(totalValue)}</strong>.</>}</p>
         </div>
         <div className="flex gap-2">
+          <Link href="/inventory/reports" className="rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm">Reports</Link>
+          <Link href="/inventory/counts" className="rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm">Stock counts</Link>
+          {ctx.enabled && ctx.can("inventory.items") && <Link href="/inventory/import" className="rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm">Import</Link>}
           {(ctx.can("purchases.view") || ctx.can("purchases.edit")) && <Link href="/inventory/purchases" className="rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm">Purchases</Link>}
           {ctx.can("inventory.items") && <Link href="/inventory/settings" className="rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm">Categories &amp; stores</Link>}
           {ctx.enabled && ctx.can("inventory.items") && <Link href="/inventory/new" className="rounded-md bg-neutral-900 px-4 py-2 text-sm text-white">Add item</Link>}

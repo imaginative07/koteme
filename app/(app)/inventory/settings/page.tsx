@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { inventorySetup, prepareInventory } from "@/modules/inventory/service";
 import { archiveLocationAction, deleteCategoryAction, multiLocationAction, saveCategoryAction, saveLocationAction } from "../actions";
+import { settingsAction } from "../more-actions";
+import { prisma } from "@/lib/db/prisma";
 import { NoAccess, Notices, UpgradeNote, btn, input, inventoryContext } from "../shared";
 
 export default async function InventorySettingsPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
@@ -16,6 +18,8 @@ export default async function InventorySettingsPage({ searchParams }: { searchPa
       <h1 className="mt-2 text-2xl font-semibold">Categories &amp; stores</h1>
       {!ctx.enabled && <UpgradeNote hasData={setup.categories.length > 0} />}
       <Notices sp={sp} />
+
+      {ctx.role === "OWNER" && <UnitSettings orgId={ctx.organization.id} edit={edit} />}
 
       <section className="mt-6">
         <h2 className="font-medium">Stores</h2>
@@ -75,5 +79,21 @@ export default async function InventorySettingsPage({ searchParams }: { searchPa
         )}
       </section>
     </main>
+  );
+}
+
+async function UnitSettings({ orgId, edit }: { orgId: string; edit: boolean }) {
+  const o = await prisma.organization.findUniqueOrThrow({ where: { id: orgId }, select: { inventoryWastagePct: true, inventoryLowStockEmail: true } });
+  return (
+    <section className="mt-6">
+      <h2 className="font-medium">Settings</h2>
+      <form action={settingsAction} className="mt-2 flex flex-wrap items-end gap-4 rounded-lg border border-neutral-200 bg-white p-4 text-sm">
+        <label className="block"><span>Extra paper for jobs (wastage %)</span>
+          <input name="wastagePct" inputMode="decimal" defaultValue={Number(o.inventoryWastagePct)} disabled={!edit} className={`${input} w-28`} />
+        </label>
+        <label className="flex items-center gap-2 pb-2"><input type="checkbox" name="lowStockEmail" defaultChecked={o.inventoryLowStockEmail} disabled={!edit} />Email me daily when items are out of stock or low</label>
+        {edit && <button className={btn}>Save</button>}
+      </form>
+    </section>
   );
 }

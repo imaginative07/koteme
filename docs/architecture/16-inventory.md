@@ -1,4 +1,4 @@
-# 16 — Inventory management (phases 1–4 built 2026-12-01)
+# 16 — Inventory management (phases 1–5 built 2026-12-01)
 
 Owner request (2026-12-01): a full inventory system for a printing unit, not a limited stock list.
 A unit records everything it holds (paper, ink, plates, foil, film, glue, packing, spares, anything),
@@ -122,6 +122,13 @@ to an inventory item by the paper link fields.
 locations, and physical stock count (enter counted quantities → system posts the differences).
 
 **Negative stock** — allowed (owner decision); shown in red with a dashboard warning.
+
+**Built (phase 5):** stock counts (`counts.ts`: per store, only changed rows saved, post adjusts against the
+balance at posting time); reports + CSV (`reports.ts`: stock as of an IST day valued at today's average cost,
+movements, used by jobs — job amount/costs only with `inventory.costs` — and purchases by supplier); item CSV
+import (`import-export.ts`: all-or-nothing, max 500 rows, never overwrites, 120 s transaction); unit settings
+(wastage %, low-stock email, owner only); daily `scripts/jobs/inventory-low-stock.ts` (one email per unit per IST
+day, claimed before sending).
 
 ## 5. Screens
 
