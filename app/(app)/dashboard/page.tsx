@@ -35,8 +35,6 @@ export default async function DashboardPage() {
     db.job.findMany({ where: { ...open, deliveryDate: { not: null } }, orderBy: { deliveryDate: "asc" }, take: 5, include: { customer: { select: { companyName: true } } } }),
     db.job.findMany({ where: { deletedAt: null, balance: { gt: 0 } }, orderBy: { balance: "desc" }, take: 3, include: { customer: { select: { companyName: true } } } }),
   ]);
-  const credits = o.monthlyCredits + o.bonusCredits;
-  const renews = o.currentPeriodStart ? new Date(o.currentPeriodStart.getTime() + 30 * 86400000) : null;
   const received = num(allPaid._sum.paid);
   const pendingAmt = num(pending._sum.balance);
   const billed = received + pendingAmt;
@@ -58,11 +56,6 @@ export default async function DashboardPage() {
       </div>
 
       {o.status === "PENDING_VERIFICATION" && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">Confirm your email to activate your unit.</p>}
-      {credits <= 3 && (
-        <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          Only {credits} credit{credits === 1 ? "" : "s"} left this month. <Link href="/billing" className="font-medium underline">See plans</Link>
-        </p>
-      )}
 
       <section aria-labelledby="today">
         <h2 id="today" className="mb-3 text-xs font-medium uppercase tracking-wide text-neutral-500">Today</h2>
@@ -107,8 +100,7 @@ export default async function DashboardPage() {
         <InventoryPanel actor={{ userId: user.id, organizationId: o.id, role, permissions }} />
       </Suspense>
 
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Credits left" value={String(credits)} hint={`${o.plan?.name ?? "Free"} plan${renews ? ` · renews ${day(renews)}` : ""}`} href="/billing" />
+      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Stat label="Quoted this month" value={money(num(quotesMonth._sum.total))} hint={`${quotesMonth._count} quotation${quotesMonth._count === 1 ? "" : "s"}`} href="/quotations?status=FINALISED" />
         <Stat label="Drafts to finish" value={String(drafts)} hint={drafts ? "Not sent yet" : "All caught up"} href="/quotations?status=DRAFT" />
         <Stat label="Open jobs" value={String(openJobs)} hint="Pending or on-going" href="/jobs?status=open" />

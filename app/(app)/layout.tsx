@@ -7,7 +7,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const { user, organization, role, permissions } = await requireTenant();
   const owner = role === "OWNER";
   const inventory = can({ role, permissions }, "inventory.view");
-  const credits = organization.monthlyCredits + organization.bonusCredits;
   const groups: NavGroup[] = [
     {
       items: [
@@ -30,7 +29,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         roleLabel={owner ? "Owner" : "Staff"}
         groups={groups}
         cta={{ href: "/quotations/new", label: "New quotation" }}
-        status={{ href: "/billing", text: `${credits} credit${credits === 1 ? "" : "s"} left · ${organization.plan?.name ?? "Free"}` }}
         homeHref="/dashboard"
         logout={logoutAction}
       />
