@@ -32,8 +32,8 @@ export class InventoryError extends Error {
 
 export type InvActor = { userId: string; organizationId: string; role: "OWNER" | "STAFF"; permissions?: unknown };
 
-type Tx = Prisma.TransactionClient;
-const D = (v: Prisma.Decimal.Value) => new Prisma.Decimal(v);
+export type Tx = Prisma.TransactionClient;
+export const D = (v: Prisma.Decimal.Value) => new Prisma.Decimal(v);
 const ZERO = D(0);
 
 export const DEFAULT_CATEGORIES = ["Paper", "Board", "Ink", "Plates", "Foil", "Lamination film", "Chemicals", "Glue", "Packing", "Consumables", "Spares", "Other"];
@@ -42,9 +42,9 @@ export const STOCK_UNITS = ["sheet", "kg", "litre", "roll", "piece", "box", "pac
 export const ADJUST_REASONS = { wastage: "Wastage", damage: "Damage", count: "Count correction", found: "Found / extra", other: "Other" } as const;
 
 /** Inflows whose given rate changes the weighted average cost. */
-const COSTED_INFLOWS = new Set<StockMovementType>(["OPENING", "STOCK_IN", "PURCHASE"]);
+export const COSTED_INFLOWS = new Set<StockMovementType>(["OPENING", "STOCK_IN", "PURCHASE"]);
 
-function need(actor: InvActor, key: Permission) {
+export function need(actor: InvActor, key: Permission) {
   if (!can(actor, key)) throw new InventoryError("You do not have permission for this. Ask the unit owner.");
 }
 
@@ -72,7 +72,7 @@ async function ensureSetup(tx: Tx, organizationId: string) {
   }
 }
 
-async function defaultLocationId(tx: Tx, organizationId: string) {
+export async function defaultLocationId(tx: Tx, organizationId: string) {
   const loc = await tx.inventoryLocation.findFirst({ where: { organizationId, isDefault: true }, select: { id: true } });
   if (!loc) throw new InventoryError("Default store missing");
   return loc.id;
@@ -82,7 +82,7 @@ async function defaultLocationId(tx: Tx, organizationId: string) {
 const MAX_QTY = D("1000000000"); // 1e9 stock units per entry and per balance
 const MAX_COST = D("100000000"); // ₹1e8 per stock unit
 
-async function write<T>(actor: InvActor, fn: (tx: Tx) => Promise<T>): Promise<T> {
+export async function write<T>(actor: InvActor, fn: (tx: Tx) => Promise<T>): Promise<T> {
   try {
     return await prisma.$transaction(async (tx) => {
       await assertEnabled(tx, actor.organizationId);
@@ -243,9 +243,10 @@ type Posting = {
   transferGroupId?: string | null;
   reversesId?: string | null;
   jobId?: string | null;
+  purchaseLineId?: string | null;
 };
 
-async function lockItem(tx: Tx, organizationId: string, itemId: string) {
+export async function lockItem(tx: Tx, organizationId: string, itemId: string) {
   const rows = await tx.$queryRaw<{ id: string; avgCost: Prisma.Decimal | string }[]>`
     SELECT id, avgCost FROM InventoryItem WHERE id = ${itemId} AND organizationId = ${organizationId} FOR UPDATE`;
   if (rows.length !== 1) throw new InventoryError("Item not found");
@@ -266,7 +267,7 @@ export function nextAverage(oldQty: Prisma.Decimal, oldAvg: Prisma.Decimal, inQt
 }
 
 /** Posts movements for ONE item (already locked by the caller). Returns the created movements. */
-async function post(tx: Tx, actor: InvActor, rows: Posting[]) {
+export async function post(tx: Tx, actor: InvActor, rows: Posting[]) {
   const org = actor.organizationId;
   const out = [];
   for (const r of rows) {
@@ -292,7 +293,7 @@ async function post(tx: Tx, actor: InvActor, rows: Posting[]) {
       data: {
         organizationId: org, itemId: r.itemId, locationId: r.locationId, type: r.type, qty, unitCost,
         reason: r.reason ?? null, note: r.note ?? null, transferGroupId: r.transferGroupId ?? null,
-        reversesId: r.reversesId ?? null, jobId: r.jobId ?? null, createdById: actor.userId,
+        reversesId: r.reversesId ?? null, jobId: r.jobId ?? null, purchaseLineId: r.purchaseLineId ?? null, createdById: actor.userId,
       },
     });
     await tx.$executeRaw`
@@ -380,7 +381,7 @@ async function assertActiveItem(tx: Tx, organizationId: string, itemId: string) 
 }
 
 /** Rebuilds the weighted average from the ledger (after a costed inflow is reversed). */
-async function replayAverage(tx: Tx, organizationId: string, itemId: string) {
+export async function replayAverage(tx: Tx, organizationId: string, itemId: string) {
   const moves = await tx.stockMovement.findMany({ where: { organizationId, itemId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
   const reversed = new Set(moves.filter((m) => m.reversesId).flatMap((m) => [m.id, m.reversesId!]));
   let qty = ZERO;
@@ -468,7 +469,7 @@ export async function getItem(actor: InvActor, id: string) {
   if (!item) return null;
   const [balances, movements] = await Promise.all([
     prisma.stockBalance.findMany({ where: { organizationId: org, itemId: id }, include: { location: { select: { name: true, isDefault: true } } } }),
-    prisma.stockMovement.findMany({ where: { organizationId: org, itemId: id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 300, include: { location: { select: { name: true } } } }),
+    prisma.stockMovement.findMany({ where: { organizationId: org, itemId: id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 300, include: { location: { select: { name: true } }, purchaseLine: { select: { purchaseId: true } } } }),
   ]);
   // Names of the people who made the entries — only members of this unit.
   const ids = [...new Set(movements.map((m) => m.createdById))];
@@ -486,6 +487,7 @@ export async function getItem(actor: InvActor, id: string) {
       id: m.id, type: m.type, qty: D(m.qty), unitCost: showCost && m.unitCost !== null ? D(m.unitCost) : null, reason: m.reason, note: m.note,
       location: m.location.name, by: nameOf.get(m.createdById) ?? "Former member", at: m.createdAt,
       reversed: reversedIds.has(m.id), transfer: !!m.transferGroupId, linked: !!(m.jobId || m.purchaseLineId),
+      purchaseId: m.purchaseLine?.purchaseId ?? null, jobId: m.jobId,
     })),
   };
 }

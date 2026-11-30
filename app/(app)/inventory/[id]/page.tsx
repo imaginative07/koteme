@@ -160,7 +160,10 @@ export default async function ItemPage({ params, searchParams }: { params: Promi
                     {showCost && <td className="px-3 py-2 text-right tabular-nums">{rs(m.unitCost)}</td>}
                     {multi && <td className="px-3 py-2">{m.location}</td>}
                     <td className="px-3 py-2">{m.by}</td>
-                    <td className="px-3 py-2 text-neutral-600">{m.note}</td>
+                    <td className="px-3 py-2 text-neutral-600">
+                      {m.purchaseId ? <Link href={`/inventory/purchases/${m.purchaseId}`} className="underline">{m.note ?? "Purchase bill"}</Link> : m.note}
+                      {m.jobId && <> · <Link href={`/jobs/${m.jobId}`} className="underline">job</Link></>}
+                    </td>
                     <td className="px-3 py-2 text-right">
                       {live && ctx.can("inventory.adjust") && !m.reversed && m.type !== "REVERSAL" && !m.linked && (
                         <form action={reverseAction}>

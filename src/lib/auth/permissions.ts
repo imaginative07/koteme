@@ -11,15 +11,18 @@ export const PERMISSIONS = {
   "inventory.adjust": "Adjust stock (wastage, damage, count corrections, transfers, reversals)",
   "inventory.items": "Create and edit items, categories and locations",
   "inventory.costs": "See rates, average cost and stock value",
+  "purchases.view": "See purchase bills and what is owed to suppliers",
+  "purchases.edit": "Enter, post and cancel purchase bills; record supplier payments",
+  "suppliers.edit": "Add and edit suppliers",
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;
 export const PERMISSION_KEYS = Object.keys(PERMISSIONS) as Permission[];
 
 export const PERMISSION_PRESETS: Record<string, Permission[]> = {
-  "Store keeper": ["inventory.view", "inventory.stock_in", "inventory.issue", "inventory.adjust", "inventory.items"],
+  "Store keeper": ["inventory.view", "inventory.stock_in", "inventory.issue", "inventory.adjust", "inventory.items", "purchases.view", "purchases.edit"],
   Production: ["inventory.view", "inventory.issue"],
-  Accounts: ["inventory.view", "inventory.stock_in", "inventory.costs"],
+  Accounts: ["inventory.view", "inventory.stock_in", "inventory.costs", "purchases.view", "purchases.edit", "suppliers.edit"],
 };
 
 export type Member = { role: "OWNER" | "STAFF"; permissions?: unknown };
@@ -38,6 +41,7 @@ export function can(m: Member, key: Permission): boolean {
 /** Cleans a submitted list (owner's checklist) to known keys; view is implied by any other inventory key. */
 export function normalisePermissions(input: unknown): Permission[] {
   const set = permissionsOf({ role: "STAFF", permissions: input });
-  if ([...set].some((k) => k.startsWith("inventory.")) && !set.has("inventory.view")) set.add("inventory.view");
+  if (set.has("purchases.edit")) set.add("purchases.view");
+  if (set.size && !set.has("inventory.view")) set.add("inventory.view");
   return PERMISSION_KEYS.filter((k) => set.has(k));
 }

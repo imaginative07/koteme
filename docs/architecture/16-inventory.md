@@ -1,4 +1,4 @@
-# 16 — Inventory management (phases 1–2 built 2026-12-01)
+# 16 — Inventory management (phases 1–3 built 2026-12-01)
 
 Owner request (2026-12-01): a full inventory system for a printing unit, not a limited stock list.
 A unit records everything it holds (paper, ink, plates, foil, film, glue, packing, spares, anything),
@@ -81,6 +81,12 @@ StockCount         id, org, locationId, status OPEN|POSTED, countedById, lines �
 
 **Add stock you already have** — create items (or import them from a CSV), then enter
 *Opening stock* (qty + rate) per item. This writes `OPENING` movements.
+
+**Built (phase 3):** `src/modules/inventory/purchases.ts`. Stock cost = rate BEFORE GST ÷ pack size (GST is input tax).
+Save & post run in one transaction; posting writes back the stock qty actually added (pack size may have changed);
+bills can only be for PENDING/ONGOING jobs; cancel of a posted bill reverses its movements (refused while payments exist);
+payments ≤ balance under the bill row lock (relies on READ COMMITTED — keep `TX_OPTIONS`). Permission keys
+`purchases.view`, `purchases.edit`, `suppliers.edit`.
 
 **Buy from a supplier / outside** — *New purchase*: pick a supplier (or type a one-off seller name),
 bill no/date, and lines (item, qty in reams/packets/sheets, rate, GST). An item can be created
