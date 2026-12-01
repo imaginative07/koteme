@@ -276,7 +276,10 @@ export async function finalise(actor: Actor, id: string, expected: Expected & { 
       lists,
       doc.items.map((i) => ({ title: i.title, parts: i.parts.map((p) => ({ label: p.label, spec: p.spec })) })),
     );
-    if (!complete) throw new QuotationError("Some items cannot be priced. Fix them before finalising.");
+    if (!complete) {
+      const bad = repriced.items.flatMap((i) => i.parts.filter((p) => p.error).map((p) => `${i.title} › ${p.label}: ${p.error}`));
+      throw new QuotationError(`Some items cannot be priced. Fix them before finalising. ${bad.slice(0, 3).join("; ")}`.trim());
+    }
     if (doc.notes) repriced.notes = doc.notes;
     if (doc.gstPercent) repriced.gstPercent = doc.gstPercent;
     if (doc.legacyTotal) repriced.legacyTotal = doc.legacyTotal;

@@ -8,6 +8,8 @@ import { QuoteBuilder } from "@/components/quotations/builder";
 import { cancelAction, deleteDraftAction, duplicateAction, emailQuotationAction, finaliseAction, reviseAction } from "../actions";
 import { autoSendAction, prepareWhatsAppAction, revokeShareAction } from "../share-actions";
 import { SendPanel } from "@/components/quotations/send-panel";
+import { DraftStateProvider } from "@/components/quotations/draft-state";
+import { FinaliseForm } from "@/components/quotations/finalise-form";
 import { listShareLinks } from "@/modules/quotations/share";
 import { toE164, ultraMsgFromEnv } from "@/lib/notify/whatsapp";
 
@@ -67,8 +69,8 @@ export default async function QuotationPage({ params, searchParams }: { params: 
       {q.status === "DRAFT" && !canEdit ? (
         <p className="mt-6 rounded-md bg-neutral-100 px-3 py-2 text-sm text-neutral-700">This quotation is a draft. You do not have permission to edit quotations.</p>
       ) : q.status === "DRAFT" ? (
-        <>
-          {can("quotations.finalise") && <FinaliseBar id={q.id} actor={{ userId: user.id, organizationId: organization.id, role, permissions }} hidden={hidden} />}
+        <DraftStateProvider>
+          {can("quotations.finalise") && <FinaliseBar id={q.id} revision={q.revision} version={q.version} actor={{ userId: user.id, organizationId: organization.id, role, permissions }} />}
           <div className="mt-6">
             <QuoteBuilder
               id={q.id}
@@ -90,7 +92,7 @@ export default async function QuotationPage({ params, searchParams }: { params: 
           {!q.firstFinalisedAt && canEdit && (
             <form action={deleteDraftAction} className="mt-6">{hidden}<button className="text-sm text-red-700 underline">Delete draft</button></form>
           )}
-        </>
+        </DraftStateProvider>
       ) : (
         <>
           <div className="mt-4 flex flex-wrap gap-3">
@@ -158,19 +160,9 @@ export default async function QuotationPage({ params, searchParams }: { params: 
   );
 }
 
-async function FinaliseBar({ id, actor, hidden }: { id: string; actor: { userId: string; organizationId: string; role: "OWNER" | "STAFF"; permissions?: unknown }; hidden: React.ReactNode }) {
+async function FinaliseBar({ id, revision, version, actor }: { id: string; revision: number; version: number; actor: { userId: string; organizationId: string; role: "OWNER" | "STAFF"; permissions?: unknown } }) {
   const p = await previewFinalise(actor, id);
-  return (
-    <form action={finaliseAction} className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-neutral-200 bg-white p-3">
-      {hidden}
-      <input type="hidden" name="confirmedCost" value={p.cost} />
-      <span className="text-sm">
-        {p.cost === 0 ? "Finalising this is free" : `Finalising costs ${p.cost} credit${p.cost > 1 ? "s" : ""}`} — {p.why}. You have {p.balance} credit(s).
-      </span>
-      <button className="rounded-md bg-green-700 px-4 py-2 text-sm text-white" disabled={p.cost > p.balance}>Finalise</button>
-      <span className="text-xs text-neutral-500">Save your changes first; finalising re-prices the saved version.</span>
-    </form>
-  );
+  return <FinaliseForm action={finaliseAction} id={id} revision={revision} version={version} cost={p.cost} balance={p.balance} why={p.why} />;
 }
 
 /** Links sent for this quotation, with views and a switch-off button. */

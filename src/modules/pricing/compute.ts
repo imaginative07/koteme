@@ -8,6 +8,7 @@ import { offsetPrinting } from "./offset";
 import { regularPaperCost, specialPaperCost } from "./paper";
 import { phpRound } from "./round";
 import { itemSpecSchema, type CustomSheet, type ItemSpec } from "./spec";
+import { missingFields } from "./missing";
 import { totals } from "./totals";
 import { PricingError, floatval, type PriceLists } from "./types";
 
@@ -58,7 +59,13 @@ const itemSizeForEngine = (spec: ItemSpec) =>
 /** Prices one quotation item with a unit's effective price lists. Throws PricingError with a readable message. */
 export function computeItem(lists: PriceLists, input: unknown): ItemQuote {
   const parsed = itemSpecSchema.safeParse(input);
-  if (!parsed.success) throw new PricingError(parsed.error.issues[0]?.message ?? "Invalid item");
+  if (!parsed.success) {
+    const missing = missingFields(input);
+    const blank = missing.filter((m) => !m.reason).map((m) => m.label);
+    const wrong = missing.filter((m) => m.reason).map((m) => m.label);
+    const text = [blank.length ? `Fill in: ${blank.join(", ")}` : "", wrong.length ? `Fix: ${wrong.join(", ")}` : ""].filter(Boolean).join(". ");
+    throw new PricingError(text || (parsed.error.issues[0]?.message ?? "Invalid item"));
+  }
   const spec = parsed.data;
   const lines: CostLine[] = [];
   const add = (key: string, label: string, amount: number, detail?: Record<string, unknown>) => lines.push({ key, label, amount, detail });
