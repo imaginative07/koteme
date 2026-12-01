@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { can, type Permission } from "@/lib/auth/permissions";
 import { z } from "zod";
 import { prisma, type Tx } from "@/lib/db/prisma";
 import { computeItem, type ItemQuote } from "@/modules/pricing/compute";
@@ -14,7 +15,12 @@ import { CreditError, PERIOD_DAYS, TX_OPTIONS, debit, ensureCurrentPeriod, getCr
  * revision the user saw. Prices are always recomputed on the server.
  */
 
-export type Actor = { userId: string; organizationId: string; role: "OWNER" | "STAFF" };
+export type Actor = { userId: string; organizationId: string; role: "OWNER" | "STAFF"; permissions?: unknown };
+
+/** Per-staff permission check (src/lib/auth/permissions.ts); OWNER has every key. */
+function needPerm(actor: Actor, key: Permission, message: string) {
+  if (!can(actor, key)) throw new QuotationError(message);
+}
 
 export class QuotationError extends Error {
   constructor(message: string) {
@@ -161,6 +167,7 @@ const decimal = (n: number) => new Prisma.Decimal(n.toFixed(2));
 // ---------------------------------------------------------------------------
 
 export async function createDraft(actor: Actor, input: unknown) {
+  needPerm(actor, "quotations.edit", "You do not have permission to create or edit quotations.");
   const data = parseDraft(input);
   const { doc, subtotal } = priceItems(await listsForOrg(actor.organizationId), data.items);
   if (data.notes) doc.notes = data.notes;
@@ -187,6 +194,7 @@ export async function createDraft(actor: Actor, input: unknown) {
 
 /** Saves a draft. After the first finalise the customer is fixed (a different customer = new quotation). */
 export async function saveDraft(actor: Actor, id: string, expected: Expected, input: unknown) {
+  needPerm(actor, "quotations.edit", "You do not have permission to create or edit quotations.");
   const data = parseDraft(input);
   const lists = await listsForOrg(actor.organizationId);
   const { doc, subtotal } = priceItems(lists, data.items);
@@ -253,6 +261,7 @@ export async function previewFinalise(actor: Actor, id: string) {
 
 /** `confirmedCost` = the cost the user saw; finalising is refused if the rule now charges more. */
 export async function finalise(actor: Actor, id: string, expected: Expected & { confirmedCost: number }) {
+  needPerm(actor, "quotations.finalise", "You do not have permission to finalise quotations.");
   const lists = await listsForOrg(actor.organizationId);
   return prisma.$transaction(async (tx) => {
     let org = await lockOrganization(tx, actor.organizationId);
@@ -267,7 +276,10 @@ export async function finalise(actor: Actor, id: string, expected: Expected & { 
       lists,
       doc.items.map((i) => ({ title: i.title, parts: i.parts.map((p) => ({ label: p.label, spec: p.spec })) })),
     );
-    if (!complete) throw new QuotationError("Some items cannot be priced. Fix them before finalising.");
+    if (!complete) {
+      const bad = repriced.items.flatMap((i) => i.parts.filter((p) => p.error).map((p) => `${i.title} › ${p.label}: ${p.error}`));
+      throw new QuotationError(`Some items cannot be priced. Fix them before finalising. ${bad.slice(0, 3).join("; ")}`.trim());
+    }
     if (doc.notes) repriced.notes = doc.notes;
     if (doc.gstPercent) repriced.gstPercent = doc.gstPercent;
     if (doc.legacyTotal) repriced.legacyTotal = doc.legacyTotal;
@@ -309,6 +321,7 @@ export async function finalise(actor: Actor, id: string, expected: Expected & { 
 
 /** Opens a new revision of a finalised quotation (free to edit; the revision rule applies on finalise). */
 export async function startRevision(actor: Actor, id: string, expected: Expected) {
+  needPerm(actor, "quotations.edit", "You do not have permission to create or edit quotations.");
   return prisma.$transaction(async (tx) => {
     const q = await lockQuotation(tx, actor, id);
     expectState(q, "FINALISED", expected);
@@ -316,9 +329,9 @@ export async function startRevision(actor: Actor, id: string, expected: Expected
   }, TX_OPTIONS);
 }
 
-/** Owner only; current revision only; within 24 h of its finalise. CANCELLED is final. */
+/** quotations.cancel; current revision only; within 24 h of its finalise. CANCELLED is final. */
 export async function cancel(actor: Actor, id: string, expected: Expected) {
-  if (actor.role !== "OWNER") throw new QuotationError("Only the unit owner can cancel a quotation.");
+  needPerm(actor, "quotations.cancel", "You do not have permission to cancel quotations.");
   return prisma.$transaction(async (tx) => {
     let org = await lockOrganization(tx, actor.organizationId);
     const q = await lockQuotation(tx, actor, id);
@@ -334,6 +347,7 @@ export async function cancel(actor: Actor, id: string, expected: Expected) {
 
 /** A fresh draft with the same items (customer may be changed); it is charged as a new quotation. */
 export async function duplicate(actor: Actor, id: string, customerId?: string | null) {
+  needPerm(actor, "quotations.edit", "You do not have permission to create or edit quotations.");
   const src = await prisma.quotation.findFirst({ where: { id, organizationId: actor.organizationId } });
   if (!src) throw new QuotationError("Quotation not found");
   const doc = src.itemsJson as QuotationDoc;
@@ -348,6 +362,7 @@ export async function duplicate(actor: Actor, id: string, customerId?: string | 
 
 /** Only drafts that were never finalised can be deleted. */
 export async function deleteDraft(actor: Actor, id: string, expected: Expected) {
+  needPerm(actor, "quotations.edit", "You do not have permission to create or edit quotations.");
   return prisma.$transaction(async (tx) => {
     const q = await lockQuotation(tx, actor, id);
     expectState(q, "DRAFT", expected);

@@ -47,6 +47,19 @@ export function sheetsRequired(pages: number, piecesOnSheet: number): number {
 }
 
 export const MM_PER_INCH = 25.4;
+export const CM_PER_INCH = 2.54;
+
+/** A user-typed parent sheet (inch or cm) in inches. */
+export function customSheetInches(c: { width: number; height: number; unit: "inch" | "cm" }): [number, number] {
+  return c.unit === "cm" ? [c.width / CM_PER_INCH, c.height / CM_PER_INCH] : [c.width, c.height];
+}
+
+/** Label for a custom sheet in inches, e.g. "20X30" or "7.87X11.81". */
+export function customSheetLabel(c: { width: number; height: number; unit: "inch" | "cm" }): string {
+  const f = (n: number) => String(Math.round(n * 100) / 100);
+  const [w, h] = customSheetInches(c);
+  return `${f(w)}X${f(h)}`;
+}
 
 export type ItemSizeInput = { kind: "standard"; value: string } | { kind: "custom"; width: number; height: number; unit: "mm" | "inch" };
 

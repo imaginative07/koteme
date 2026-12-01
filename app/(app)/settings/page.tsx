@@ -1,17 +1,17 @@
-import { requireTenant } from "@/lib/auth/session";
+import { requireTenantWith } from "@/lib/auth/session";
 import { ultraMsgFromEnv } from "@/lib/notify/whatsapp";
 import { ActionForm, Field } from "@/components/ui/form";
 import { saveUnitProfileAction, uploadLogoAction } from "./actions";
 
 export default async function SettingsPage() {
-  const { organization: o, role } = await requireTenant();
+  const { organization: o, role, can } = await requireTenantWith();
   const isFree = !!o.plan?.isFree;
   return (
     <main className="max-w-2xl">
       <h1 className="mb-2 text-2xl font-semibold">Unit settings</h1>
       <p className="mb-6 text-sm text-neutral-600">These details appear on your quotation PDFs.{isFree ? " Terms & conditions and your logo appear on PDFs on the Pro and Max plans." : ""}</p>
-      {role !== "OWNER" ? (
-        <p className="text-sm text-neutral-600">Only the unit owner can change these details.</p>
+      {!can("settings.edit") ? (
+        <p className="text-sm text-neutral-600">You do not have permission to change these details. Ask the unit owner.</p>
       ) : (
         <div className="rounded-lg border border-neutral-200 bg-white p-6">
           <ActionForm action={saveUnitProfileAction} submitLabel="Save">
@@ -26,14 +26,14 @@ export default async function SettingsPage() {
               <Field label="Contact number" name="phone" type="tel" defaultValue={o.phone ?? ""} />
               <Field label="Alternate number" name="altPhone" type="tel" defaultValue={o.altPhone ?? ""} />
             </div>
-            <label className="flex items-start gap-3 rounded-md border border-neutral-200 bg-neutral-50 p-3">
+            {role === "OWNER" && <label className="flex items-start gap-3 rounded-md border border-neutral-200 bg-neutral-50 p-3">
               <input type="checkbox" name="whatsappOnStatus" defaultChecked={o.whatsappOnStatus} className="mt-1" />
               <span className="text-sm">
                 <span className="font-medium">WhatsApp the customer when a job&apos;s status changes</span>
                 <span className="block text-neutral-600">e.g. “Hello Ravi, your order “Visiting cards” with {o.name} is ready. Thank you.” Sent to the customer&apos;s WhatsApp number, else their mobile.</span>
                 {!ultraMsgFromEnv().configured() && <span className="mt-1 block text-amber-700">WhatsApp sending is not set up on this server yet, so no messages go out.</span>}
               </span>
-            </label>
+            </label>}
             <label className="block">
               <span className="text-sm font-medium">Terms &amp; conditions (printed on quotations)</span>
               <textarea name="termsText" rows={6} defaultValue={o.termsText ?? ""} className="mt-1 block w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm" />

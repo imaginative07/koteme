@@ -1,4 +1,5 @@
 import { Prisma, type PriceItem } from "@prisma/client";
+import { can } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
 import { getTable, isPriceTable, naturalKeyOf, parsePriceData, type PriceData, type PriceTableKey } from "./registry";
 
@@ -21,7 +22,7 @@ export class PriceError extends Error {
 }
 
 export type PlatformActor = { userId: string; platformRole: "NONE" | "ADMIN" | "SUPERADMIN" };
-export type UnitActor = { userId: string; organizationId: string; role: "OWNER" | "STAFF" };
+export type UnitActor = { userId: string; organizationId: string; role: "OWNER" | "STAFF"; permissions?: unknown };
 
 export type EffectiveRow = {
   id: string;
@@ -41,7 +42,7 @@ function assertSuperadmin(actor: PlatformActor) {
 
 function assertOwner(actor: UnitActor) {
   if (!actor.organizationId) throw new PriceError("No printing unit selected.");
-  if (actor.role !== "OWNER") throw new PriceError("Only the unit owner can change prices.");
+  if (!can(actor, "prices.edit")) throw new PriceError("You do not have permission to change prices.");
 }
 
 function table(key: string): PriceTableKey {

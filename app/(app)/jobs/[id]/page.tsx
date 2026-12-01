@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireTenant } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 import { JobForm } from "@/components/customers/job-form";
 import { JobStatusSelect } from "@/components/customers/job-status-select";
 import { RecordPayment } from "@/components/customers/record-payment";
 import { PAYMENT_METHOD_LABEL } from "@/modules/jobs/service";
 import { deleteJobAction, saveJobAction } from "../actions";
+import { JobMaterials } from "./materials";
 
 const d = (v: Date | null) => (v ? v.toISOString().slice(0, 10) : null);
 const money = (n: number) => `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -15,16 +16,18 @@ const waNumber = (m: string) => {
   return x.length === 10 ? `91${x}` : x;
 };
 
-export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; saved?: string }> }) {
+export default async function JobPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; saved?: string; ok?: string }> }) {
   const { id } = await params;
-  const { error, saved } = await searchParams;
-  const { db, role } = await requireTenant();
+  const { error, saved, ok } = await searchParams;
+  const { db, role, user, organization, permissions, can } = await requirePermission("jobs.view");
+  const seeMoney = can("jobs.money");
+  const editable = can("jobs.edit");
   const j = await db.job.findFirst({ where: { id, deletedAt: null }, include: { customer: true } });
   if (!j) notFound();
   const [customers, payments, quotation] = await Promise.all([
     db.customer.findMany({ where: { OR: [{ deletedAt: null }, { id: j.customerId }] }, select: { id: true, companyName: true }, orderBy: { companyName: "asc" } }),
-    db.jobPayment.findMany({ where: { jobId: j.id }, orderBy: { receivedAt: "desc" } }),
-    j.quotationId ? db.quotation.findFirst({ where: { id: j.quotationId }, select: { id: true, number: true, total: true } }) : null,
+    seeMoney ? db.jobPayment.findMany({ where: { jobId: j.id }, orderBy: { receivedAt: "desc" } }) : [],
+    j.quotationId && can("quotations.view") ? db.quotation.findFirst({ where: { id: j.quotationId }, select: { id: true, number: true, total: true } }) : null,
   ]);
   const amount = j.amount === null ? null : Number(j.amount);
   const paid = Number(j.paid ?? 0);
@@ -54,14 +57,14 @@ export default async function JobPage({ params, searchParams }: { params: Promis
           </div>
           <div className="text-right">
             <p className="mb-1 text-xs text-neutral-500">Work status</p>
-            <JobStatusSelect id={j.id} value={j.workStatus} />
+            <JobStatusSelect id={j.id} value={j.workStatus} readOnly={!editable} />
           </div>
         </div>
       </div>
       {saved && <p role="status" className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">Job saved.</p>}
       {error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
-      <section className="rounded-lg border border-neutral-200 bg-white p-5">
+      {seeMoney && <section className="rounded-lg border border-neutral-200 bg-white p-5">
         <div className="grid grid-cols-3 gap-4">
           <div><p className="text-sm text-neutral-500">Amount</p><p className="mt-1 text-xl font-semibold tabular-nums">{amount === null ? "—" : money(amount)}</p></div>
           <div><p className="text-sm text-neutral-500">Received</p><p className="mt-1 text-xl font-semibold tabular-nums text-green-700">{money(paid)}</p></div>
@@ -75,30 +78,30 @@ export default async function JobPage({ params, searchParams }: { params: Promis
             <p className="mt-1 text-xs text-neutral-500">{pct}% paid{balance === 0 ? " · fully paid" : ""}</p>
           </div>
         ) : null}
-      </section>
+      </section>}
 
       <div className="grid gap-6 lg:grid-cols-5">
-        <section className="rounded-lg border border-neutral-200 bg-white p-5 lg:col-span-3">
+        <section className={`rounded-lg border border-neutral-200 bg-white p-5 ${seeMoney ? "lg:col-span-3" : "lg:col-span-5"}`}>
           <h2 className="font-medium">Job details</h2>
           <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-3">
             <div><dt className="text-neutral-500">Quantity</dt><dd className="font-medium">{j.quantity?.toLocaleString("en-IN") ?? "—"}</dd></div>
             <div><dt className="text-neutral-500">Order date</dt><dd className="font-medium">{date(j.orderDate)}</dd></div>
             <div><dt className="text-neutral-500">Delivery</dt><dd className={`font-medium ${late ? "text-red-700" : ""}`}>{date(j.deliveryDate)}{late ? " · late" : ""}</dd></div>
             {quotation && (
-              <div className="col-span-2 sm:col-span-3"><dt className="text-neutral-500">From quotation</dt><dd><Link href={`/quotations/${quotation.id}`} className="font-medium hover:underline">{quotation.number ?? "Draft"}</Link> · {money(Number(quotation.total))}</dd></div>
+              <div className="col-span-2 sm:col-span-3"><dt className="text-neutral-500">From quotation</dt><dd><Link href={`/quotations/${quotation.id}`} className="font-medium hover:underline">{quotation.number ?? "Draft"}</Link>{seeMoney ? ` · ${money(Number(quotation.total))}` : ""}</dd></div>
             )}
           </dl>
           <h3 className="mt-5 text-sm text-neutral-500">Description</h3>
           {j.description ? (
             <p className="mt-1 whitespace-pre-wrap rounded-md bg-neutral-50 p-3 text-sm leading-relaxed">{j.description}</p>
           ) : (
-            <p className="mt-1 text-sm text-neutral-400">No description. Add one with “Edit job” below.</p>
+            <p className="mt-1 text-sm text-neutral-400">No description.{editable ? " Add one with “Edit job” below." : ""}</p>
           )}
         </section>
 
-        <section className="rounded-lg border border-neutral-200 bg-white p-5 lg:col-span-2">
+        {seeMoney && <section className="rounded-lg border border-neutral-200 bg-white p-5 lg:col-span-2">
           <h2 className="font-medium">Payments</h2>
-          {balance === null || balance > 0 ? (
+          {!can("jobs.payments") ? null : balance === null || balance > 0 ? (
             <div className="mt-3"><RecordPayment jobId={j.id} balance={balance} today={today} /></div>
           ) : (
             <p className="mt-2 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">Fully paid.</p>
@@ -118,23 +121,33 @@ export default async function JobPage({ params, searchParams }: { params: Promis
             )}
             {payments.length === 0 && legacyPaid <= 0.005 && <li className="py-2 text-neutral-400">No payments yet.</li>}
           </ul>
-        </section>
+        </section>}
       </div>
 
-      <details className="rounded-lg border border-neutral-200 bg-white">
+      <JobMaterials
+        actor={{ userId: user.id, organizationId: organization.id, role, permissions }}
+        jobId={j.id}
+        hasQuotation={!!j.quotationId}
+        amount={seeMoney ? amount : null}
+        sp={{ ok, error: undefined }}
+      />
+
+      {editable && <details className="rounded-lg border border-neutral-200 bg-white">
         <summary className="cursor-pointer px-5 py-3 font-medium">Edit job</summary>
         <div className="border-t border-neutral-100 p-6">
           <JobForm
             action={saveJobAction}
             customers={customers}
+            showAmount={seeMoney}
+            showPaid={can("jobs.payments")}
             job={{
               id: j.id, customerId: j.customerId, quotationId: j.quotationId, title: j.title, description: j.description, quantity: j.quantity,
               amount: j.amount?.toFixed(2) ?? null, paid: j.paid?.toFixed(2) ?? null, orderDate: d(j.orderDate), deliveryDate: d(j.deliveryDate), workStatus: j.workStatus,
             }}
           />
         </div>
-      </details>
-      {role === "OWNER" && (
+      </details>}
+      {can("jobs.delete") && (
         <form action={deleteJobAction}><input type="hidden" name="id" value={j.id} /><button className="text-sm text-red-700 underline">Remove job</button></form>
       )}
     </main>

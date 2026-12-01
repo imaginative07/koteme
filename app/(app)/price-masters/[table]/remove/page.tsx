@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireTenant } from "@/lib/auth/session";
+import { requireTenantWith } from "@/lib/auth/session";
+import { redirect } from "next/navigation";
 import { getTable, isPriceTable } from "@/modules/price-masters/registry";
 import { listEffective } from "@/modules/price-masters/service";
 import { removeUnitPriceAction } from "../../actions";
@@ -11,7 +12,8 @@ export default async function RemoveUnitPricePage({ params, searchParams }: Prop
   const { table } = await params;
   const { id } = await searchParams;
   if (!isPriceTable(table) || !id) notFound();
-  const { organization } = await requireTenant();
+  const { organization, can } = await requireTenantWith();
+  if (!can("prices.edit")) redirect("/no-access?need=prices.edit");
   const row = (await listEffective(organization.id, table)).find((r) => r.id === id && r.source !== "global");
   if (!row) notFound();
   const def = getTable(table);

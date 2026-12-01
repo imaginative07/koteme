@@ -83,6 +83,9 @@ describe("unicode text and long quotations", () => {
     expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
     expect((pdf.toString("latin1").match(/\/Type \/Page\b/g) ?? []).length).toBeGreaterThan(1);
     expect(pdf.toString("latin1")).toContain("NotoSansDevanagari");
+    // Every page is A4 (210 × 297 mm = 595.28 × 841.89 pt) for printing.
+    const boxes = new Set(pdf.toString("latin1").match(/\/MediaBox \[[^\]]*\]/g));
+    expect([...boxes]).toEqual(["/MediaBox [0 0 595.28 841.89]"]);
   });
 });
 
@@ -106,7 +109,7 @@ describe("legacy quotation layout", () => {
       "Printing: offset, 4 colour, one side",
       "Lamination: Matt Lamination, both sides",
       "Binding: Centre pin (small)",
-      "Creasing: 2 line(s)",
+      "Creasing / half cutting: 2 line(s)",
     ]);
   });
 });

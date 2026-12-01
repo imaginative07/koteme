@@ -6,6 +6,9 @@
 export interface WhatsAppSender {
   configured(): boolean;
   send(to: string, body: string): Promise<{ ok: true } | { ok: false; error: string }>;
+  /** Sends a file (base64) with a caption. Optional: callers fall back to a text message. */
+  /** uncertain = no clear answer (timeout, network, 5xx): it may have been delivered, so do not resend. */
+  sendDocument?(to: string, doc: { filename: string; base64: string; caption: string }): Promise<{ ok: true } | { ok: false; error: string; uncertain?: boolean }>;
 }
 
 /** India-first phone → E.164 ("+919876543210"); null if it cannot be a mobile number. */
@@ -24,6 +27,23 @@ export function ultraMsgFromEnv(): WhatsAppSender {
   const token = process.env.ULTRAMSG_TOKEN ?? "";
   return {
     configured: () => !!instance && !!token,
+    async sendDocument(to, doc) {
+      if (!instance || !token) return { ok: false, error: "WhatsApp is not set up" };
+      try {
+        const res = await fetch(`https://api.ultramsg.com/${encodeURIComponent(instance)}/messages/document`, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: new URLSearchParams({ token, to, filename: doc.filename, document: doc.base64, caption: doc.caption }),
+          signal: AbortSignal.timeout(30_000),
+        });
+        const data = (await res.json().catch(() => ({}))) as { sent?: string | boolean; error?: unknown };
+        if (res.status >= 500) return { ok: false, error: `Provider error (${res.status})`, uncertain: true };
+        if (!res.ok || data.error) return { ok: false, error: `Provider rejected the document (${res.status})` };
+        return { ok: true };
+      } catch {
+        return { ok: false, error: "No answer from the WhatsApp provider", uncertain: true };
+      }
+    },
     async send(to, body) {
       if (!instance || !token) return { ok: false, error: "WhatsApp is not set up" };
       try {

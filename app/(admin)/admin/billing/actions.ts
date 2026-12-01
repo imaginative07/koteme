@@ -37,6 +37,7 @@ export async function updatePlanAction(form: FormData) {
       creditsPerMonth: str(form, "creditsPerMonth"),
       maxStaff: str(form, "maxStaff"),
       aiMessagesPerMonth: str(form, "aiMessagesPerMonth"),
+      inventory: form.get("inventory") === "on",
       active: form.get("active") === "on",
     }),
   );

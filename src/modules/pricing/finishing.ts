@@ -91,6 +91,17 @@ export function specialEffect(lists: PriceLists, input: { type: string; bothSide
 }
 
 /**
+ * Gold foil (owner 2026-12-01): the Spot UV calculation. Uses "Gold Foil" special-effect rows for the
+ * press size when a price list has them, else the Spot UV rows.
+ */
+export const GOLD_FOIL = "Gold Foil";
+export function goldFoil(lists: PriceLists, input: { bothSides: boolean; on: PrintedOn }) {
+  const size = input.on.kind === "offset" ? input.on.pressSize : input.on.sheetSize;
+  const own = pickRow(lists, "specialeffect_prices", all(eq("specialeffect_type", GOLD_FOIL), eq("size", size)));
+  return specialEffect(lists, { type: own ? GOLD_FOIL : "Spot UV", bothSides: input.bothSides, on: input.on });
+}
+
+/**
  * Estimate.php creasing_price(): uses the FIRST creasing row (unit first) whatever its sheet size.
  * 1,000–10,000 qty: per started 1000 × price_per_thousand (lines ≤ row's no_of_lines) or ×2 rate;
  * > 10,000: rates 3 / 4; < 1000: min_price.
@@ -105,14 +116,18 @@ export function creasing(lists: PriceLists, input: { lines: number; quantity: nu
   return { price: floatval(row.min_price) };
 }
 
-/** Estimate.php getpunching(): > 1000 → qty/1000 × size rate; else the min price (punching or half cut). */
-export function punching(lists: PriceLists, input: { size: SizeLabel; quantity: number; halfCut: boolean }) {
+/**
+ * Estimate.php getpunching(): > 1000 → qty/1000 × size rate; else the min price (punching or half cut).
+ * Die making charges typed by the user are added once (owner 2026-12-01).
+ */
+export function punching(lists: PriceLists, input: { size: SizeLabel; quantity: number; halfCut: boolean; dieCharges?: number }) {
   const row = requireRow(pickRow(lists, "punching", () => true), "punching");
   const qty = Math.ceil(Math.abs(input.quantity));
   const prefix = input.halfCut ? "half_cut" : "punching";
   const rate = floatval(row[`${prefix}_${input.size.toLowerCase()}_price`]);
-  if (qty > 1000) return { price: (qty / 1000) * rate, quantity: qty };
-  return { price: floatval(row[`${prefix}_min_price`]), quantity: qty };
+  const die = input.dieCharges || 0;
+  if (qty > 1000) return { price: (qty / 1000) * rate + die, quantity: qty, dieCharges: die };
+  return { price: floatval(row[`${prefix}_min_price`]) + die, quantity: qty, dieCharges: die };
 }
 
 /** Estimate.php Embossing_price(): qty < min_qty → min_price + dye; else qty/1000 × price + dye. */

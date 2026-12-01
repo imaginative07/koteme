@@ -1,14 +1,17 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { createContext, useContext, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import type { BuilderOptions } from "@/modules/quotations/options";
 import {
-  BUSINESS_CARD_SIZE, digitalChoices, gsmChoices, isBusinessCard, isReady, paperEstimate, qualityChoices, sheetChoices,
-  type ItemBasics, type SheetChoice,
+  BUSINESS_CARD_SIZE, allQualityChoices, customSheetCount, digitalChoices, gsmChoicesAnySheet, isBusinessCard, isReady, paperEstimate, sheetChoices,
+  sheetChoicesForPaper, type ItemBasics, type SheetChoice,
 } from "@/modules/quotations/choices";
+import { customSheetInches, customSheetLabel } from "@/modules/pricing/imposition";
 import type { ItemQuote } from "@/modules/pricing/compute";
 import { CustomerPicker } from "./customer-picker";
+import { diffDraft, useDraftState, useReportDraft } from "./draft-state";
+import { missingFields } from "@/modules/pricing/missing";
 import { previewPartAction, quickAddCustomerAction, saveQuotationAction } from "../../../app/(app)/quotations/actions";
 
 type Spec = Record<string, unknown> & {
@@ -27,20 +30,32 @@ const input = "mt-1 block w-full rounded-md border border-neutral-300 bg-white p
 const money = (n: number) => `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const num = (v: string) => (v === "" ? undefined : Number(v));
 
-function L({ label, children }: { label: string; children: React.ReactNode }) {
+/** Field key (see missingFields) → reason ("" = blank) to outline in red; null until the user tries to price, save or finalise. */
+const MissingCtx = createContext<Map<string, string> | null>(null);
+
+function L({ label, children, field, required }: { label: string; children: React.ReactNode; field?: string; required?: boolean }) {
+  const missing = useContext(MissingCtx);
+  const bad = !!field && !!missing?.has(field);
+  const text = field ? missing?.get(field) : undefined;
   return (
-    <label className="block text-sm">
+    <label className="block text-sm" data-missing={bad || undefined}>
       <span className="font-medium">{label}</span>
-      {children}
+      {required && <span className="text-red-600" aria-hidden="true"> *</span>}
+      <span className={bad ? "block rounded-md ring-2 ring-red-500" : "contents"} aria-invalid={bad || undefined}>{children}</span>
+      {bad && <span role="alert" className="mt-0.5 block text-xs text-red-700">{text ? `${label} ${text}` : `${label} is required`}</span>}
     </label>
   );
 }
 
-type Paper = { sheetSize?: string; quality?: string; gsm?: number };
+type CustomSheet = { width: number; height: number; unit: "inch" | "cm" };
+type Paper = { sheetSize?: string; customSheet?: CustomSheet; quality?: string; gsm?: number };
 
 const BC_STANDARD = "bc-standard";
+const CUSTOM_SHEET = "__custom";
+const PRINT_COLOURS = [1, 2, 3, 4, 5, 6, 7, 8];
 const isBcStandard = (s: Spec["itemSize"]) =>
   s?.kind === "custom" && s.unit === "inch" && s.width === BUSINESS_CARD_SIZE.width && s.height === BUSINESS_CARD_SIZE.height;
+const lc = (v?: string) => String(v ?? "").trim().toLowerCase();
 
 function productOf(o: BuilderOptions, name?: string) {
   return o.products.find((p) => p.name.toLowerCase() === String(name ?? "").toLowerCase());
@@ -50,14 +65,35 @@ function productOf(o: BuilderOptions, name?: string) {
 function paperView(spec: Spec): Paper {
   const pr = (spec.printing ?? {}) as Record<string, unknown>;
   const paper = (pr.paper ?? {}) as Paper;
-  return pr.kind === "digital" ? { sheetSize: paper.sheetSize, quality: paper.quality, gsm: paper.gsm } : { sheetSize: pr.sheetSize as string | undefined, quality: paper.quality, gsm: paper.gsm };
+  return pr.kind === "digital"
+    ? { sheetSize: paper.sheetSize, customSheet: paper.customSheet, quality: paper.quality, gsm: paper.gsm }
+    : { sheetSize: pr.sheetSize as string | undefined, customSheet: pr.customSheet as CustomSheet | undefined, quality: paper.quality, gsm: paper.gsm };
+}
+
+/** Whether the chosen quality is a special paper: by name; when a name is both regular and special, from the chosen sheet. */
+function isSpecialPaper(o: BuilderOptions, sheets: SheetChoice[], view: Paper): boolean {
+  if (!view.quality || view.customSheet) return false;
+  const regular = o.regularPapers.some((q) => lc(q) === lc(view.quality));
+  const special = o.specialPapers.some((p) => lc(p.quality) === lc(view.quality));
+  if (regular !== special) return special;
+  const sheet = sheets.find((c) => c.size === view.sheetSize);
+  if (sheet) return sheet.special;
+  return !o.regularPapers.some((q) => lc(q) === lc(view.quality));
+}
+
+/** Writes sheet + paper back into the printing object for its kind. */
+function withPaper(pr: Record<string, unknown>, p: Paper): Record<string, unknown> {
+  if (pr.kind === "digital") {
+    return { ...pr, paper: p.quality && p.sheetSize ? { sheetSize: p.sheetSize, customSheet: p.customSheet, quality: p.quality, gsm: p.gsm } : undefined };
+  }
+  return { ...pr, sheetSize: p.sheetSize ?? pr.sheetSize ?? "", customSheet: p.customSheet, paper: p.quality ? { quality: p.quality, gsm: p.gsm } : undefined };
 }
 
 /**
- * Keeps dependent fields valid after any change (legacy finalise.php resets the next dropdowns when an
- * earlier one changes): pages only for products with pages; sheet must fit the item; quality must exist
- * for the sheet; special-paper GSM must be priced for that sheet; press size / colours / digital item
- * must exist; binding needs more than one page.
+ * Keeps dependent fields valid after any change. Order (owner 2026-12-01): paper quality → GSM → sheet
+ * size; each choice narrows the next. Pages only for products with pages (and "same / different
+ * printing" only then); special-paper GSM and sheet must be priced; press size / digital item must
+ * exist; binding needs more than one page.
  */
 function normalize(spec: Spec, o: BuilderOptions): Spec {
   const s: Spec = { ...spec };
@@ -65,39 +101,44 @@ function normalize(spec: Spec, o: BuilderOptions): Spec {
   if (prod && !prod.hasPages) s.pagesInItem = 1;
   if ((s.pagesInItem ?? 1) <= 1 && s.binding) s.binding = undefined;
   const basics = { product: s.product, quantity: s.quantity, pagesInItem: s.pagesInItem, itemSize: s.itemSize as ItemBasics["itemSize"] };
-  const pr = { ...((s.printing ?? {}) as Record<string, unknown>) };
+  let pr = { ...((s.printing ?? {}) as Record<string, unknown>) };
 
-  // Sheet + paper
-  const sheets = sheetChoices(o, basics);
+  // Paper quality → GSM → sheet
   const view = paperView(s);
-  let sheetSize = view.sheetSize;
-  if (sheets.length && !sheets.some((c) => c.size === sheetSize)) sheetSize = pr.kind === "digital" && !view.quality ? undefined : preferredSheet(sheets).size;
-  const sheet = sheets.find((c) => c.size === sheetSize);
-  let paper: Paper | undefined = view.quality ? { quality: view.quality, gsm: view.gsm } : undefined;
-  if (paper && sheet) {
-    const qualities = qualityChoices(o, sheet.size, sheet.special);
-    if (!qualities.some((q) => q.toLowerCase() === paper!.quality!.toLowerCase())) paper = qualities[0] ? { quality: qualities[0], gsm: paper.gsm } : undefined;
-    if (paper) {
-      const gsms = gsmChoices(o, sheet.size, paper.quality!, sheet.special);
-      if ((sheet.special || !paper.gsm) && gsms.length && !gsms.includes(Number(paper.gsm))) paper = { ...paper, gsm: gsms[0] };
-    }
+  const fitting = sheetChoices(o, basics);
+  let special = isSpecialPaper(o, fitting, view);
+  let { quality, gsm, customSheet } = view;
+  if (quality) {
+    const qs = allQualityChoices(o);
+    const same = qs.find((q) => lc(q.quality) === lc(quality) && q.special === special) ?? qs.find((q) => lc(q.quality) === lc(quality)) ?? qs[0];
+    quality = same?.quality;
+    special = !!same?.special;
   }
+  if (quality) {
+    const gsms = gsmChoicesAnySheet(o, quality, special);
+    if ((special || !gsm) && gsms.length && !gsms.includes(Number(gsm))) gsm = gsms[0];
+  }
+  if (special) customSheet = undefined;
+  if (pr.kind === "digital" && !quality) customSheet = undefined;
+  let sheetSize = view.sheetSize;
+  if (customSheet) sheetSize = customSheetLabel(customSheet);
+  else {
+    const sheets = sheetChoicesForPaper(o, basics, quality ? { quality, gsm, special } : undefined);
+    if (sheets.length && !sheets.some((c) => c.size === sheetSize)) sheetSize = pr.kind === "digital" && !quality ? undefined : preferredSheet(sheets).size;
+  }
+  pr = withPaper(pr, { sheetSize, customSheet, quality, gsm });
 
   if (pr.kind === "digital") {
     const dig = digitalChoices(o, basics);
     if (dig.length && !dig.some((d) => d.size === pr.sheetSize)) pr.sheetSize = dig[0].size;
     const items = dig.find((d) => d.size === pr.sheetSize)?.items ?? [];
     if (items.length && !items.includes(String(pr.item))) pr.item = items[0];
-    pr.paper = paper && sheetSize ? { sheetSize, quality: paper.quality, gsm: paper.gsm } : undefined;
   } else {
-    if (sheetSize) pr.sheetSize = sheetSize;
-    pr.paper = paper;
     const presses = pr.metpet ? o.metpetSizes : o.pressSizes.map((p) => p.size);
     if (presses.length && !presses.includes(String(pr.pressSize))) pr.pressSize = presses[0];
-    if (!pr.metpet) {
-      const colors = o.pressSizes.find((p) => p.size === pr.pressSize)?.colors ?? [];
-      if (colors.length && !colors.includes(Number(pr.colors))) pr.colors = colors.includes(4) ? 4 : colors[0];
-    }
+    if (!pr.metpet && !PRINT_COLOURS.includes(Number(pr.colors))) pr.colors = 4;
+    // "Same / different printing" is only asked when the pages field is shown.
+    if (prod?.hasPages === false) pr.samePrinting = true;
   }
   s.printing = pr;
   return s;
@@ -124,7 +165,7 @@ function emptySpec(o: BuilderOptions): Spec {
 }
 
 /** One part's spec form, in the legacy order; each choice narrows the next dropdowns. */
-function PartForm({ spec, onChange, o }: { spec: Spec; onChange: (s: Spec) => void; o: BuilderOptions }) {
+function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Spec) => void; o: BuilderOptions; missing: Map<string, string> | null }) {
   const set = (patch: Partial<Spec>) => onChange(normalize({ ...spec, ...patch }, o));
   const pr = (spec.printing ?? {}) as Record<string, unknown>;
   const setP = (patch: Record<string, unknown>) => set({ printing: { ...pr, ...patch } });
@@ -135,32 +176,48 @@ function PartForm({ spec, onChange, o }: { spec: Spec; onChange: (s: Spec) => vo
   const bc = isBusinessCard(spec.product);
   const basics: ItemBasics = { product: spec.product, quantity: spec.quantity, pagesInItem: spec.pagesInItem, itemSize: size as ItemBasics["itemSize"] };
   const ready = isReady(basics);
-  const sheets = sheetChoices(o, basics);
   const view = paperView(spec);
-  const sheet = sheets.find((c) => c.size === view.sheetSize);
-  const qualities = sheet ? qualityChoices(o, sheet.size, sheet.special) : [];
-  const gsms = sheet && view.quality ? gsmChoices(o, sheet.size, view.quality, sheet.special) : [];
+  const fitting = sheetChoices(o, basics);
+  const special = isSpecialPaper(o, fitting, view);
+  const qualities = allQualityChoices(o);
+  const gsms = view.quality ? gsmChoicesAnySheet(o, view.quality, special) : [];
+  const sheets = sheetChoicesForPaper(o, basics, view.quality ? { quality: view.quality, gsm: view.gsm, special } : undefined);
+  const custom = view.customSheet;
+  const customCount = custom ? customSheetCount(basics, custom) : null;
+  const sheet = custom
+    ? customCount !== null ? { size: customSheetLabel(custom), special: false, sticker: false, sheets: customCount } : undefined
+    : sheets.find((c) => c.size === view.sheetSize);
   const [otherGsm, setOtherGsm] = useState(false);
   // Regular paper is priced per kg, so any GSM works: type it when the list has none or "Other" is chosen.
-  const typedGsm = !!sheet && !sheet.special && (otherGsm || gsms.length === 0 || (!!view.gsm && !gsms.includes(Number(view.gsm))));
-  const estimate = sheet && view.quality ? paperEstimate(o, sheet.size, sheet.special, view.quality, view.gsm, sheet.sheets) : null;
+  const typedGsm = !!view.quality && !special && (otherGsm || gsms.length === 0 || (!!view.gsm && !gsms.includes(Number(view.gsm))));
+  const estimate = sheet && view.quality ? paperEstimate(o, sheet.size, special, view.quality, view.gsm, sheet.sheets, custom ? customSheetInches(custom) : undefined) : null;
   const digital = pr.kind === "digital";
   const dig = digitalChoices(o, basics);
   const digSel = dig.find((d) => d.size === pr.sheetSize);
   const printingType = digital ? "digital" : pr.metpet ? "metpet" : "regular";
+  const pagesShown = prod?.hasPages !== false;
 
-  const setPaper = (p: Paper | undefined) => {
-    if (digital) return setP({ paper: p && (p.sheetSize ?? view.sheetSize) ? { sheetSize: p.sheetSize ?? view.sheetSize, quality: p.quality, gsm: p.gsm } : undefined });
-    return setP({ ...(p?.sheetSize ? { sheetSize: p.sheetSize } : {}), paper: p?.quality ? { quality: p.quality, gsm: p.gsm } : undefined });
+  const setPaper = (p: Paper) => setP(withPaper(pr, p));
+  const pickQuality = (v: string) => {
+    setOtherGsm(false);
+    if (!v) return setPaper({ sheetSize: view.sheetSize, customSheet: view.customSheet });
+    const [kind, ...rest] = v.split("|");
+    const quality = rest.join("|");
+    const sp = kind === "s";
+    const list = gsmChoicesAnySheet(o, quality, sp);
+    // Special: first GSM that has a priced sheet the item fits on.
+    const gsm = (sp ? list.find((g) => sheetChoicesForPaper(o, basics, { quality, gsm: g, special: true }).length) : undefined) ?? list[0] ?? (sp ? undefined : view.gsm ?? 130);
+    // Sheets valid for the new paper; keep the current one when it still fits.
+    const valid = sheetChoicesForPaper(o, basics, { quality, gsm, special: sp });
+    const keep = !sp && view.customSheet ? undefined : valid.find((c) => c.size === view.sheetSize);
+    const next = keep ?? (valid.length ? preferredSheet(valid) : undefined);
+    setPaper({ quality, gsm, sheetSize: next?.size ?? view.sheetSize, customSheet: sp ? undefined : view.customSheet });
   };
   const pickSheet = (size: string) => {
-    setOtherGsm(false);
-    const c = sheets.find((x) => x.size === size);
-    // A new sheet resets paper to the first quality / GSM valid for it (legacy resets quality + thickness).
-    const q = c ? qualityChoices(o, c.size, c.special)[0] : undefined;
-    if (digital) return setP({ paper: size && q ? { sheetSize: size, quality: q, gsm: c ? gsmChoices(o, size, q, c.special)[0] : undefined } : undefined });
-    setP({ sheetSize: size, paper: view.quality && q ? { quality: q, gsm: c ? gsmChoices(o, size, q, c.special)[0] ?? view.gsm : view.gsm } : view.quality ? undefined : pr.paper });
+    if (size === CUSTOM_SHEET) return setPaper({ ...view, customSheet: { width: 0, height: 0, unit: "inch" }, sheetSize: view.sheetSize });
+    setPaper({ ...view, sheetSize: size || undefined, customSheet: undefined });
   };
+  const setCustom = (patch: Partial<CustomSheet>) => setPaper({ ...view, customSheet: { ...(custom ?? { width: 0, height: 0, unit: "inch" }), ...patch } });
   const groups: [string, SheetChoice[]][] = [
     ["Regular paper sizes", sheets.filter((c) => !c.special && !c.sticker)],
     ["Special paper sizes", sheets.filter((c) => c.special)],
@@ -169,9 +226,10 @@ function PartForm({ spec, onChange, o }: { spec: Spec; onChange: (s: Spec) => vo
   const sheetLabel = (c: SheetChoice) => `${c.size} — ${c.sheets.toLocaleString("en-IN")} sheet${c.sheets === 1 ? "" : "s"}`;
 
   return (
+    <MissingCtx.Provider value={missing}>
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-4">
-        <L label="Product">
+        <L label="Product" field="product" required>
           <select
             className={input}
             value={spec.product}
@@ -192,7 +250,7 @@ function PartForm({ spec, onChange, o }: { spec: Spec; onChange: (s: Spec) => vo
             ))}
           </select>
         </L>
-        <L label="Item size">
+        <L label="Item size" field="itemSize" required>
           <select
             className={input}
             value={size.kind === "standard" ? size.value : bc && isBcStandard(size) ? BC_STANDARD : "custom"}
@@ -211,18 +269,18 @@ function PartForm({ spec, onChange, o }: { spec: Spec; onChange: (s: Spec) => vo
           </select>
         </L>
         {prod?.hasPages !== false && (
-          <L label="Pages per item">
+          <L label="Pages per item" field="pagesInItem" required>
             <input className={input} type="number" min={1} value={spec.pagesInItem ?? 1} onChange={(e) => set({ pagesInItem: num(e.target.value) })} />
           </L>
         )}
-        <L label="Quantity">
+        <L label="Quantity" field="quantity" required>
           <input className={input} type="number" min={1} value={spec.quantity ?? ""} onChange={(e) => set({ quantity: num(e.target.value) })} />
         </L>
       </div>
       {size.kind === "custom" && !(bc && isBcStandard(size)) && (
         <div className="grid gap-3 sm:grid-cols-3">
-          <L label="Width"><input className={input} type="number" step="0.01" min={0} value={size.width || ""} onChange={(e) => set({ itemSize: { ...size, width: Number(e.target.value) } })} /></L>
-          <L label="Height"><input className={input} type="number" step="0.01" min={0} value={size.height || ""} onChange={(e) => set({ itemSize: { ...size, height: Number(e.target.value) } })} /></L>
+          <L label="Width" field="itemSize.width" required><input className={input} type="number" step="0.01" min={0} value={size.width || ""} onChange={(e) => set({ itemSize: { ...size, width: Number(e.target.value) } })} /></L>
+          <L label="Height" field="itemSize.height" required><input className={input} type="number" step="0.01" min={0} value={size.height || ""} onChange={(e) => set({ itemSize: { ...size, height: Number(e.target.value) } })} /></L>
           <L label="Unit">
             <select className={input} value={size.unit} onChange={(e) => set({ itemSize: { ...size, unit: e.target.value as "mm" | "inch" } })}>
               <option value="mm">Millimetre</option><option value="inch">Inch</option>
@@ -232,51 +290,76 @@ function PartForm({ spec, onChange, o }: { spec: Spec; onChange: (s: Spec) => vo
       )}
 
       <fieldset className="rounded-md border border-neutral-200 p-3">
-        <legend className="px-1 text-sm font-medium">Sheet &amp; paper{digital ? " (optional for digital)" : ""}</legend>
+        <legend className="px-1 text-sm font-medium">Paper &amp; sheet{digital ? " (optional for digital)" : ""}</legend>
         {!ready ? (
           <p className="text-sm text-neutral-500">Enter the item size and quantity to see the sheet sizes and sheets needed.</p>
-        ) : sheets.length === 0 ? (
+        ) : fitting.length === 0 && !custom ? (
           <p role="alert" className="text-sm text-red-700">The item is larger than every sheet size. Please check the item size.</p>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-4">
-            <L label="Sheet size — sheets needed">
-              <select className={input} value={view.sheetSize ?? ""} onChange={(e) => pickSheet(e.target.value)}>
-                {digital && <option value="">No paper (customer supplies)</option>}
-                {groups.filter(([, cs]) => cs.length).map(([g, cs]) => (
-                  <optgroup key={g} label={g}>{cs.map((c) => <option key={c.size} value={c.size}>{sheetLabel(c)}</option>)}</optgroup>
-                ))}
-              </select>
-            </L>
-            {sheet && (
-              <>
-                <L label={`Paper quality (${sheet.special ? "special" : "regular"} paper)`}>
-                  <select className={input} value={view.quality ?? ""} onChange={(e) => { setOtherGsm(false); const q = e.target.value; setPaper(q ? { quality: q, gsm: gsmChoices(o, sheet.size, q, sheet.special)[0] ?? view.gsm ?? 130 } : undefined); }}>
-                    <option value="">No paper (customer supplies)</option>
-                    {qualities.map((q) => <option key={q} value={q}>{q}</option>)}
+          <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-4">
+              <L label="Paper quality" field="paper.quality">
+                <select className={input} value={view.quality ? `${special ? "s" : "r"}|${view.quality}` : ""} onChange={(e) => pickQuality(e.target.value)}>
+                  <option value="">No paper (customer supplies)</option>
+                  {[["Regular paper", false], ["Special paper", true]].map(([g, sp]) => {
+                    const qs = qualities.filter((q) => q.special === sp);
+                    return qs.length ? (
+                      <optgroup key={String(g)} label={String(g)}>{qs.map((q) => <option key={q.quality} value={`${sp ? "s" : "r"}|${q.quality}`}>{q.quality}</option>)}</optgroup>
+                    ) : null;
+                  })}
+                </select>
+              </L>
+              {view.quality && (
+                <L label="Paper GSM" field="paper.gsm" required>
+                  {typedGsm ? (
+                    <div className="flex gap-1">
+                      <input className={input} type="number" min={1} value={view.gsm ?? ""} onChange={(e) => setPaper({ ...view, gsm: num(e.target.value) })} />
+                      {gsms.length > 0 && <button type="button" className="mt-1 whitespace-nowrap text-xs underline" onClick={() => { setOtherGsm(false); setPaper({ ...view, gsm: gsms[0] }); }}>List</button>}
+                    </div>
+                  ) : gsms.length ? (
+                    <select className={input} value={String(view.gsm ?? "")} onChange={(e) => (e.target.value === "other" ? setOtherGsm(true) : setPaper({ ...view, gsm: Number(e.target.value) }))}>
+                      {gsms.map((g) => <option key={g} value={g}>{g} GSM</option>)}
+                      {!special && <option value="other">Other GSM…</option>}
+                    </select>
+                  ) : (
+                    <p className="mt-1 text-sm text-red-700">No GSM priced for this paper.</p>
+                  )}
+                </L>
+              )}
+              {(view.quality || !digital) && (
+                <L label="Sheet size — sheets needed" field="sheet" required>
+                  <select className={input} value={custom ? CUSTOM_SHEET : view.sheetSize ?? ""} onChange={(e) => pickSheet(e.target.value)}>
+                    {groups.filter(([, cs]) => cs.length).map(([g, cs]) => (
+                      <optgroup key={g} label={g}>{cs.map((c) => <option key={c.size} value={c.size}>{sheetLabel(c)}</option>)}</optgroup>
+                    ))}
+                    {!special && <option value={CUSTOM_SHEET}>Custom size…</option>}
+                    {!custom && sheets.length === 0 && <option value="">No sheet for this paper</option>}
                   </select>
                 </L>
-                {view.quality && (
-                  <L label="Paper thickness (GSM)">
-                    {typedGsm ? (
-                      <div className="flex gap-1">
-                        <input className={input} type="number" min={1} value={view.gsm ?? ""} onChange={(e) => setPaper({ quality: view.quality, gsm: num(e.target.value) })} />
-                        {gsms.length > 0 && <button type="button" className="mt-1 whitespace-nowrap text-xs underline" onClick={() => { setOtherGsm(false); setPaper({ quality: view.quality, gsm: gsms[0] }); }}>List</button>}
-                      </div>
-                    ) : gsms.length ? (
-                      <select className={input} value={String(view.gsm ?? "")} onChange={(e) => (e.target.value === "other" ? setOtherGsm(true) : setPaper({ quality: view.quality, gsm: Number(e.target.value) }))}>
-                        {gsms.map((g) => <option key={g} value={g}>{g} GSM</option>)}
-                        {!sheet.special && <option value="other">Other GSM…</option>}
-                      </select>
-                    ) : (
-                      <p className="mt-1 text-sm text-red-700">No GSM priced for this paper on {sheet.size}.</p>
-                    )}
-                  </L>
-                )}
+              )}
+              {sheet && (
                 <div className="text-sm sm:self-end">
-                  <p className="text-neutral-500">{sheet.sheets.toLocaleString("en-IN")} sheets of {sheet.size}</p>
+                  <p className="text-neutral-500">{sheet.sheets.toLocaleString("en-IN")} sheets of {sheet.size}{custom ? " in" : ""}</p>
                   {estimate && <p><span className="font-medium">Paper ≈ {money(estimate.price)}</span> <span className="text-neutral-500">({estimate.detail})</span></p>}
                 </div>
-              </>
+              )}
+            </div>
+            {custom && (
+              <div className="grid gap-3 sm:grid-cols-4">
+                <L label="Sheet width" field="sheet.width" required><input className={input} type="number" step="0.01" min={0} value={custom.width || ""} onChange={(e) => setCustom({ width: Number(e.target.value) })} /></L>
+                <L label="Sheet height" field="sheet.height" required><input className={input} type="number" step="0.01" min={0} value={custom.height || ""} onChange={(e) => setCustom({ height: Number(e.target.value) })} /></L>
+                <L label="Unit">
+                  <select className={input} value={custom.unit} onChange={(e) => setCustom({ unit: e.target.value as CustomSheet["unit"] })}>
+                    <option value="inch">Inch</option><option value="cm">CM</option>
+                  </select>
+                </L>
+                {custom.width > 0 && custom.height > 0 && customCount === null && (
+                  <p role="alert" className="text-sm text-red-700 sm:self-end">The item does not fit on this sheet.</p>
+                )}
+              </div>
+            )}
+            {view.quality && !custom && sheets.length === 0 && (
+              <p role="alert" className="text-sm text-red-700">No sheet size has a price for this paper and GSM that the item fits on.</p>
             )}
           </div>
         )}
@@ -285,15 +368,15 @@ function PartForm({ spec, onChange, o }: { spec: Spec; onChange: (s: Spec) => vo
       <fieldset className="rounded-md border border-neutral-200 p-3">
         <legend className="px-1 text-sm font-medium">Printing</legend>
         <div className="grid gap-3 sm:grid-cols-4">
-          <L label="Printing type">
+          <L label="Printing type" field="printing.kind" required>
             <select
               className={input}
               value={printingType}
               onChange={(e) => {
                 const v = e.target.value;
                 const paper = view.quality && view.sheetSize ? view : undefined;
-                if (v === "digital") return set({ printing: { kind: "digital", sheetSize: "", item: "", sides: pr.sides ?? "one", paper: paper ? { sheetSize: paper.sheetSize, quality: paper.quality, gsm: paper.gsm } : undefined } });
-                set({ printing: { kind: "offset", sheetSize: view.sheetSize ?? "", paper: paper ? { quality: paper.quality, gsm: paper.gsm } : undefined, pressSize: "", colors: 4, sides: pr.sides ?? "one", samePrinting: true, metpet: v === "metpet" } });
+                if (v === "digital") return set({ printing: { kind: "digital", sheetSize: "", item: "", sides: pr.sides ?? "one", paper: paper ? { sheetSize: paper.sheetSize, customSheet: paper.customSheet, quality: paper.quality, gsm: paper.gsm } : undefined } });
+                set({ printing: { kind: "offset", sheetSize: view.sheetSize ?? "", customSheet: view.customSheet, paper: paper ? { quality: paper.quality, gsm: paper.gsm } : undefined, pressSize: "", colors: 4, sides: pr.sides ?? "one", samePrinting: true, metpet: v === "metpet" } });
               }}
             >
               <option value="regular">Offset — regular</option>
@@ -303,24 +386,24 @@ function PartForm({ spec, onChange, o }: { spec: Spec; onChange: (s: Spec) => vo
           </L>
           {!digital ? (
             <>
-              <L label="Printing (press) size">
+              <L label="Printing (press) size" field="printing.pressSize" required>
                 <select className={input} value={String(pr.pressSize)} onChange={(e) => setP({ pressSize: e.target.value })}>
                   {(pr.metpet ? o.metpetSizes : o.pressSizes.map((p) => p.size)).map((s) => <option key={s}>{s}</option>)}
                 </select>
               </L>
               {!pr.metpet && (
-                <L label="Printing colours">
+                <L label="Printing colours" field="printing.colors" required>
                   <select className={input} value={Number(pr.colors ?? 4)} onChange={(e) => setP({ colors: Number(e.target.value) })}>
-                    {(o.pressSizes.find((p) => p.size === pr.pressSize)?.colors ?? [1, 2, 4]).map((c) => <option key={c} value={c}>{c === 4 ? "4 (multicolour)" : c}</option>)}
+                    {PRINT_COLOURS.map((c) => <option key={c} value={c}>{c === 4 ? "4 (Multicolor)" : c}</option>)}
                   </select>
                 </L>
               )}
-              <L label="Sides">
+              <L label="Sides" field="printing.sides" required>
                 <select className={input} value={String(pr.sides)} onChange={(e) => setP({ sides: e.target.value })}>
                   <option value="one">One side</option><option value="both">Back to back</option>
                 </select>
               </L>
-              {!pr.metpet && (
+              {!pr.metpet && pagesShown && (
                 <L label="Same / different printing">
                   <select className={input} value={pr.samePrinting ? "same" : "different"} onChange={(e) => setP({ samePrinting: e.target.value === "same" })}>
                     <option value="same">Same printing</option><option value="different">Different printing</option>
@@ -332,17 +415,17 @@ function PartForm({ spec, onChange, o }: { spec: Spec; onChange: (s: Spec) => vo
             <p role="alert" className="text-sm text-red-700 sm:col-span-3">The item is larger than every digital sheet size.</p>
           ) : (
             <>
-              <L label="Digital sheet — sheets needed">
+              <L label="Digital sheet — sheets needed" field="printing.sheetSize" required>
                 <select className={input} value={String(pr.sheetSize)} onChange={(e) => setP({ sheetSize: e.target.value })}>
                   {dig.map((d) => <option key={d.size} value={d.size}>{d.size} — {d.sheets.toLocaleString("en-IN")} sheets</option>)}
                 </select>
               </L>
-              <L label="Print on">
+              <L label="Print on" field="printing.item" required>
                 <select className={input} value={String(pr.item)} onChange={(e) => setP({ item: e.target.value })}>
                   {(digSel?.items ?? []).map((it) => <option key={it}>{it}</option>)}
                 </select>
               </L>
-              <L label="Sides">
+              <L label="Sides" field="printing.sides" required>
                 <select className={input} value={String(pr.sides)} onChange={(e) => setP({ sides: e.target.value })}>
                   <option value="one">One side</option><option value="both">Both sides</option>
                 </select>
@@ -355,7 +438,7 @@ function PartForm({ spec, onChange, o }: { spec: Spec; onChange: (s: Spec) => vo
       <fieldset className="rounded-md border border-neutral-200 p-3">
         <legend className="px-1 text-sm font-medium">Finishing</legend>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Toggle label="Lamination" on={!!opt("lamination")} onToggle={() => toggle("lamination", { type: o.lamination[0], bothSides: false })}>
+          <Toggle label="Lamination" field="lamination" on={!!opt("lamination")} onToggle={() => toggle("lamination", { type: o.lamination[0], bothSides: false })}>
             <Pick value={String(opt("lamination")?.type)} options={o.lamination} onChange={(v) => set({ lamination: { ...opt("lamination"), type: v } })} />
             <Sides value={!!opt("lamination")?.bothSides} onChange={(b) => set({ lamination: { ...opt("lamination"), bothSides: b } })} />
           </Toggle>
@@ -369,20 +452,24 @@ function PartForm({ spec, onChange, o }: { spec: Spec; onChange: (s: Spec) => vo
             <Pick value={String(opt("binding")?.type)} options={o.binding} onChange={(v) => set({ binding: { ...opt("binding"), type: v } })} />
             <Pick value={String(opt("binding")?.size)} options={["small", "medium", "large"]} onChange={(v) => set({ binding: { ...opt("binding"), size: v } })} />
           </Toggle>
-          <Toggle label="Coating" on={!!opt("coating")} onToggle={() => toggle("coating", { type: o.coating[0]?.type, bothSides: false })}>
+          <Toggle label="Coating" field="coating" on={!!opt("coating")} onToggle={() => toggle("coating", { type: o.coating[0]?.type, bothSides: false })}>
             <Pick value={String(opt("coating")?.type)} options={[...new Set(o.coating.map((c) => c.type))]} onChange={(v) => set({ coating: { ...opt("coating"), type: v } })} />
             <Sides value={!!opt("coating")?.bothSides} onChange={(b) => set({ coating: { ...opt("coating"), bothSides: b } })} />
           </Toggle>
-          <Toggle label="Special effect / UV" on={!!opt("specialEffect")} onToggle={() => toggle("specialEffect", { type: o.specialEffects[0]?.type, bothSides: false })}>
+          <Toggle label="Special effect / UV" field="specialEffect" on={!!opt("specialEffect")} onToggle={() => toggle("specialEffect", { type: o.specialEffects[0]?.type, bothSides: false })}>
             <Pick value={String(opt("specialEffect")?.type)} options={[...new Set(o.specialEffects.map((c) => c.type))]} onChange={(v) => set({ specialEffect: { ...opt("specialEffect"), type: v } })} />
             <Sides value={!!opt("specialEffect")?.bothSides} onChange={(b) => set({ specialEffect: { ...opt("specialEffect"), bothSides: b } })} />
           </Toggle>
-          <Toggle label="Punching / half cut" on={!!opt("punching")} onToggle={() => toggle("punching", { size: "Small", halfCut: false })}>
+          <Toggle label="Gold foil" on={!!opt("goldFoil")} onToggle={() => toggle("goldFoil", { bothSides: false })}>
+            <Sides value={!!opt("goldFoil")?.bothSides} onChange={(b) => set({ goldFoil: { bothSides: b } })} />
+          </Toggle>
+          <Toggle label="Punching / half cut" field="punching" on={!!opt("punching")} onToggle={() => toggle("punching", { size: "Small", halfCut: false })}>
             <Pick value={String(opt("punching")?.size)} options={["Small", "Medium", "Large"]} onChange={(v) => set({ punching: { ...opt("punching"), size: v } })} />
             <input className={input} type="number" min={1} placeholder={`Punching qty (default ${spec.quantity ?? ""})`} value={Number(opt("punching")?.quantity ?? 0) || ""} onChange={(e) => set({ punching: { ...opt("punching"), quantity: num(e.target.value) } })} />
             <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={!!opt("punching")?.halfCut} onChange={(e) => set({ punching: { ...opt("punching"), halfCut: e.target.checked } })} />Half cut</label>
+            <input className={input} type="number" min={0} placeholder="Die making charges ₹" value={Number(opt("punching")?.dieCharges ?? 0) || ""} onChange={(e) => set({ punching: { ...opt("punching"), dieCharges: num(e.target.value) } })} />
           </Toggle>
-          <Toggle label="Pasting" on={!!opt("pasting")} onToggle={() => toggle("pasting", { table: o.pasting[0]?.table, cardQuality: o.pasting[0]?.quality, size: "Small" })}>
+          <Toggle label="Pasting" field="pasting" on={!!opt("pasting")} onToggle={() => toggle("pasting", { table: o.pasting[0]?.table, cardQuality: o.pasting[0]?.quality, size: "Small" })}>
             <select
               className={input}
               value={String(opt("pasting")?.table)}
@@ -396,15 +483,15 @@ function PartForm({ spec, onChange, o }: { spec: Spec; onChange: (s: Spec) => vo
               {o.pasting.filter((p) => p.table === opt("pasting")?.table).map((p) => <option key={p.quality} value={p.quality}>{opt("pasting")?.table === "box_pasting" ? "Side pasting: " : "Paper & pasting: "}{p.quality}</option>)}
             </select>
           </Toggle>
-          <Toggle label="Creasing" on={!!spec.creasingLines} onToggle={() => set({ creasingLines: spec.creasingLines ? undefined : 1 })}>
+          <Toggle label="Creasing / Half cutting" field="creasingLines" on={!!spec.creasingLines} onToggle={() => set({ creasingLines: spec.creasingLines ? undefined : 1 })}>
             <select className={input} value={Number(spec.creasingLines ?? 1)} onChange={(e) => set({ creasingLines: Number(e.target.value) })}>
               {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n} line{n > 1 ? "s" : ""}</option>)}
             </select>
           </Toggle>
-          <Toggle label="Embossing" on={!!opt("embossing")} onToggle={() => toggle("embossing", { dyeCharges: 0 })}>
+          <Toggle label="Embossing" field="embossing" on={!!opt("embossing")} onToggle={() => toggle("embossing", { dyeCharges: 0 })}>
             <input className={input} type="number" min={0} placeholder="Emboss dye charges ₹ (if any)" value={Number(opt("embossing")?.dyeCharges ?? 0) || ""} onChange={(e) => set({ embossing: { dyeCharges: Number(e.target.value) } })} />
           </Toggle>
-          <Toggle label="Pouch" on={!!opt("pouch")} onToggle={() => toggle("pouch", { type: o.pouches[0] })}>
+          <Toggle label="Pouch" field="pouch" on={!!opt("pouch")} onToggle={() => toggle("pouch", { type: o.pouches[0] })}>
             <Pick value={String(opt("pouch")?.type)} options={o.pouches} onChange={(v) => set({ pouch: { type: v } })} />
           </Toggle>
           <div className="rounded-md bg-neutral-50 p-2">
@@ -416,11 +503,11 @@ function PartForm({ spec, onChange, o }: { spec: Spec; onChange: (s: Spec) => vo
       <fieldset className="grid gap-3 rounded-md border border-neutral-200 p-3 sm:grid-cols-4">
         <legend className="px-1 text-sm font-medium">Extra charges</legend>
         {(["designing", "handling", "miscellaneous"] as const).map((k) => (
-          <L key={k} label={`${k[0].toUpperCase()}${k.slice(1)} ₹`}>
+          <L key={k} label={`${k[0].toUpperCase()}${k.slice(1)} ₹`} field={`extras.${k}`}>
             <input className={input} type="number" min={0} value={Number((spec.extras as Record<string, number>)?.[k] ?? 0) || ""} onChange={(e) => set({ extras: { ...(spec.extras as object), [k]: num(e.target.value) } })} />
           </L>
         ))}
-        <L label="Service charge">
+        <L label="Service charge" field="serviceCharge">
           <div className="flex gap-1">
             <input className={input} type="number" min={0} value={Number((spec.serviceCharge as { value?: number })?.value ?? 0) || ""} onChange={(e) => set({ serviceCharge: e.target.value ? { kind: (spec.serviceCharge as { kind?: string })?.kind ?? "percent", value: Number(e.target.value) } : undefined })} />
             <select className={input} value={(spec.serviceCharge as { kind?: string })?.kind ?? "percent"} onChange={(e) => spec.serviceCharge && set({ serviceCharge: { ...(spec.serviceCharge as object), kind: e.target.value } })}>
@@ -430,12 +517,15 @@ function PartForm({ spec, onChange, o }: { spec: Spec; onChange: (s: Spec) => vo
         </L>
       </fieldset>
     </div>
+    </MissingCtx.Provider>
   );
 }
 
-function Toggle({ label, on, onToggle, disabled, hint, children }: { label: string; on: boolean; onToggle: () => void; disabled?: boolean; hint?: string; children: React.ReactNode }) {
+function Toggle({ label, on, onToggle, disabled, hint, field, children }: { label: string; on: boolean; onToggle: () => void; disabled?: boolean; hint?: string; field?: string; children: React.ReactNode }) {
+  const missing = useContext(MissingCtx);
+  const bad = !!field && !!missing && [...missing.keys()].some((k) => k === field || k.startsWith(`${field}.`));
   return (
-    <div className="rounded-md bg-neutral-50 p-2">
+    <div className={`rounded-md bg-neutral-50 p-2 ${bad ? "ring-2 ring-red-500" : ""}`} data-missing={bad || undefined}>
       <label className={`flex items-center gap-2 text-sm font-medium ${disabled ? "text-neutral-400" : ""}`}><input type="checkbox" checked={on} disabled={disabled && !on} onChange={onToggle} />{label}</label>
       {hint && <p className="mt-1 text-xs text-neutral-500">{hint}</p>}
       {on && <div className="mt-2 grid grid-cols-2 gap-2">{children}</div>}
@@ -460,6 +550,8 @@ export function QuoteBuilder(props: {
   options: BuilderOptions;
   customers: Customer[];
   customerLocked: boolean;
+  /** Staff without customers.edit cannot add customers from here. */
+  canAddCustomer?: boolean;
   /** Pre-selected customer for a new quotation (e.g. started from the customer's page). */
   defaultCustomerId?: string;
   initial?: { customerId: string | null; items: Item[]; notes?: string; gstPercent?: number; extraRows?: ExtraRowInput[] };
@@ -482,9 +574,30 @@ export function QuoteBuilder(props: {
   const setRow = (k: number, patch: Partial<{ description: string; quantity: string; amount: string }>) => setExtraRows(extraRows.map((r, i) => (i === k ? { ...r, ...patch } : r)));
   const extraTotal = extraRows.reduce((a, r) => a + (Number(r.amount) || 0), 0);
   const [quotes, setQuotes] = useState<Record<string, ItemQuote | string>>({});
-  const [message, setMessage] = useState<{ kind: "error" | "ok"; text: string } | null>(null);
+  const [message, setMessage] = useState<{ kind: "error" | "ok" | "warn"; text: string } | null>(null);
+  const draftCtx = useDraftState();
+  /** Outline missing fields once the user has tried to price, save or finalise (not while they are still typing a new form). */
+  const [checked, setChecked] = useState(false);
+  const showMissing = checked || !!draftCtx?.reveal;
+  const partMissing = useMemo(() => items.map((it) => it.parts.map((p) => missingFields(p.spec))), [items]);
+  const missingList = useMemo(() => {
+    const out: string[] = customerId ? [] : ["Customer (needed to finalise)"];
+    items.forEach((it, i) =>
+      it.parts.forEach((p, j) => {
+        const m = partMissing[i][j];
+        if (m.length) out.push(`${it.title || `Item ${i + 1}`}${it.parts.length > 1 ? ` › ${p.label}` : ""}: ${m.map((f) => f.label).join(", ")}`);
+      }),
+    );
+    return out;
+  }, [customerId, items, partMissing]);
   const [pending, start] = useTransition();
   const [newCustomer, setNewCustomer] = useState<{ companyName: string; contactPerson: string; mobile: string } | null>(null);
+
+  const snapshot = { customerId, items, notes, gst, extraRows };
+  /** What the user has changed since the page loaded (a saved draft only; a new quotation has nothing saved). */
+  // Taken from the raw saved items, so a part the builder had to reset (old-app item) counts as changed.
+  const [saved, setSaved] = useState(() => ({ ...snapshot, items: props.initial?.items ?? items }));
+  const changes = useMemo(() => (props.id ? diffDraft(saved, { customerId, items, notes, gst, extraRows }) : []), [props.id, saved, customerId, items, notes, gst, extraRows]);
 
   /** The item name follows the main part's product until the user types their own name. */
   const autoTitle = (title: string, it: Item) => /^Item \d+$/.test(title.trim()) || title.trim() === "" || title === it.parts[0]?.spec.product;
@@ -518,6 +631,7 @@ export function QuoteBuilder(props: {
   }, [quotes]);
 
   function preview(i: number, j: number) {
+    setChecked(true);
     start(async () => {
       const r = await previewPartAction(items[i].parts[j].spec);
       setQuotes((q) => ({ ...q, [`${i}.${j}`]: r.ok ? r.data! : r.error }));
@@ -525,6 +639,9 @@ export function QuoteBuilder(props: {
   }
   function save() {
     setMessage(null);
+    setChecked(true);
+    const sent = snapshot;
+    const stillMissing = missingList;
     start(async () => {
       const r = await saveQuotationAction(props.id, { revision: props.revision, version: props.version }, {
         customerId,
@@ -536,11 +653,13 @@ export function QuoteBuilder(props: {
           .map((r) => ({ description: r.description.trim(), quantity: r.quantity ? Number(r.quantity) : undefined, amount: Number(r.amount) || 0 })),
       });
       if (!r.ok) return setMessage({ kind: "error", text: r.error });
-      setMessage({ kind: "ok", text: "Saved" });
+      setSaved(sent);
+      setMessage(stillMissing.length ? { kind: "warn", text: `Saved as draft. Fill the required fields before finalising (${stillMissing.length} to go).` } : { kind: "ok", text: "Saved" });
       router.push(`/quotations/${r.data!.id}`);
       router.refresh();
     });
   }
+  useReportDraft(changes, missingList, save);
   function addCustomer() {
     if (!newCustomer) return;
     start(async () => {
@@ -554,14 +673,20 @@ export function QuoteBuilder(props: {
 
   return (
     <div className="space-y-6">
+      {showMissing && missingList.length > 0 && (
+        <div role="alert" id="missing-fields" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          <p className="font-medium">Fill in or fix these before finalising (required fields are marked <span className="text-red-600">*</span>):</p>
+          <ul className="mt-1 list-disc pl-6">{missingList.map((m) => <li key={m}>{m}</li>)}</ul>
+        </div>
+      )}
       <section className="rounded-lg border border-neutral-200 bg-white p-4">
         <div className="text-sm">
-          <span className="font-medium">Customer</span> <span className="text-xs text-neutral-500">(needed to finalise)</span>
+          <span className="font-medium">Customer</span> <span className={showMissing && !customerId ? "text-xs font-medium text-red-700" : "text-xs text-neutral-500"} data-missing={(showMissing && !customerId) || undefined}>(needed to finalise)</span>
           <div className="flex items-start gap-2">
             <div className="flex-1">
               <CustomerPicker customers={customers} value={customerId} onChange={setCustomerId} disabled={props.customerLocked} />
             </div>
-            {!props.customerLocked && <button type="button" className="mt-1 whitespace-nowrap rounded-md border px-3 py-1.5 text-sm" onClick={() => setNewCustomer({ companyName: "", contactPerson: "", mobile: "" })}>New customer</button>}
+            {!props.customerLocked && props.canAddCustomer !== false && <button type="button" className="mt-1 whitespace-nowrap rounded-md border px-3 py-1.5 text-sm" onClick={() => setNewCustomer({ companyName: "", contactPerson: "", mobile: "" })}>New customer</button>}
           </div>
         </div>
         {props.customerLocked && <p className="mt-1 text-xs text-neutral-500">A finalised quotation keeps its customer. Use “Duplicate as new” for another customer.</p>}
@@ -602,7 +727,7 @@ export function QuoteBuilder(props: {
                     {j > 0 && <button type="button" className="text-sm text-red-700 underline" onClick={() => setItems(items.map((it, a) => (a === i ? { ...it, parts: it.parts.filter((_, b) => b !== j) } : it)))}>Remove part</button>}
                   </div>
                 )}
-                <PartForm spec={part.spec} onChange={(s) => setPart(i, j, s)} o={o} />
+                <PartForm spec={part.spec} onChange={(s) => setPart(i, j, s)} o={o} missing={showMissing ? new Map(partMissing[i][j].map((f) => [f.key, f.reason ?? ""])) : null} />
                 <div className="mt-3 flex items-start gap-4">
                   <button type="button" disabled={pending} className="rounded-md border px-3 py-1.5 text-sm" onClick={() => preview(i, j)}>Calculate price</button>
                   {typeof q === "string" && <p role="alert" className="text-sm text-red-700">{q}</p>}
@@ -670,7 +795,7 @@ export function QuoteBuilder(props: {
       <div className="sticky bottom-0 flex items-center justify-between border-t border-neutral-200 bg-white py-3">
         <span className="text-sm text-neutral-600">Calculated so far: <strong>{money(total + extraTotal)}</strong> (the server re-prices everything on save)</span>
         <div className="flex items-center gap-3">
-          {message && <span role={message.kind === "error" ? "alert" : "status"} className={message.kind === "error" ? "text-sm text-red-700" : "text-sm text-green-700"}>{message.text}</span>}
+          {message && <span role={message.kind === "error" ? "alert" : "status"} className={message.kind === "error" ? "text-sm text-red-700" : message.kind === "warn" ? "text-sm text-amber-700" : "text-sm text-green-700"}>{message.text}</span>}
           <button type="button" disabled={pending} onClick={save} className="rounded-md bg-neutral-900 px-4 py-2 text-white disabled:opacity-60">{pending ? "Saving…" : "Save draft"}</button>
         </div>
       </div>

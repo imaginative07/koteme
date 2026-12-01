@@ -6,6 +6,7 @@ import { normaliseEmail } from "@/lib/auth/email";
 import { MIN_PASSWORD_LENGTH, hashPassword } from "@/lib/auth/password";
 import { TX_OPTIONS, lockOrganization } from "@/modules/billing/credits";
 import { sendEmail } from "@/lib/notify/email";
+import { BASELINE, normalisePermissions } from "@/lib/auth/permissions";
 
 /**
  * Staff invites (docs/architecture/11-authentication.md "Staff invites" + 14 step 4):
@@ -87,6 +88,18 @@ export async function removeStaff(owner: Owner, membershipId: string) {
   }, TX_OPTIONS);
 }
 
+/**
+ * Owner sets what one staff member may do (inventory keys for now). Unknown keys are dropped.
+ * Read fresh on every request (requireTenant), so the change applies on the staff member's next click.
+ */
+export async function setStaffPermissions(owner: Owner, membershipId: string, keys: unknown) {
+  assertOwner(owner);
+  const permissions = normalisePermissions(keys);
+  const { count } = await prisma.membership.updateMany({ where: { id: membershipId, organizationId: owner.organizationId, role: "STAFF" }, data: { permissions } });
+  if (count !== 1) throw new StaffError("Staff member not found.");
+  return permissions;
+}
+
 /** Read-only lookup for the accept page (no state change). */
 export async function findInvite(rawToken: string, now = new Date()) {
   const inv = await prisma.invite.findUnique({ where: { tokenHash: sha256(rawToken) } });
@@ -155,7 +168,8 @@ export async function acceptInvite(
     // Seats are re-checked here: the accepted invite itself no longer counts as pending.
     const s = await seats(tx, preview.organizationId, now);
     if (s.used >= s.max) throw new StaffError("This unit has no free staff seat any more. Ask the owner.");
-    await tx.membership.create({ data: { userId, organizationId: preview.organizationId, role: "STAFF" } });
+    // New staff start with the same access staff always had; the owner changes it on the Staff page.
+    await tx.membership.create({ data: { userId, organizationId: preview.organizationId, role: "STAFF", permissions: BASELINE } });
     return { organizationId: preview.organizationId, userId, created: !existing };
   }, TX_OPTIONS);
 }

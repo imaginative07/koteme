@@ -78,6 +78,10 @@ model Organization {
   legacyUserId Int?         @unique
   isArchive    Boolean      @default(false) // holds orphaned legacy data (owner: "don't delete anything")
   slug         String?      @unique         // public quote widget URL
+  inventoryMultiLocation Boolean @default(false) // inventory: several stores/godowns (else one "Main store")
+  inventoryWastagePct    Decimal @default(5) @db.Decimal(5, 2) // inventory phase 4: extra paper % issued to a job
+  inventoryLowStockEmail Boolean @default(true)  // daily email to the owner listing out-of-stock / low items
+  inventoryLowStockEmailedOn DateTime? @db.Date  // last digest day (IST), so a re-run sends at most one a day
   members      Membership[]
   customers    Customer[]
   quotations   Quotation[]
@@ -92,6 +96,7 @@ model Membership {
   userId         String
   organizationId String
   role           MemberRole
+  permissions    Json?        // STAFF permission keys (src/lib/auth/permissions.ts); ignored for OWNER
   user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
   organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   @@unique([userId, organizationId])
@@ -120,6 +125,7 @@ model Plan {
   sortOrder       Int      @default(0)
   imageUrl        String?
   active          Boolean  @default(true)
+  inventory       Boolean  @default(false)      // inventory module (seed: Pro, Max)
   coupons         Coupon[]
   subscriptions   Subscription[]
   organizations   Organization[]
@@ -257,9 +263,13 @@ model Job {
   deletedAt      DateTime?
   legacyId       Int?
   payments       JobPayment[]
+  stockMovements StockMovement[]
+  purchases      Purchase[]
+  materials      JobMaterial[]
   customer       Customer   @relation(fields: [organizationId, customerId], references: [organizationId, id], onDelete: Restrict)
   quotation      Quotation? @relation(fields: [organizationId, quotationId], references: [organizationId, id], onDelete: Restrict)
   createdAt      DateTime   @default(now())
+  @@unique([organizationId, id])
   @@index([organizationId, workStatus])
 }
 
@@ -286,6 +296,7 @@ model Quotation {
   customer       Customer?    @relation(fields: [organizationId, customerId], references: [organizationId, id], onDelete: Restrict)
   createdAt      DateTime     @default(now())
   jobs           Job[]
+  shares         QuotationShare[]
   @@unique([organizationId, number])
   @@unique([organizationId, id])
   @@index([organizationId, createdAt])
@@ -498,6 +509,7 @@ model MessageLog {
   id             String   @id @default(cuid())
   organizationId String
   jobId          String?
+  quotationId    String?                   // quotation sent on WhatsApp (send limits per quotation)
   channel        String   @db.VarChar(20)  // "whatsapp"
   recipient      String   @db.VarChar(32)  // E.164 number
   status         String   @db.VarChar(20)  // SENT | FAILED
@@ -506,4 +518,291 @@ model MessageLog {
   createdAt      DateTime @default(now())
   @@index([organizationId, createdAt])
   @@index([jobId])
+  @@index([quotationId, createdAt])
+  @@index([recipient, createdAt])
+  @@index([channel, createdAt])
+}
+
+// ---------- Inventory (docs/architecture/16-inventory.md) ----------
+// Every row belongs to one unit; links use composite (organizationId, id) FKs so a row can never
+// point at another unit's item, location or job. StockMovement is append-only: corrections are
+// reversing movements. StockBalance is a cache of SUM(movement.qty) kept in the same transaction.
+
+model InventoryCategory {
+  id             String          @id @default(cuid())
+  organizationId String
+  name           String          @db.VarChar(60)
+  sortOrder      Int             @default(0)
+  items          InventoryItem[]
+  createdAt      DateTime        @default(now())
+  @@unique([organizationId, id])
+  @@unique([organizationId, name])
+}
+
+model InventoryLocation {
+  id             String          @id @default(cuid())
+  organizationId String
+  name           String          @db.VarChar(60)
+  isDefault      Boolean         @default(false)
+  archivedAt     DateTime?
+  balances       StockBalance[]
+  movements      StockMovement[]
+  purchases      Purchase[]
+  counts         StockCount[]
+  createdAt      DateTime        @default(now())
+  @@unique([organizationId, id])
+  @@unique([organizationId, name])
+}
+
+model InventoryItem {
+  id             String            @id @default(cuid())
+  organizationId String
+  categoryId     String
+  category       InventoryCategory @relation(fields: [organizationId, categoryId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  name           String            @db.VarChar(120)
+  code           String?           @db.VarChar(40)
+  stockUnit      String            @db.VarChar(20)        // sheet, kg, litre, roll, piece, …
+  purchaseUnit   String?           @db.VarChar(20)        // ream, packet, box …
+  purchaseFactor Decimal           @default(1) @db.Decimal(14, 3) // stock units per purchase unit
+  reorderLevel   Decimal           @default(0) @db.Decimal(14, 3)
+  avgCost        Decimal           @default(0) @db.Decimal(14, 4) // weighted average per stock unit
+  paperQuality   String?           @db.VarChar(120)       // phase 4: match quotation paper
+  paperGsm       Int?
+  sheetSize      String?           @db.VarChar(40)
+  notes          String?           @db.Text
+  isSample       Boolean           @default(false) // "Load sample items": never auto-issued to jobs; removable
+  archivedAt     DateTime?
+  balances       StockBalance[]
+  movements      StockMovement[]
+  purchaseLines  PurchaseLine[]
+  jobMaterials   JobMaterial[]
+  countLines     StockCountLine[]
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  @@unique([organizationId, id])
+  @@unique([organizationId, name])
+  @@index([organizationId, categoryId])
+}
+
+model StockBalance {
+  organizationId String
+  itemId         String
+  locationId     String
+  qty            Decimal           @db.Decimal(14, 3)
+  item           InventoryItem     @relation(fields: [organizationId, itemId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  location       InventoryLocation @relation(fields: [organizationId, locationId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  @@id([organizationId, itemId, locationId])
+}
+
+enum StockMovementType {
+  OPENING
+  STOCK_IN          // received without a purchase bill
+  PURCHASE          // phase 3: from a posted purchase line
+  PURCHASE_RETURN   // phase 3
+  STOCK_OUT         // used / sold / given, not for a job
+  JOB_ISSUE         // phase 4: issued to a job
+  JOB_RETURN        // phase 4: returned from a job
+  ADJUST            // wastage, damage, count correction (reason)
+  TRANSFER_OUT
+  TRANSFER_IN
+  REVERSAL          // undoes one earlier movement (reversesId)
+}
+
+model StockMovement {
+  id             String            @id @default(cuid())
+  organizationId String
+  itemId         String
+  locationId     String
+  type           StockMovementType
+  qty            Decimal           @db.Decimal(14, 3)     // signed, stock units
+  unitCost       Decimal?          @db.Decimal(14, 4)     // inflow: given rate; outflow: avg cost at that moment
+  reason         String?           @db.VarChar(30)
+  note           String?           @db.VarChar(500)
+  jobId          String?
+  purchaseLineId String?
+  transferGroupId String?          @db.VarChar(30)
+  reversesId     String?           @unique                  // one reversal per movement
+  createdById    String
+  createdAt      DateTime          @default(now())
+  item           InventoryItem     @relation(fields: [organizationId, itemId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  location       InventoryLocation @relation(fields: [organizationId, locationId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  job            Job?              @relation(fields: [organizationId, jobId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  purchaseLine   PurchaseLine?     @relation(fields: [organizationId, purchaseLineId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  @@unique([organizationId, id])
+  @@index([organizationId, itemId, createdAt])
+  @@index([organizationId, jobId])
+  @@index([organizationId, createdAt]) // date-range reads: dashboard "this month", reports
+}
+
+// ---------- Purchases (inventory phase 3) ----------
+// A purchase bill from a supplier, or a one-off seller typed by name (supplierId null). DRAFT bills can
+// be edited; POSTING adds the stock (PURCHASE movements, and JOB_ISSUE when bought for a job);
+// CANCELLING a posted bill reverses those movements. Amounts are the unit's bookkeeping only.
+
+model Supplier {
+  id             String     @id @default(cuid())
+  organizationId String
+  name           String     @db.VarChar(120)
+  contactPerson  String?    @db.VarChar(120)
+  phone          String?    @db.VarChar(20)
+  email          String?    @db.VarChar(191)
+  gstin          String?    @db.VarChar(20)
+  address        String?    @db.Text
+  notes          String?    @db.Text
+  archivedAt     DateTime?
+  purchases      Purchase[]
+  createdAt      DateTime   @default(now())
+  @@unique([organizationId, id])
+  @@unique([organizationId, name])
+}
+
+enum PurchaseStatus {
+  DRAFT
+  POSTED
+  CANCELLED
+}
+
+model Purchase {
+  id             String            @id @default(cuid())
+  organizationId String
+  supplierId     String?
+  supplierName   String            @db.VarChar(120)   // supplier's name at the time, or the one-off seller
+  billNo         String?           @db.VarChar(40)
+  billDate       DateTime          @db.Date
+  locationId     String
+  jobId          String?                               // bought for this job: stock is issued to it on posting
+  status         PurchaseStatus    @default(DRAFT)
+  subtotal       Decimal           @default(0) @db.Decimal(12, 2)
+  tax            Decimal           @default(0) @db.Decimal(12, 2)
+  total          Decimal           @default(0) @db.Decimal(12, 2)
+  paid           Decimal           @default(0) @db.Decimal(12, 2)
+  notes          String?           @db.Text
+  createdById    String
+  postedAt       DateTime?
+  cancelledAt    DateTime?
+  supplier       Supplier?         @relation(fields: [organizationId, supplierId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  location       InventoryLocation @relation(fields: [organizationId, locationId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  job            Job?              @relation(fields: [organizationId, jobId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  lines          PurchaseLine[]
+  payments       PurchasePayment[]
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  @@unique([organizationId, id])
+  @@index([organizationId, status, billDate])
+  @@index([organizationId, supplierId])
+}
+
+model PurchaseLine {
+  id             String          @id @default(cuid())
+  organizationId String
+  purchaseId     String
+  itemId         String
+  qty            Decimal         @db.Decimal(14, 3)   // as entered
+  unit           String          @db.VarChar(10)      // "stock" | "purchase"
+  stockQty       Decimal         @db.Decimal(14, 3)   // qty in stock units (qty × pack size)
+  rate           Decimal         @db.Decimal(14, 4)   // per entered unit, before GST
+  gstPercent     Decimal         @default(0) @db.Decimal(5, 2)
+  amount         Decimal         @db.Decimal(12, 2)   // qty × rate
+  taxAmount      Decimal         @default(0) @db.Decimal(12, 2)
+  sortOrder      Int             @default(0)
+  purchase       Purchase        @relation(fields: [organizationId, purchaseId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  item           InventoryItem   @relation(fields: [organizationId, itemId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  movements      StockMovement[]
+  @@unique([organizationId, id])
+  @@index([organizationId, purchaseId])
+}
+
+model PurchasePayment {
+  id             String   @id @default(cuid())
+  organizationId String
+  purchaseId     String
+  amount         Decimal  @db.Decimal(12, 2)
+  paidOn         DateTime @db.Date
+  mode           String?  @db.VarChar(30)
+  note           String?  @db.VarChar(300)
+  createdById    String
+  purchase       Purchase @relation(fields: [organizationId, purchaseId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt      DateTime @default(now())
+  @@index([organizationId, purchaseId])
+}
+
+// ---------- Job materials (inventory phase 4) ----------
+// What a job needs. AUTO rows are worked out from the job's quotation (paper sheets + the unit's
+// wastage %) when the job is created and issued straight away; MANUAL rows are added on the job page.
+// itemId null = no inventory item matched (shown as a shortfall to resolve by hand). Issued and returned
+// quantities are NOT stored here — they are the job's JOB_ISSUE / JOB_RETURN movements.
+
+model JobMaterial {
+  id             String         @id @default(cuid())
+  organizationId String
+  jobId          String
+  itemId         String?
+  description    String         @db.VarChar(200)
+  requiredQty    Decimal        @db.Decimal(14, 3)
+  unit           String         @db.VarChar(20)
+  source         String         @db.VarChar(10)    // "AUTO" | "MANUAL"
+  paperQuality   String?        @db.VarChar(120)
+  paperGsm       Int?
+  sheetSize      String?        @db.VarChar(40)
+  createdById    String
+  job            Job            @relation(fields: [organizationId, jobId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  item           InventoryItem? @relation(fields: [organizationId, itemId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt      DateTime       @default(now())
+  @@unique([organizationId, id])
+  @@index([organizationId, jobId])
+}
+
+// ---------- Stock counts (inventory phase 5) ----------
+// A physical count of one store. Counted quantities are entered (blank = not counted); POSTING writes one
+// ADJUST (reason "count") per line whose count differs from the balance AT THAT MOMENT, and stores the
+// system quantity it was compared with.
+
+model StockCount {
+  id             String            @id @default(cuid())
+  organizationId String
+  locationId     String
+  status         String            @default("DRAFT") @db.VarChar(10) // DRAFT | POSTED | CANCELLED
+  note           String?           @db.VarChar(300)
+  createdById    String
+  postedAt       DateTime?
+  location       InventoryLocation @relation(fields: [organizationId, locationId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  lines          StockCountLine[]
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  @@unique([organizationId, id])
+  @@index([organizationId, status])
+}
+
+model StockCountLine {
+  id             String        @id @default(cuid())
+  organizationId String
+  countId        String
+  itemId         String
+  countedQty     Decimal       @db.Decimal(14, 3)
+  systemQty      Decimal?      @db.Decimal(14, 3)   // balance at posting
+  count          StockCount    @relation(fields: [organizationId, countId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  item           InventoryItem @relation(fields: [organizationId, itemId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  @@unique([organizationId, countId, itemId])
+}
+
+// ---------- Quotation share links (WhatsApp) ----------
+// Public "view / download PDF" link sent to a customer. Only the sha256 of the random token is stored.
+// A link belongs to ONE revision: valid while the quotation is FINALISED at that same revision, not
+// expired (30 days) and not switched off. Looked up by hash only; everything else via tenantDb.
+
+model QuotationShare {
+  id             String    @id @default(cuid())
+  organizationId String
+  quotationId    String
+  revision       Int
+  tokenHash      String    @unique @db.Char(64)
+  createdById    String
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  views          Int       @default(0)
+  lastViewedAt   DateTime?
+  quotation      Quotation @relation(fields: [organizationId, quotationId], references: [organizationId, id], onDelete: Restrict, onUpdate: Restrict)
+  createdAt      DateTime  @default(now())
+  @@unique([organizationId, id])
+  @@index([organizationId, quotationId])
 }

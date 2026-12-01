@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/db/prisma";
 import { tenantDb } from "@/lib/tenancy/tenant-db";
 import { adminAreas, type AdminArea } from "./admin-areas";
+import { can, type Permission } from "./permissions";
 
 /**
  * The ONLY way pages, server actions and route handlers get the current user.
@@ -45,10 +46,26 @@ export const requireTenant = cache(async () => {
   return {
     user,
     role: membership.role,
+    /** Membership id + STAFF permission keys (src/lib/auth/permissions.ts), read fresh every request. */
+    membershipId: membership.id,
+    permissions: membership.permissions,
     organization: membership.organization,
     db: tenantDb(membership.organizationId),
   };
 });
+
+/** Current unit member + a permission check helper bound to them. */
+export async function requireTenantWith() {
+  const t = await requireTenant();
+  return { ...t, can: (key: Permission) => can({ role: t.role, permissions: t.permissions }, key) };
+}
+
+/** Pages / route handlers: redirect to the "no access" page unless the member has the key. */
+export async function requirePermission(key: Permission) {
+  const t = await requireTenantWith();
+  if (!t.can(key)) redirect(`/no-access?need=${encodeURIComponent(key)}`);
+  return t;
+}
 
 export async function requirePlatformAdmin() {
   const user = await requireUser();

@@ -1,11 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireTenant } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 import { listsForOrg } from "@/modules/pricing/lists";
 import { builderOptions } from "@/modules/quotations/options";
 import { previewFinalise, type QuotationDoc } from "@/modules/quotations/service";
 import { QuoteBuilder } from "@/components/quotations/builder";
 import { cancelAction, deleteDraftAction, duplicateAction, emailQuotationAction, finaliseAction, reviseAction } from "../actions";
+import { autoSendAction, prepareWhatsAppAction, revokeShareAction } from "../share-actions";
+import { SendPanel } from "@/components/quotations/send-panel";
+import { DraftStateProvider } from "@/components/quotations/draft-state";
+import { FinaliseForm } from "@/components/quotations/finalise-form";
+import { listShareLinks } from "@/modules/quotations/share";
+import { toE164, ultraMsgFromEnv } from "@/lib/notify/whatsapp";
 
 /** The server enforces the 24 h window again on cancel; this only decides whether to show the button. */
 function withinCancelWindow(finalisedAt: Date | null): boolean {
@@ -17,8 +23,8 @@ const money = (n: number) => `₹${n.toLocaleString("en-IN", { minimumFractionDi
 export default async function QuotationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; sent?: string }> }) {
   const { id } = await params;
   const { error, sent } = await searchParams;
-  const { db, organization, role, user } = await requireTenant();
-  const q = await db.quotation.findFirst({ where: { id }, include: { customer: { select: { companyName: true, email: true } } } });
+  const { db, organization, role, user, permissions, can } = await requirePermission("quotations.view");
+  const q = await db.quotation.findFirst({ where: { id }, include: { customer: { select: { companyName: true, email: true, contactPerson: true, whatsapp: true, mobile: true } } } });
   if (!q) notFound();
   const doc = q.itemsJson as unknown as QuotationDoc;
   const hidden = (
@@ -28,7 +34,9 @@ export default async function QuotationPage({ params, searchParams }: { params: 
       <input type="hidden" name="version" value={q.version} />
     </>
   );
-  const canCancel = q.status === "FINALISED" && role === "OWNER" && withinCancelWindow(q.finalisedAt);
+  const canCancel = q.status === "FINALISED" && can("quotations.cancel") && withinCancelWindow(q.finalisedAt);
+  const canEdit = can("quotations.edit");
+  const canSend = can("quotations.send");
 
   return (
     <main>
@@ -45,9 +53,24 @@ export default async function QuotationPage({ params, searchParams }: { params: 
         <a href={`/quotations/${q.id}/pdf`} target="_blank" rel="noopener" className="underline">Open PDF</a>
       </p>
 
-      {q.status === "DRAFT" ? (
-        <>
-          <FinaliseBar id={q.id} actor={{ userId: user.id, organizationId: organization.id, role }} hidden={hidden} />
+      {q.status === "FINALISED" && q.number && canSend && (
+        <SendPanel
+          quotationId={q.id}
+          number={q.number}
+          customer={q.customer?.contactPerson || q.customer?.companyName || null}
+          hasNumber={!!(toE164(q.customer?.whatsapp) ?? toE164(q.customer?.mobile))}
+          autoAvailable={ultraMsgFromEnv().configured()}
+          prepare={prepareWhatsAppAction}
+          auto={autoSendAction}
+        />
+      )}
+      {q.status !== "DRAFT" && canSend && <ShareLinks quotationId={q.id} organizationId={organization.id} userId={user.id} />}
+
+      {q.status === "DRAFT" && !canEdit ? (
+        <p className="mt-6 rounded-md bg-neutral-100 px-3 py-2 text-sm text-neutral-700">This quotation is a draft. You do not have permission to edit quotations.</p>
+      ) : q.status === "DRAFT" ? (
+        <DraftStateProvider>
+          {can("quotations.finalise") && <FinaliseBar id={q.id} revision={q.revision} version={q.version} actor={{ userId: user.id, organizationId: organization.id, role, permissions }} />}
           <div className="mt-6">
             <QuoteBuilder
               id={q.id}
@@ -56,6 +79,7 @@ export default async function QuotationPage({ params, searchParams }: { params: 
               options={builderOptions(await listsForOrg(organization.id))}
               customers={await db.customer.findMany({ where: { deletedAt: null }, select: { id: true, companyName: true }, orderBy: { companyName: "asc" } })}
               customerLocked={!!q.firstFinalisedAt}
+              canAddCustomer={can("customers.edit")}
               initial={{
                 customerId: q.customerId,
                 items: doc.items.map((i) => ({ title: i.title, parts: i.parts.map((p) => ({ label: p.label, spec: p.spec as Record<string, unknown> })) })),
@@ -65,24 +89,28 @@ export default async function QuotationPage({ params, searchParams }: { params: 
               }}
             />
           </div>
-          {!q.firstFinalisedAt && (
+          {!q.firstFinalisedAt && canEdit && (
             <form action={deleteDraftAction} className="mt-6">{hidden}<button className="text-sm text-red-700 underline">Delete draft</button></form>
           )}
-        </>
+        </DraftStateProvider>
       ) : (
         <>
           <div className="mt-4 flex flex-wrap gap-3">
-            {q.status === "FINALISED" && <form action={reviseAction}>{hidden}<button className="rounded-md border px-3 py-1.5 text-sm">Edit (new revision)</button></form>}
-            <form action={duplicateAction}>{hidden}<button className="rounded-md border px-3 py-1.5 text-sm">Duplicate as new</button></form>
-            {q.status === "FINALISED" && <Link href={`/jobs/new?quotationId=${q.id}`} className="rounded-md border px-3 py-1.5 text-sm">Create job</Link>}
-            {q.status === "FINALISED" && (
+            {q.status === "FINALISED" && canEdit && <form action={reviseAction}>{hidden}<button className="rounded-md border px-3 py-1.5 text-sm">Edit (new revision)</button></form>}
+            {canEdit && <form action={duplicateAction}>{hidden}<button className="rounded-md border px-3 py-1.5 text-sm">Duplicate as new</button></form>}
+            {q.status === "FINALISED" && can("jobs.edit") && <Link href={`/jobs/new?quotationId=${q.id}`} className="rounded-md border px-3 py-1.5 text-sm">Create job</Link>}
+            {q.status === "FINALISED" && canSend && (
               <form action={emailQuotationAction} className="flex gap-2">
                 <input type="hidden" name="id" value={q.id} />
                 <input name="to" type="email" required defaultValue={q.customer?.email ?? ""} placeholder="customer@email" className="rounded-md border border-neutral-300 px-2 py-1.5 text-sm" />
                 <button className="rounded-md border px-3 py-1.5 text-sm">Email PDF</button>
               </form>
             )}
-            {canCancel && <form action={cancelAction}>{hidden}<button className="rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-700">Cancel (refund credit)</button></form>}
+            {canCancel && (
+              <form action={cancelAction} className="flex items-center gap-2">{hidden}<button className="rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-700">Cancel (refund credit)</button>
+                <span className="text-xs text-neutral-500">Its WhatsApp links stop working; a PDF already sent stays in the customer&apos;s chat.</span>
+              </form>
+            )}
           </div>
           <div className="mt-6 space-y-4">
             {doc.items.map((item, i) => (
@@ -132,17 +160,35 @@ export default async function QuotationPage({ params, searchParams }: { params: 
   );
 }
 
-async function FinaliseBar({ id, actor, hidden }: { id: string; actor: { userId: string; organizationId: string; role: "OWNER" | "STAFF" }; hidden: React.ReactNode }) {
+async function FinaliseBar({ id, revision, version, actor }: { id: string; revision: number; version: number; actor: { userId: string; organizationId: string; role: "OWNER" | "STAFF"; permissions?: unknown } }) {
   const p = await previewFinalise(actor, id);
+  return <FinaliseForm action={finaliseAction} id={id} revision={revision} version={version} cost={p.cost} balance={p.balance} why={p.why} />;
+}
+
+/** Links sent for this quotation, with views and a switch-off button. */
+async function ShareLinks({ quotationId, organizationId, userId }: { quotationId: string; organizationId: string; userId: string }) {
+  const links = await listShareLinks({ userId, organizationId }, quotationId);
+  if (!links.length) return null;
+  const d = (v: Date) => v.toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
   return (
-    <form action={finaliseAction} className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-neutral-200 bg-white p-3">
-      {hidden}
-      <input type="hidden" name="confirmedCost" value={p.cost} />
-      <span className="text-sm">
-        {p.cost === 0 ? "Finalising this is free" : `Finalising costs ${p.cost} credit${p.cost > 1 ? "s" : ""}`} — {p.why}. You have {p.balance} credit(s).
-      </span>
-      <button className="rounded-md bg-green-700 px-4 py-2 text-sm text-white" disabled={p.cost > p.balance}>Finalise</button>
-      <span className="text-xs text-neutral-500">Save your changes first; finalising re-prices the saved version.</span>
-    </form>
+    <details className="mt-3 rounded-lg border border-neutral-200 bg-white px-4 py-2 text-sm">
+      <summary className="cursor-pointer text-neutral-700">Links sent ({links.filter((l) => l.active).length} active) — anyone with a link can open the PDF</summary>
+      <ul className="mt-2 divide-y divide-neutral-100">
+        {links.map((l) => (
+          <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
+            <span>
+              Sent {d(l.createdAt)} · revision {l.revision} · {l.views} view{l.views === 1 ? "" : "s"}{l.lastViewedAt ? ` (last ${d(l.lastViewedAt)})` : ""} ·{" "}
+              {l.active ? <span className="text-green-700">works until {d(l.expiresAt)}</span> : <span className="text-neutral-500">off</span>}
+            </span>
+            {l.active && (
+              <form action={revokeShareAction}>
+                <input type="hidden" name="quotationId" value={quotationId} /><input type="hidden" name="shareId" value={l.id} />
+                <button className="text-xs text-red-700 underline">Switch off</button>
+              </form>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
