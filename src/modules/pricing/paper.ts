@@ -10,20 +10,23 @@ import { intval, floatval, type PriceLists } from "./types";
  *   kg = (int)W × (int)H × gsm × sheets / 1554 / 1000      (W, H from the sheet LABEL, e.g. "23X36")
  * The unit's own gsm_prices row is matched with LIKE '%quality%' (substring), the global one exactly.
  */
-export function regularPaperCost(lists: PriceLists, sheetSizeLabel: string, quality: string, gsm: number, sheets: number) {
+export function regularPaperCost(lists: PriceLists, sheetSizeLabel: string, quality: string, gsm: number, sheets: number, dims?: [number, number]) {
   const row = requireRow(
     pickRow(lists, "gsm_prices", eq("paper_quality", quality), () => false) ??
       pickRow(lists, "gsm_prices", contains("paper_quality", quality), eq("paper_quality", quality)),
     `regular paper "${quality}"`,
   );
-  const result = regularPaperWeightKg(sheetSizeLabel, gsm, sheets);
+  const result = regularPaperWeightKg(sheetSizeLabel, gsm, sheets, dims);
   return { price: result * floatval(row.paper_price_per_kg), weightKg: result, pricePerKg: floatval(row.paper_price_per_kg) };
 }
 
-/** Paper weight in kg: (int)W × (int)H × gsm × sheets / 1554 / 1000, W and H from the sheet LABEL (legacy sheet_calc). */
-export function regularPaperWeightKg(sheetSizeLabel: string, gsm: number, sheets: number) {
+/**
+ * Paper weight in kg: (int)W × (int)H × gsm × sheets / 1554 / 1000, W and H from the sheet LABEL (legacy sheet_calc).
+ * A custom sheet passes its exact inches as `dims` (not truncated).
+ */
+export function regularPaperWeightKg(sheetSizeLabel: string, gsm: number, sheets: number, dims?: [number, number]) {
   const [w, h] = String(sheetSizeLabel).toLowerCase().split("x");
-  const area = intval(w) * intval(h);
+  const area = dims ? dims[0] * dims[1] : intval(w) * intval(h);
   let result = area * gsm;
   result = result * sheets;
   result = result / 1554;

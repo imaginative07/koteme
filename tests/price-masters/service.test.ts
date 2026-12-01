@@ -113,7 +113,11 @@ describe("ownership rules", () => {
   });
 
   it("staff cannot change prices", async () => {
-    await expect(saveUnitRow({ ...A, role: "STAFF" }, "paper_gsm", paper("1"))).rejects.toThrow(/owner/);
+    await expect(saveUnitRow({ ...A, role: "STAFF" }, "paper_gsm", paper("1"))).rejects.toThrow(/permission/);
+  });
+
+  it("staff granted prices.edit can change prices", async () => {
+    await expect(saveUnitRow({ ...A, role: "STAFF", permissions: ["prices.edit"] }, "paper_gsm", paper("1"))).resolves.toBeTruthy();
   });
 
   it("an override's key fields cannot be changed", async () => {

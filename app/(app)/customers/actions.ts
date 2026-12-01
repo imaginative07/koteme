@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireTenant } from "@/lib/auth/session";
+import { requireTenantWith } from "@/lib/auth/session";
 import { CustomerError, createCustomer, deleteCustomer, updateCustomer } from "@/modules/customers/service";
 import type { FormState } from "@/components/ui/form";
 
@@ -16,7 +16,8 @@ const fields = (f: FormData) => ({
 });
 
 export async function saveCustomerAction(_: FormState, form: FormData): Promise<FormState> {
-  const { db } = await requireTenant();
+  const { db, can } = await requireTenantWith();
+  if (!can("customers.edit")) return { error: "You do not have permission to add or edit customers." };
   const id = String(form.get("id") ?? "");
   try {
     if (id) await updateCustomer(db, id, fields(form));
@@ -30,9 +31,9 @@ export async function saveCustomerAction(_: FormState, form: FormData): Promise<
 }
 
 export async function deleteCustomerAction(form: FormData) {
-  const { db, role } = await requireTenant();
+  const { db, can } = await requireTenantWith();
   const id = String(form.get("id") ?? "");
-  if (role !== "OWNER") redirect(`/customers/${id}?error=${encodeURIComponent("Only the owner can delete customers")}`);
+  if (!can("customers.delete")) redirect(`/customers/${id}?error=${encodeURIComponent("You do not have permission to remove customers.")}`);
   try {
     await deleteCustomer(db, id);
   } catch (e) {

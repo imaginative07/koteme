@@ -1,4 +1,4 @@
-import { sheetsForItem, type ItemSizeInput } from "@/modules/pricing/imposition";
+import { customSheetInches, sheetsForItem, type ItemSizeInput } from "@/modules/pricing/imposition";
 import { regularPaperWeightKg } from "@/modules/pricing/paper";
 import type { BuilderOptions } from "./options";
 
@@ -50,6 +50,50 @@ export function sheetChoices(o: BuilderOptions, b: ItemBasics): SheetChoice[] {
   return out;
 }
 
+/**
+ * Builder order (owner 2026-12-01): paper quality → GSM → sheet size.
+ * Every quality on offer: regular papers (any sheet) then special papers (any sheet they are priced on).
+ */
+export type QualityChoice = { quality: string; special: boolean };
+/** Special-paper rows priced on a special sheet that is in the sheet list (others can never be priced). */
+const usableSpecial = (o: BuilderOptions) => {
+  const sheets = new Set(o.sheets.filter((s) => s.special).map((s) => lc(s.size)));
+  return o.specialPapers.filter((p) => sheets.has(lc(p.sheetSize)));
+};
+
+export function allQualityChoices(o: BuilderOptions): QualityChoice[] {
+  const special = [...new Set(usableSpecial(o).map((p) => p.quality))].sort((a, b) => a.localeCompare(b));
+  return [...o.regularPapers.map((quality) => ({ quality, special: false })), ...special.map((quality) => ({ quality, special: true }))];
+}
+
+/** GSMs for a quality on any sheet (regular: paper_gsm list, typed GSM also allowed; special: priced GSMs). */
+export function gsmChoicesAnySheet(o: BuilderOptions, quality: string, special: boolean): number[] {
+  const q = lc(quality);
+  const list = special
+    ? usableSpecial(o).filter((p) => lc(p.quality) === q).map((p) => p.gsm)
+    : o.paperGsm.filter((p) => lc(p.quality).includes(q)).map((p) => p.gsm);
+  return [...new Set(list.filter((g) => g > 0))].sort((a, b) => a - b);
+}
+
+/**
+ * Sheets offered after the paper is chosen: regular paper → regular (and sticker) sheets; special paper →
+ * only special sheets that have a price for this quality + GSM. No paper → every sheet the item fits.
+ */
+export function sheetChoicesForPaper(o: BuilderOptions, b: ItemBasics, paper?: { quality?: string; gsm?: number; special: boolean }): SheetChoice[] {
+  const all = sheetChoices(o, b);
+  if (!paper?.quality) return all;
+  if (!paper.special) return all.filter((c) => !c.special);
+  const q = lc(paper.quality);
+  return all.filter((c) => c.special && o.specialPapers.some((p) => lc(p.quality) === q && p.gsm === Number(paper.gsm) && lc(p.sheetSize) === lc(c.size)));
+}
+
+/** Sheets needed on a user-typed sheet; null when the item does not fit. */
+export function customSheetCount(b: ItemBasics, c: { width: number; height: number; unit: "inch" | "cm" }): number | null {
+  if (!(c.width > 0 && c.height > 0)) return null;
+  const [w, h] = customSheetInches(c);
+  return count(b, w, h);
+}
+
 export type DigitalChoice = { size: string; items: string[]; sheets: number };
 
 /** Digital sheet sizes the item fits on, with sheets needed (legacy digital_sheets_calculation). */
@@ -91,7 +135,7 @@ export function gsmChoices(o: BuilderOptions, sheetSize: string, quality: string
 export type PaperEstimate = { price: number; detail: string };
 
 /** Paper cost for the chosen sheet/paper/GSM and sheets — same formulas as the engine (regular per kg, special per sheet). */
-export function paperEstimate(o: BuilderOptions, sheetSize: string, special: boolean, quality: string, gsm: number | undefined, sheets: number): PaperEstimate | null {
+export function paperEstimate(o: BuilderOptions, sheetSize: string, special: boolean, quality: string, gsm: number | undefined, sheets: number, dims?: [number, number]): PaperEstimate | null {
   if (!quality || !gsm || !sheets) return null;
   if (special) {
     const row = o.specialPapers.find((p) => lc(p.quality) === lc(quality) && p.gsm === gsm && lc(p.sheetSize) === lc(sheetSize));
@@ -106,6 +150,6 @@ export function paperEstimate(o: BuilderOptions, sheetSize: string, special: boo
     o.regularRates.find((p) => p.unit && lc(p.quality).includes(q)) ??
     o.regularRates.find((p) => !p.unit && lc(p.quality) === q);
   if (!row) return null;
-  const kg = regularPaperWeightKg(sheetSize, gsm, sheets);
+  const kg = regularPaperWeightKg(sheetSize, gsm, sheets, dims);
   return { price: kg * row.perKg, detail: `${kg.toFixed(2)} kg × ₹${row.perKg.toFixed(2)}/kg` };
 }

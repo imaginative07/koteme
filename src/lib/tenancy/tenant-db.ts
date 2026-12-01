@@ -21,6 +21,19 @@ export const TENANT_MODELS = new Set<Prisma.ModelName>([
   "Invite",
   "EmailLog",
   "MessageLog",
+  "InventoryCategory",
+  "InventoryLocation",
+  "InventoryItem",
+  "StockBalance",
+  "StockMovement",
+  "Supplier",
+  "Purchase",
+  "PurchaseLine",
+  "PurchasePayment",
+  "JobMaterial",
+  "StockCount",
+  "StockCountLine",
+  "QuotationShare",
 ]);
 
 /** Platform-wide reference data a unit may read but never write through tenantDb. */

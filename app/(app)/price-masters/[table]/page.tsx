@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { requireTenant } from "@/lib/auth/session";
+import { requireTenantWith } from "@/lib/auth/session";
+import { redirect } from "next/navigation";
 import { getTable, isPriceTable } from "@/modules/price-masters/registry";
 import { listEffective } from "@/modules/price-masters/service";
 import { PriceTable, type PriceTableRow } from "@/components/prices/price-table";
@@ -12,8 +13,9 @@ export default async function UnitPriceTablePage({ params, searchParams }: Props
   const flash = await searchParams;
   if (!isPriceTable(table)) notFound();
   const def = getTable(table);
-  const { organization, role } = await requireTenant();
-  const canEdit = role === "OWNER";
+  const { organization, can } = await requireTenantWith();
+  if (!can("quotations.edit") && !can("prices.edit")) redirect("/no-access?need=prices.edit");
+  const canEdit = can("prices.edit");
   const rows = await listEffective(organization.id, table);
 
   const view: PriceTableRow[] = rows.map((r) => ({
@@ -43,7 +45,7 @@ export default async function UnitPriceTablePage({ params, searchParams }: Props
       {flash.saved && <p className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">Saved. Only your unit uses this price.</p>}
       {flash.removed && <p className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">Done.</p>}
       {flash.error && <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{flash.error}</p>}
-      {!canEdit && <p className="mt-4 text-sm text-neutral-600">Only the unit owner can change prices.</p>}
+      {!canEdit && <p className="mt-4 text-sm text-neutral-600">You can see prices; changing them needs the “Change price lists” permission.</p>}
       <div className="mt-6"><PriceTable fields={def.fields} rows={view} /></div>
     </main>
   );

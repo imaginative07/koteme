@@ -8,9 +8,13 @@ export async function resetDb() {
   const tables = await prisma.$queryRaw<{ t: string }[]>`
     SELECT table_name AS t FROM information_schema.tables
     WHERE table_schema = DATABASE() AND table_name <> '_prisma_migrations'`;
-  await prisma.$executeRawUnsafe("SET FOREIGN_KEY_CHECKS = 0");
-  for (const { t } of tables) await prisma.$executeRawUnsafe(`TRUNCATE TABLE \`${t}\``);
-  await prisma.$executeRawUnsafe("SET FOREIGN_KEY_CHECKS = 1");
+  // FOREIGN_KEY_CHECKS is a per-connection setting: run it and every TRUNCATE on ONE connection
+  // (an interactive transaction pins one), or a pooled connection may truncate with checks still on.
+  await prisma.$transaction(async (tx) => {
+    await tx.$executeRawUnsafe("SET FOREIGN_KEY_CHECKS = 0");
+    for (const { t } of tables) await tx.$executeRawUnsafe(`TRUNCATE TABLE \`${t}\``);
+    await tx.$executeRawUnsafe("SET FOREIGN_KEY_CHECKS = 1");
+  }, { timeout: 60_000 });
   await prisma.plan.create({
     data: { code: "free", name: "Free", priceInr: new Prisma.Decimal(0), periodDays: 30, creditsPerMonth: 20, maxStaff: 0, isFree: true, isDefault: true },
   });

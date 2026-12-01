@@ -1,13 +1,14 @@
 import { binding } from "./binding";
 import { digitalPrinting } from "./digital";
-import { coating, creasing, embossing, grinding, pasting, pouch, punching, specialEffect, type PrintedOn } from "./finishing";
-import { parseSize, sheetsForItem } from "./imposition";
+import { coating, creasing, embossing, goldFoil, grinding, pasting, pouch, punching, specialEffect, type PrintedOn } from "./finishing";
+import { customSheetInches, customSheetLabel, parseSize, sheetsForItem } from "./imposition";
 import { lamination } from "./lamination";
 import { eq, pickRow, requireRow } from "./lookup";
 import { offsetPrinting } from "./offset";
 import { regularPaperCost, specialPaperCost } from "./paper";
 import { phpRound } from "./round";
-import { itemSpecSchema, type ItemSpec } from "./spec";
+import { itemSpecSchema, type CustomSheet, type ItemSpec } from "./spec";
+import { missingFields } from "./missing";
 import { totals } from "./totals";
 import { PricingError, floatval, type PriceLists } from "./types";
 
@@ -34,7 +35,12 @@ const sheetsFor = (spec: ItemSpec, sheetW: number, sheetH: number) => sheetsForI
  * sheet.sheet_area of regular sheets (18X23 → 414 sq in, not 17.5 × 22.5). Paper is priced from the
  * normal paper lists.
  */
-function parentSheet(lists: PriceLists, product: string, size: string) {
+function parentSheet(lists: PriceLists, product: string, size: string, custom?: CustomSheet) {
+  if (custom) {
+    // A typed sheet (owner 2026-12-01): regular paper, printable size = the typed size, area in mm² like sheet.sheet_area.
+    const [w, h] = customSheetInches(custom);
+    return { sheet_size: customSheetLabel(custom), sheet_width: w, sheet_height: h, sheet_area: w * h * 645.16, paper_type: 1 };
+  }
   const regular = pickRow(lists, "sheet", eq("sheet_size", size));
   if (regular) return regular;
   if (product.trim().toLowerCase() === "stickers") {
@@ -53,7 +59,13 @@ const itemSizeForEngine = (spec: ItemSpec) =>
 /** Prices one quotation item with a unit's effective price lists. Throws PricingError with a readable message. */
 export function computeItem(lists: PriceLists, input: unknown): ItemQuote {
   const parsed = itemSpecSchema.safeParse(input);
-  if (!parsed.success) throw new PricingError(parsed.error.issues[0]?.message ?? "Invalid item");
+  if (!parsed.success) {
+    const missing = missingFields(input);
+    const blank = missing.filter((m) => !m.reason).map((m) => m.label);
+    const wrong = missing.filter((m) => m.reason).map((m) => m.label);
+    const text = [blank.length ? `Fill in: ${blank.join(", ")}` : "", wrong.length ? `Fix: ${wrong.join(", ")}` : ""].filter(Boolean).join(". ");
+    throw new PricingError(text || (parsed.error.issues[0]?.message ?? "Invalid item"));
+  }
   const spec = parsed.data;
   const lines: CostLine[] = [];
   const add = (key: string, label: string, amount: number, detail?: Record<string, unknown>) => lines.push({ key, label, amount, detail });
@@ -64,20 +76,21 @@ export function computeItem(lists: PriceLists, input: unknown): ItemQuote {
 
   if (spec.printing.kind === "offset") {
     const p = spec.printing;
-    const sheetRow = parentSheet(lists, spec.product, p.sheetSize);
+    const sheetRow = parentSheet(lists, spec.product, p.sheetSize, p.customSheet);
+    const sheetSize = String(sheetRow.sheet_size);
     const count = sheetsFor(spec, floatval(sheetRow.sheet_width), floatval(sheetRow.sheet_height));
-    sheetsInfo = { size: p.sheetSize, count };
+    sheetsInfo = { size: sheetSize, count };
     if (p.paper) {
       const special = String(sheetRow.paper_type).trim() === "2";
       const paper = special
-        ? specialPaperCost(lists, p.sheetSize, p.paper.quality, p.paper.gsm, count)
-        : regularPaperCost(lists, p.sheetSize, p.paper.quality, p.paper.gsm, count);
-      add("paper", `Paper (${p.paper.quality}, ${p.paper.gsm} GSM, ${count} × ${p.sheetSize})`, paper.price);
+        ? specialPaperCost(lists, sheetSize, p.paper.quality, p.paper.gsm, count)
+        : regularPaperCost(lists, sheetSize, p.paper.quality, p.paper.gsm, count, p.customSheet ? customSheetInches(p.customSheet) : undefined);
+      add("paper", `Paper (${p.paper.quality}, ${p.paper.gsm} GSM, ${count} × ${sheetSize})`, paper.price, { quality: p.paper.quality, gsm: p.paper.gsm, sheetSize, sheets: count });
     }
 
     const off = offsetPrinting(lists, {
       kind: p.metpet ? "metpet" : "regular",
-      parentSheetSize: p.sheetSize,
+      parentSheetSize: sheetSize,
       parentSheets: count,
       pressSize: p.pressSize,
       colors: p.colors,
@@ -88,7 +101,7 @@ export function computeItem(lists: PriceLists, input: unknown): ItemQuote {
     });
     add("offset", `Offset printing (${p.pressSize}, ${off.sets} set(s))`, off.price, { sets: off.sets, eachSetImpressions: off.eachSetImpressions });
     printedSheets = off.pressSheets;
-    on = { kind: "offset", parentSheetSize: p.sheetSize, parentSheets: count, pressSize: p.pressSize, itemSize: itemSizeForEngine(spec) };
+    on = { kind: "offset", parentSheetSize: sheetSize, parentSheets: count, pressSize: p.pressSize, itemSize: itemSizeForEngine(spec) };
 
     if (spec.lamination) {
       add("lamination", `Lamination (${spec.lamination.type})`,
@@ -104,13 +117,17 @@ export function computeItem(lists: PriceLists, input: unknown): ItemQuote {
     if (p.paper) {
       // Paper is counted on the PARENT paper sheet (legacy sheet_calc uses the .finalsheetsize count
       // from sheets_calculation on that sheet), not on the digital sheet.
-      const paperSheet = requireRow(pickRow(lists, "sheet", eq("sheet_size", p.paper.sheetSize)), `sheet size ${p.paper.sheetSize}`);
+      const custom = p.paper.customSheet;
+      const paperSheet = custom
+        ? parentSheet(lists, spec.product, p.paper.sheetSize, custom)
+        : requireRow(pickRow(lists, "sheet", eq("sheet_size", p.paper.sheetSize)), `sheet size ${p.paper.sheetSize}`);
+      const paperSize = String(paperSheet.sheet_size);
       const paperSheets = sheetsFor(spec, floatval(paperSheet.sheet_width), floatval(paperSheet.sheet_height));
       const pc =
         String(paperSheet.paper_type).trim() === "2"
-          ? specialPaperCost(lists, p.paper.sheetSize, p.paper.quality, p.paper.gsm, paperSheets)
-          : regularPaperCost(lists, p.paper.sheetSize, p.paper.quality, p.paper.gsm, paperSheets);
-      add("paper", `Paper (${p.paper.quality}, ${p.paper.gsm} GSM, ${paperSheets} × ${p.paper.sheetSize})`, pc.price);
+          ? specialPaperCost(lists, paperSize, p.paper.quality, p.paper.gsm, paperSheets)
+          : regularPaperCost(lists, paperSize, p.paper.quality, p.paper.gsm, paperSheets, custom ? customSheetInches(custom) : undefined);
+      add("paper", `Paper (${p.paper.quality}, ${p.paper.gsm} GSM, ${paperSheets} × ${paperSize})`, pc.price, { quality: p.paper.quality, gsm: p.paper.gsm, sheetSize: paperSize, sheets: paperSheets });
     }
     add("digital", `Digital printing (${p.item}, ${count} × ${p.sheetSize})`, dig.price);
     printedSheets = count;
@@ -132,16 +149,17 @@ export function computeItem(lists: PriceLists, input: unknown): ItemQuote {
         printing: p.kind === "digital" ? "digital" : p.metpet ? "metpet" : "regular",
         differentPrinting: p.kind === "offset" && !p.samePrinting,
         printedSheets,
-        offset: p.kind === "offset" ? { parentSheetSize: p.sheetSize, pressSize: p.pressSize } : undefined,
+        offset: p.kind === "offset" ? { parentSheetSize: sheetsInfo.size, pressSize: p.pressSize } : undefined,
         itemSize: itemSizeForEngine(spec),
       }).price);
   }
   if (spec.coating) add("coating", `Coating (${spec.coating.type})`, coating(lists, { ...spec.coating, on }).price);
   if (spec.specialEffect) add("special-effect", `Special effect (${spec.specialEffect.type})`, specialEffect(lists, { ...spec.specialEffect, on }).price);
-  if (spec.creasingLines) add("creasing", `Creasing (${spec.creasingLines} line(s))`, creasing(lists, { lines: spec.creasingLines, quantity: qty }).price);
+  if (spec.goldFoil) add("gold-foil", "Gold foil", goldFoil(lists, { bothSides: spec.goldFoil.bothSides, on }).price);
+  if (spec.creasingLines) add("creasing", `Creasing / half cutting (${spec.creasingLines} line(s))`, creasing(lists, { lines: spec.creasingLines, quantity: qty }).price);
   if (spec.punching) {
-    add("punching", `${spec.punching.halfCut ? "Half cutting" : "Punching"} (${spec.punching.size})`,
-      punching(lists, { size: spec.punching.size, halfCut: spec.punching.halfCut, quantity: spec.punching.quantity ?? qty }).price);
+    add("punching", `${spec.punching.halfCut ? "Half cutting" : "Punching"} (${spec.punching.size}${spec.punching.dieCharges ? `, incl. die ₹${spec.punching.dieCharges}` : ""})`,
+      punching(lists, { size: spec.punching.size, halfCut: spec.punching.halfCut, quantity: spec.punching.quantity ?? qty, dieCharges: spec.punching.dieCharges }).price);
   }
   if (spec.embossing) add("embossing", "Embossing", embossing(lists, { quantity: qty, dyeCharges: spec.embossing.dyeCharges }).price);
   if (spec.pouch) add("pouch", `Pouch (${spec.pouch.type})`, pouch(lists, { type: spec.pouch.type, quantity: qty }).price);

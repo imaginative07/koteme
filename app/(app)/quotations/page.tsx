@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
-import { requireTenant } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 
 const BADGE: Record<string, string> = {
   DRAFT: "bg-amber-50 text-amber-800",
@@ -17,7 +17,7 @@ const PAGE = 25;
 
 export default async function QuotationsPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string; page?: string }> }) {
   const sp = await searchParams;
-  const { db, organization } = await requireTenant();
+  const { db, organization, can } = await requirePermission("quotations.view");
   const status = TABS.some(([v]) => v && v === sp.status) ? sp.status : undefined;
   const q = (sp.q ?? "").trim().slice(0, 80);
   const where: Prisma.QuotationWhereInput = {
@@ -46,7 +46,7 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
           <h1 className="text-2xl font-semibold">Quotations</h1>
           <p className="mt-1 text-sm text-neutral-500">{credits} credit{credits === 1 ? "" : "s"} left · finalising a new quotation uses 1</p>
         </div>
-        <Link href="/quotations/new" className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800">New quotation</Link>
+        {can("quotations.edit") && <Link href="/quotations/new" className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800">New quotation</Link>}
       </div>
 
       <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -67,7 +67,7 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
           {q || status ? (
             <>No quotations match. <Link href="/quotations" className="font-medium text-neutral-900 underline">Clear filters</Link></>
           ) : (
-            <>No quotations yet. <Link href="/quotations/new" className="font-medium text-neutral-900 underline">Create your first quotation</Link></>
+            <>No quotations yet.{can("quotations.edit") && <> <Link href="/quotations/new" className="font-medium text-neutral-900 underline">Create your first quotation</Link></>}</>
           )}
         </div>
       ) : (

@@ -82,7 +82,7 @@ export function builderOptions(lists: PriceLists): BuilderOptions {
     lamination: uniq(rows(lists, "lamination_prices").map((r) => str(r.lamination_type))),
     binding: uniq(rows(lists, "binding").map((r) => str(r.binding))),
     coating: uniq(rows(lists, "coating_prices").map((r) => ({ type: str(r.coating_type), size: str(r.size) })), (x) => `${x.type}|${x.size}`),
-    specialEffects: uniq(rows(lists, "specialeffect_prices").map((r) => ({ type: str(r.specialeffect_type), size: str(r.size) })), (x) => `${x.type}|${x.size}`),
+    specialEffects: uniq(rows(lists, "specialeffect_prices").filter((r) => lc(str(r.specialeffect_type)) !== "gold foil").map((r) => ({ type: str(r.specialeffect_type), size: str(r.size) })), (x) => `${x.type}|${x.size}`),
     pouches: uniq(rows(lists, "pouch").map((r) => str(r.pouch_type))),
     pasting: [
       ...rows(lists, "pasting").map((r) => ({ table: "pasting" as const, quality: str(r.card_quality) })),

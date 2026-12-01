@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { requireTenant } from "@/lib/auth/session";
+import { requireTenantWith } from "@/lib/auth/session";
+import { redirect } from "next/navigation";
 import { CATEGORIES, PRICE_TABLE_KEYS, getTable } from "@/modules/price-masters/registry";
 import { countByTable } from "@/modules/price-masters/service";
 
 export default async function PriceMastersPage() {
-  const { organization } = await requireTenant();
+  const { organization, can } = await requireTenantWith();
+  if (!can("quotations.edit") && !can("prices.edit")) redirect("/no-access?need=prices.edit");
   const counts = await countByTable(organization.id);
   return (
     <main>

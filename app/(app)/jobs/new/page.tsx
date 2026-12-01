@@ -1,14 +1,14 @@
 import Link from "next/link";
-import { requireTenant } from "@/lib/auth/session";
+import { requirePermission } from "@/lib/auth/session";
 import { JobForm } from "@/components/customers/job-form";
 import { saveJobAction } from "../actions";
 
 /** ?customerId= pre-selects a customer; ?quotationId= links a finalised quotation and pre-fills the amount. */
 export default async function NewJobPage({ searchParams }: { searchParams: Promise<{ customerId?: string; quotationId?: string }> }) {
   const sp = await searchParams;
-  const { db } = await requireTenant();
+  const { db, can } = await requirePermission("jobs.edit");
   const customers = await db.customer.findMany({ where: { deletedAt: null }, select: { id: true, companyName: true }, orderBy: { companyName: "asc" } });
-  const q = sp.quotationId ? await db.quotation.findFirst({ where: { id: sp.quotationId, status: "FINALISED" } }) : null;
+  const q = sp.quotationId && can("quotations.view") ? await db.quotation.findFirst({ where: { id: sp.quotationId, status: "FINALISED" } }) : null;
   const firstTitle = q ? ((q.itemsJson as { items?: { title: string }[] }).items?.map((i) => i.title).join(", ") ?? "") : "";
   return (
     <main className="max-w-2xl">
@@ -18,11 +18,13 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
         <JobForm
           action={saveJobAction}
           customers={customers}
+          showAmount={can("jobs.money")}
+          showPaid={can("jobs.payments")}
           job={{
             customerId: q?.customerId ?? sp.customerId,
             quotationId: q?.id ?? null,
             title: firstTitle,
-            amount: q ? Number(q.total).toFixed(2) : null,
+            amount: q && can("jobs.money") ? Number(q.total).toFixed(2) : null,
             orderDate: new Date().toISOString().slice(0, 10),
           }}
         />

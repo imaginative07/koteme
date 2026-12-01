@@ -20,23 +20,30 @@ export default async function BillingPage() {
   const current = paid.find((s) => s.startsAt <= now && s.endsAt > now);
   const queued = paid.filter((s) => s.startsAt > now).sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
   const isOwner = role === "OWNER";
+  const credits = organization.monthlyCredits + organization.bonusCredits;
 
   return (
     <main className="max-w-4xl">
       {isOwner && <CheckoutScript />}
       <h1 className="text-2xl font-semibold">Plan &amp; billing</h1>
-      <section className="mt-4 rounded-lg border border-neutral-200 bg-white p-4 text-sm">
-        <p>
-          Current plan: <strong>{organization.plan?.name ?? "Free"}</strong>
-          {current && <> · paid until <strong>{date(current.endsAt)}</strong></>}
-        </p>
-        <p className="mt-1 text-neutral-600">
-          Credits: {organization.monthlyCredits} this month + {organization.bonusCredits} bonus
-          {organization.currentPeriodStart && <> · monthly credits renew around {date(new Date(organization.currentPeriodStart.getTime() + 30 * 86400000))}</>}
-        </p>
-        {queued.map((q) => (
-          <p key={q.id} className="mt-1 text-neutral-600">Next: {q.plan.name} from {date(q.startsAt)} to {date(q.endsAt)} (already paid).</p>
-        ))}
+      <section className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="rounded-lg border border-neutral-200 bg-white p-4 text-sm">
+          <p className="text-neutral-500">Current plan</p>
+          <p className="mt-1 text-xl font-semibold">{organization.plan?.name ?? "Free"}</p>
+          {current && <p className="mt-1 text-neutral-600">Paid until {date(current.endsAt)}</p>}
+          {queued.map((q) => (
+            <p key={q.id} className="mt-1 text-neutral-600">Next: {q.plan.name} from {date(q.startsAt)} to {date(q.endsAt)} (already paid).</p>
+          ))}
+        </div>
+        <div className="rounded-lg border border-neutral-200 bg-white p-4 text-sm">
+          <p className="text-neutral-500">Credits left</p>
+          <p className={`mt-1 text-xl font-semibold tabular-nums ${credits <= 3 ? "text-amber-700" : ""}`}>{credits}</p>
+          <p className="mt-1 text-neutral-600">
+            {organization.monthlyCredits} this month + {organization.bonusCredits} bonus
+            {organization.currentPeriodStart && <> · renews around {date(new Date(organization.currentPeriodStart.getTime() + 30 * 86400000))}</>}
+          </p>
+          {credits <= 3 && <p className="mt-2 rounded-md bg-amber-50 px-2 py-1 text-amber-800">Running low — pick a plan below to get more.</p>}
+        </div>
       </section>
 
       {!isOwner && <p className="mt-6 text-neutral-600">Only the unit owner can buy or renew a plan.</p>}

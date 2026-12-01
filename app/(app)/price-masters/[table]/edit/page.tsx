@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { requireTenant } from "@/lib/auth/session";
+import { requireTenantWith } from "@/lib/auth/session";
 import { getTable, isPriceTable } from "@/modules/price-masters/registry";
 import { listEffective } from "@/modules/price-masters/service";
 import { PriceForm } from "@/components/prices/price-form";
@@ -13,8 +13,9 @@ export default async function EditUnitPricePage({ params, searchParams }: Props)
   const { id, from } = await searchParams;
   if (!isPriceTable(table)) notFound();
   const def = getTable(table);
-  const { organization, role } = await requireTenant();
-  if (role !== "OWNER") redirect(`/price-masters/${table}`);
+  const { organization, can } = await requireTenantWith();
+  if (!can("quotations.edit") && !can("prices.edit")) redirect("/no-access?need=prices.edit");
+  if (!can("prices.edit")) redirect(`/price-masters/${table}`);
 
   // Only rows this unit can see are offered for editing.
   const rows = await listEffective(organization.id, table);

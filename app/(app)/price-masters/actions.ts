@@ -9,8 +9,8 @@ import { deleteUnitRow, PriceError, saveUnitRow } from "@/modules/price-masters/
 import type { PriceFormState } from "@/components/prices/price-form";
 
 async function actor() {
-  const { user, organization, role } = await requireTenant();
-  return { userId: user.id, organizationId: organization.id, role };
+  const { user, organization, role, permissions } = await requireTenant();
+  return { userId: user.id, organizationId: organization.id, role, permissions };
 }
 
 export async function saveUnitPriceAction(_: PriceFormState, form: FormData): Promise<PriceFormState> {

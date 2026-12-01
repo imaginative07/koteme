@@ -60,6 +60,7 @@ export default async function AdminBillingPage({ searchParams }: { searchParams:
               <label>Credits/mo<br /><input name="creditsPerMonth" type="number" defaultValue={p.creditsPerMonth} className={`${input} w-24`} /></label>
               <label>Staff<br /><input name="maxStaff" type="number" defaultValue={p.maxStaff} className={`${input} w-16`} /></label>
               <label>AI msgs/mo<br /><input name="aiMessagesPerMonth" type="number" defaultValue={p.aiMessagesPerMonth} className={`${input} w-24`} /></label>
+              <label className="flex items-center gap-1 pb-2"><input name="inventory" type="checkbox" defaultChecked={p.inventory} />Inventory</label>
               <label className="flex items-center gap-1 pb-2"><input name="active" type="checkbox" defaultChecked={p.active} disabled={p.isDefault} />Active</label>
               {p.isDefault && <input type="hidden" name="active" value="on" />}
               <span className="pb-2 text-neutral-500">{p.code}{p.isFree && " · free"}</span>

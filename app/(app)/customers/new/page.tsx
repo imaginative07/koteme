@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { CustomerForm } from "@/components/customers/customer-form";
 import { saveCustomerAction } from "../actions";
+import { requirePermission } from "@/lib/auth/session";
 
-export default function NewCustomerPage() {
+export default async function NewCustomerPage() {
+  await requirePermission("customers.edit");
   return (
     <main className="max-w-2xl">
       <Link href="/customers" className="text-sm underline">← Customers</Link>

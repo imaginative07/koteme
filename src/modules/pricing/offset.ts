@@ -51,7 +51,7 @@ export function offsetPrinting(lists: PriceLists, input: OffsetInput) {
         requireRow(pickRow(lists, "offset_metpet", eq("paper_size", input.pressSize)), `metpet printing on ${input.pressSize}`)
       : requireRow(
           pickRow(lists, "offsetprices", all(eq("paper_size", input.pressSize), eq("no_of_color", input.colors ?? ""))),
-          `offset printing on ${input.pressSize} in ${input.colors} colour(s)`,
+          `offset printing on ${input.pressSize} in ${input.colors} colour(s) — add it in Price lists → Offset printing`,
         );
 
   const threshold = floatval(row.no_of_impressions);

@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { requireTenant } from "@/lib/auth/session";
+import { requireTenantWith } from "@/lib/auth/session";
+import { Suspense } from "react";
+import { InventoryPanel } from "./inventory-panel";
 
 const money = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
 const day = (d: Date) =>
@@ -15,26 +17,29 @@ function istBounds(now: Date) {
 }
 
 export default async function DashboardPage() {
-  const { organization: o, user, db } = await requireTenant();
+  const { organization: o, user, db, role, permissions, can } = await requireTenantWith();
+  // Each section follows the member's permissions (quotations / jobs / job money).
+  const Q = can("quotations.view");
+  const J = can("jobs.view");
+  const M = can("jobs.money");
+  const none = { _sum: { amount: null, total: null, paid: null, balance: null }, _count: 0 } as const;
   const now = new Date();
   const { today, month, ymd } = istBounds(now);
   const open = { deletedAt: null, workStatus: { in: ["PENDING", "ONGOING"] as ("PENDING" | "ONGOING")[] } };
   const [receivedToday, jobsToday, quotesToday, receivedMonth, quotesMonth, allPaid, pending, drafts, openJobs, recent, due, topDue] = await Promise.all([
-    db.jobPayment.aggregate({ where: { receivedAt: { gte: today } }, _sum: { amount: true }, _count: true }),
-    db.job.aggregate({ where: { deletedAt: null, createdAt: { gte: today } }, _sum: { amount: true }, _count: true }),
-    db.quotation.aggregate({ where: { status: "FINALISED", finalisedAt: { gte: today } }, _sum: { total: true }, _count: true }),
-    db.jobPayment.aggregate({ where: { receivedAt: { gte: month } }, _sum: { amount: true } }),
-    db.quotation.aggregate({ where: { status: "FINALISED", finalisedAt: { gte: month } }, _sum: { total: true }, _count: true }),
-    db.job.aggregate({ where: { deletedAt: null }, _sum: { paid: true } }),
-    db.job.aggregate({ where: { deletedAt: null, balance: { gt: 0 } }, _sum: { balance: true }, _count: true }),
-    db.quotation.count({ where: { status: "DRAFT" } }),
-    db.job.count({ where: open }),
-    db.quotation.findMany({ orderBy: { createdAt: "desc" }, take: 5, include: { customer: { select: { companyName: true } } } }),
-    db.job.findMany({ where: { ...open, deliveryDate: { not: null } }, orderBy: { deliveryDate: "asc" }, take: 5, include: { customer: { select: { companyName: true } } } }),
-    db.job.findMany({ where: { deletedAt: null, balance: { gt: 0 } }, orderBy: { balance: "desc" }, take: 3, include: { customer: { select: { companyName: true } } } }),
+    M ? db.jobPayment.aggregate({ where: { receivedAt: { gte: today } }, _sum: { amount: true }, _count: true }) : none,
+    J ? db.job.aggregate({ where: { deletedAt: null, createdAt: { gte: today } }, _sum: { amount: true }, _count: true }) : none,
+    Q ? db.quotation.aggregate({ where: { status: "FINALISED", finalisedAt: { gte: today } }, _sum: { total: true }, _count: true }) : none,
+    M ? db.jobPayment.aggregate({ where: { receivedAt: { gte: month } }, _sum: { amount: true } }) : none,
+    Q ? db.quotation.aggregate({ where: { status: "FINALISED", finalisedAt: { gte: month } }, _sum: { total: true }, _count: true }) : none,
+    M ? db.job.aggregate({ where: { deletedAt: null }, _sum: { paid: true } }) : none,
+    M ? db.job.aggregate({ where: { deletedAt: null, balance: { gt: 0 } }, _sum: { balance: true }, _count: true }) : none,
+    Q ? db.quotation.count({ where: { status: "DRAFT" } }) : 0,
+    J ? db.job.count({ where: open }) : 0,
+    Q ? db.quotation.findMany({ orderBy: { createdAt: "desc" }, take: 5, include: { customer: { select: { companyName: true } } } }) : [],
+    J ? db.job.findMany({ where: { ...open, deliveryDate: { not: null } }, orderBy: { deliveryDate: "asc" }, take: 5, include: { customer: { select: { companyName: true } } } }) : [],
+    M ? db.job.findMany({ where: { deletedAt: null, balance: { gt: 0 } }, orderBy: { balance: "desc" }, take: 3, include: { customer: { select: { companyName: true } } } }) : [],
   ]);
-  const credits = o.monthlyCredits + o.bonusCredits;
-  const renews = o.currentPeriodStart ? new Date(o.currentPeriodStart.getTime() + 30 * 86400000) : null;
   const received = num(allPaid._sum.paid);
   const pendingAmt = num(pending._sum.balance);
   const billed = received + pendingAmt;
@@ -49,29 +54,24 @@ export default async function DashboardPage() {
           <p className="mt-1 text-sm text-neutral-500">{todayLabel}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href="/quotations/new" className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800">New quotation</Link>
-          <Link href="/jobs/new" className="rounded-md border border-neutral-300 bg-white px-4 py-2 text-sm hover:bg-neutral-50">New job</Link>
-          <Link href="/customers/new" className="rounded-md border border-neutral-300 bg-white px-4 py-2 text-sm hover:bg-neutral-50">Add customer</Link>
+          {can("quotations.edit") && <Link href="/quotations/new" className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800">New quotation</Link>}
+          {can("jobs.edit") && <Link href="/jobs/new" className="rounded-md border border-neutral-300 bg-white px-4 py-2 text-sm hover:bg-neutral-50">New job</Link>}
+          {can("customers.edit") && <Link href="/customers/new" className="rounded-md border border-neutral-300 bg-white px-4 py-2 text-sm hover:bg-neutral-50">Add customer</Link>}
         </div>
       </div>
 
       {o.status === "PENDING_VERIFICATION" && <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">Confirm your email to activate your unit.</p>}
-      {credits <= 3 && (
-        <p className="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-800">
-          Only {credits} credit{credits === 1 ? "" : "s"} left this month. <Link href="/billing" className="font-medium underline">See plans</Link>
-        </p>
-      )}
 
-      <section aria-labelledby="today">
+      {(Q || J) && <section aria-labelledby="today">
         <h2 id="today" className="mb-3 text-xs font-medium uppercase tracking-wide text-neutral-500">Today</h2>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Card label="Money received" value={money(num(receivedToday._sum.amount))} hint={`${receivedToday._count} payment${receivedToday._count === 1 ? "" : "s"} recorded`} tone="text-green-700" href="/jobs" />
-          <Card label="New jobs" value={String(jobsToday._count)} hint={`${money(num(jobsToday._sum.amount))} of work booked`} href="/jobs" />
-          <Card label="Quotations sent" value={String(quotesToday._count)} hint={`${money(num(quotesToday._sum.total))} quoted`} href="/quotations?status=FINALISED" />
+          {M && <Card label="Money received" value={money(num(receivedToday._sum.amount))} hint={`${receivedToday._count} payment${receivedToday._count === 1 ? "" : "s"} recorded`} tone="text-green-700" href="/jobs" />}
+          {J && <Card label="New jobs" value={String(jobsToday._count)} hint={M ? `${money(num(jobsToday._sum.amount))} of work booked` : "added today"} href="/jobs" />}
+          {Q && <Card label="Quotations sent" value={String(quotesToday._count)} hint={`${money(num(quotesToday._sum.total))} quoted`} href="/quotations?status=FINALISED" />}
         </div>
-      </section>
+      </section>}
 
-      <section aria-label="Money" className="grid gap-3 lg:grid-cols-2">
+      {M && <section aria-label="Money" className="grid gap-3 lg:grid-cols-2">
         <div className="rounded-xl border border-neutral-200 bg-white p-5">
           <p className="text-sm text-neutral-500">Money received</p>
           <p className="mt-1 text-3xl font-semibold tabular-nums text-green-700">{money(received)}</p>
@@ -98,19 +98,23 @@ export default async function DashboardPage() {
             </ul>
           )}
         </Link>
-      </section>
+      </section>}
 
-      <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Credits left" value={String(credits)} hint={`${o.plan?.name ?? "Free"} plan${renews ? ` · renews ${day(renews)}` : ""}`} href="/billing" />
-        <Stat label="Quoted this month" value={money(num(quotesMonth._sum.total))} hint={`${quotesMonth._count} quotation${quotesMonth._count === 1 ? "" : "s"}`} href="/quotations?status=FINALISED" />
-        <Stat label="Drafts to finish" value={String(drafts)} hint={drafts ? "Not sent yet" : "All caught up"} href="/quotations?status=DRAFT" />
-        <Stat label="Open jobs" value={String(openJobs)} hint="Pending or on-going" href="/jobs?status=open" />
-      </dl>
+      {/* Streams in after the rest of the dashboard; never blocks or breaks it. */}
+      <Suspense fallback={null}>
+        <InventoryPanel actor={{ userId: user.id, organizationId: o.id, role, permissions }} />
+      </Suspense>
+
+      {(Q || J) && <dl className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+        {Q && <Stat label="Quoted this month" value={money(num(quotesMonth._sum.total))} hint={`${quotesMonth._count} quotation${quotesMonth._count === 1 ? "" : "s"}`} href="/quotations?status=FINALISED" />}
+        {Q && <Stat label="Drafts to finish" value={String(drafts)} hint={drafts ? "Not sent yet" : "All caught up"} href="/quotations?status=DRAFT" />}
+        {J && <Stat label="Open jobs" value={String(openJobs)} hint="Pending or on-going" href="/jobs?status=open" />}
+      </dl>}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Panel title="Recent quotations" href="/quotations">
+        {Q && <Panel title="Recent quotations" href="/quotations">
           {recent.length === 0 ? (
-            <Empty text="No quotations yet." action={{ href: "/quotations/new", label: "Create your first quotation" }} />
+            <Empty text="No quotations yet." action={can("quotations.edit") ? { href: "/quotations/new", label: "Create your first quotation" } : undefined} />
           ) : (
             <ul className="divide-y divide-neutral-100">
               {recent.map((q) => (
@@ -129,10 +133,10 @@ export default async function DashboardPage() {
               ))}
             </ul>
           )}
-        </Panel>
-        <Panel title="Jobs due for delivery" href="/jobs?status=open">
+        </Panel>}
+        {J && <Panel title="Jobs due for delivery" href="/jobs?status=open">
           {due.length === 0 ? (
-            <Empty text="No open jobs with a delivery date." action={{ href: "/jobs/new", label: "Add a job" }} />
+            <Empty text="No open jobs with a delivery date." action={can("jobs.edit") ? { href: "/jobs/new", label: "Add a job" } : undefined} />
           ) : (
             <ul className="divide-y divide-neutral-100">
               {due.map((j) => {
@@ -151,7 +155,7 @@ export default async function DashboardPage() {
               })}
             </ul>
           )}
-        </Panel>
+        </Panel>}
       </div>
     </main>
   );
@@ -186,10 +190,10 @@ function Panel({ title, href, children }: { title: string; href: string; childre
     </section>
   );
 }
-function Empty({ text, action }: { text: string; action: { href: string; label: string } }) {
+function Empty({ text, action }: { text: string; action?: { href: string; label: string } }) {
   return (
     <div className="px-4 py-8 text-center text-sm text-neutral-500">
-      {text} <Link href={action.href} className="font-medium text-neutral-900 underline">{action.label}</Link>
+      {text} {action && <Link href={action.href} className="font-medium text-neutral-900 underline">{action.label}</Link>}
     </div>
   );
 }

@@ -6,8 +6,8 @@ const prisma = new PrismaClient();
 
 const PLANS = [
   { code: "free", name: "Free", priceInr: "0", periodDays: 30, creditsPerMonth: 20, maxStaff: 0, aiMessagesPerMonth: 50, publicAiMessagesPerMonth: 0, publicWidget: false, isFree: true, isDefault: true, sortOrder: 1 },
-  { code: "pro", name: "Pro", priceInr: "10000", periodDays: 365, creditsPerMonth: 150, maxStaff: 3, aiMessagesPerMonth: 1000, publicAiMessagesPerMonth: 300, publicWidget: true, isFree: false, isDefault: false, sortOrder: 2 },
-  { code: "max", name: "Max", priceInr: "14900", periodDays: 365, creditsPerMonth: 1000, maxStaff: 10, aiMessagesPerMonth: 5000, publicAiMessagesPerMonth: 1500, publicWidget: true, isFree: false, isDefault: false, sortOrder: 3 },
+  { code: "pro", name: "Pro", priceInr: "10000", periodDays: 365, creditsPerMonth: 150, maxStaff: 3, aiMessagesPerMonth: 1000, publicAiMessagesPerMonth: 300, publicWidget: true, inventory: true, isFree: false, isDefault: false, sortOrder: 2 },
+  { code: "max", name: "Max", priceInr: "14900", periodDays: 365, creditsPerMonth: 1000, maxStaff: 10, aiMessagesPerMonth: 5000, publicAiMessagesPerMonth: 1500, publicWidget: true, inventory: true, isFree: false, isDefault: false, sortOrder: 3 },
 ];
 
 const SETTINGS: Record<string, Prisma.InputJsonValue> = {

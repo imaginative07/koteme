@@ -142,6 +142,11 @@ describe("plan timeline", () => {
   it("uses the purchase snapshot even if the superadmin edits the plan before activation", async () => {
     const s = await startPurchase(owner, { planId: pro }, rz.provider);
     await updatePlan(SUPER, pro, { name: "Pro", priceInr: "10000", periodDays: 30, creditsPerMonth: 5, maxStaff: 3, aiMessagesPerMonth: 0, active: true });
+    // inventory flag: omitted = unchanged, explicit = set
+    expect((await prisma.plan.findUniqueOrThrow({ where: { id: pro } })).inventory).toBe(false);
+    await updatePlan(SUPER, pro, { name: "Pro", priceInr: "10000", periodDays: 30, creditsPerMonth: 5, maxStaff: 3, aiMessagesPerMonth: 0, inventory: true, active: true });
+    await updatePlan(SUPER, pro, { name: "Pro", priceInr: "10000", periodDays: 30, creditsPerMonth: 5, maxStaff: 3, aiMessagesPerMonth: 0, active: true });
+    expect((await prisma.plan.findUniqueOrThrow({ where: { id: pro } })).inventory).toBe(true);
     await confirmPayment(owner, rz.pay(s.orderId), rz.provider);
     const sub = await prisma.subscription.findFirstOrThrow({ where: { status: "SUCCESS" } });
     expect((sub.endsAt.getTime() - sub.startsAt.getTime()) / DAY).toBe(365);

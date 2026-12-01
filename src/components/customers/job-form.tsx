@@ -7,7 +7,8 @@ type J = {
 };
 const sel = "mt-1 block w-full rounded-md border border-neutral-300 bg-white px-3 py-2";
 
-export function JobForm({ action, job, customers }: { action: (s: FormState, f: FormData) => Promise<FormState>; job?: J; customers: { id: string; companyName: string }[] }) {
+/** showAmount: jobs.money; showPaid: jobs.payments (hidden fields keep their stored values on the server). */
+export function JobForm({ action, job, customers, showAmount = true, showPaid = true }: { action: (s: FormState, f: FormData) => Promise<FormState>; job?: J; customers: { id: string; companyName: string }[]; showAmount?: boolean; showPaid?: boolean }) {
   return (
     <ActionForm action={action} submitLabel="Save job">
       {job?.id && <input type="hidden" name="id" value={job.id} />}
@@ -23,8 +24,8 @@ export function JobForm({ action, job, customers }: { action: (s: FormState, f: 
       <Field label="Description" name="description" defaultValue={job?.description ?? ""} />
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Quantity" name="quantity" defaultValue={job?.quantity?.toString() ?? ""} />
-        <Field label="Amount ₹" name="amount" defaultValue={job?.amount ?? ""} />
-        <Field label="Paid ₹" name="paid" defaultValue={job?.paid ?? ""} hint="Balance is calculated automatically" />
+        {showAmount && <Field label="Amount ₹" name="amount" defaultValue={job?.amount ?? ""} />}
+        {showPaid && <Field label="Paid ₹" name="paid" defaultValue={job?.paid ?? ""} hint="Balance is calculated automatically" />}
         <Field label="Order date" name="orderDate" type="date" defaultValue={job?.orderDate ?? ""} />
         <Field label="Delivery date" name="deliveryDate" type="date" defaultValue={job?.deliveryDate ?? ""} />
         <label className="block">
