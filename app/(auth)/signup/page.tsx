@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ActionForm, AuthCard, Field } from "@/components/ui/form";
+import { ActionForm, AuthCard, Field, SelectField } from "@/components/ui/form";
+import { INDIA_STATES } from "@/lib/geo/india-states";
 import { GoogleButton } from "@/components/ui/google-button";
 import { isGoogleEnabled } from "@/modules/accounts/google";
 import { signupAction } from "../actions";
@@ -16,7 +17,7 @@ export default async function SignupPage() {
         <Field label="Phone" name="phone" type="tel" required autoComplete="tel" />
         <div className="grid grid-cols-2 gap-3">
           <Field label="City" name="city" autoComplete="address-level2" />
-          <Field label="State" name="state" autoComplete="address-level1" />
+          <SelectField label="State" name="state" options={INDIA_STATES} autoComplete="address-level1" />
         </div>
         <Field label="Password" name="password" type="password" required autoComplete="new-password" hint="At least 10 characters" />
       </ActionForm>

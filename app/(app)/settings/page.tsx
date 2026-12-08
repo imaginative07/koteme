@@ -1,6 +1,7 @@
 import { requireTenantWith } from "@/lib/auth/session";
 import { ultraMsgFromEnv } from "@/lib/notify/whatsapp";
-import { ActionForm, Field } from "@/components/ui/form";
+import { ActionForm, Field, SelectField } from "@/components/ui/form";
+import { canonicalState, stateOptions } from "@/lib/geo/india-states";
 import { saveUnitProfileAction, uploadLogoAction } from "./actions";
 
 export default async function SettingsPage() {
@@ -19,7 +20,7 @@ export default async function SettingsPage() {
             <Field label="Address" name="address" defaultValue={o.address ?? ""} />
             <div className="grid gap-4 sm:grid-cols-3">
               <Field label="City" name="city" defaultValue={o.city ?? ""} />
-              <Field label="State" name="state" defaultValue={o.state ?? ""} />
+              <SelectField label="State" name="state" options={stateOptions(o.state)} defaultValue={canonicalState(o.state)} />
               <Field label="GSTIN" name="gstin" defaultValue={o.gstin ?? ""} />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
