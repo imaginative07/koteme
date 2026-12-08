@@ -1,10 +1,11 @@
-import NextAuth, { CredentialsSignin } from "next-auth";
+import NextAuth, { CredentialsSignin, type NextAuthConfig } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import { resolveGoogleSignIn } from "@/modules/accounts/google";
 import { authenticateWithPassword } from "@/modules/accounts/accounts";
 import { rateLimit } from "@/lib/rate-limit";
 import { normaliseEmail } from "@/lib/auth/email";
+import { LONG_SESSION_SECONDS, encodeSession, isRemembered, rememberFlag } from "@/lib/auth/session-length";
 
 class UnverifiedEmail extends CredentialsSignin {
   code = "unverified";
@@ -15,13 +16,15 @@ class TooManyAttempts extends CredentialsSignin {
 
 // JWT sessions: Auth.js v5 does not create database sessions for the Credentials provider.
 // Revocation works through `sv` (User.sessionVersion), checked by requireSession() on every request.
-export const { handlers, auth, signIn, signOut } = NextAuth({
-  session: { strategy: "jwt", maxAge: 30 * 24 * 60 * 60 },
+export const authConfig: NextAuthConfig = {
+  session: { strategy: "jwt", maxAge: LONG_SESSION_SECONDS },
+  // "Remember me": the token lifetime depends on token.remember (src/lib/auth/session-length.ts).
+  jwt: { encode: encodeSession },
   pages: { signIn: "/login", error: "/login" },
   trustHost: true,
   providers: [
     Credentials({
-      credentials: { email: {}, password: {} },
+      credentials: { email: {}, password: {}, remember: {} },
       async authorize(credentials) {
         const email = typeof credentials?.email === "string" ? credentials.email : "";
         const password = typeof credentials?.password === "string" ? credentials.password : "";
@@ -32,7 +35,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           if (result.reason === "unverified") throw new UnverifiedEmail();
           return null;
         }
-        return { id: result.user.id, email: result.user.email, name: result.user.name, sv: result.user.sessionVersion };
+        // Only the exact value "1" (the checkbox) means remember; anything else is a short session.
+        return { id: result.user.id, email: result.user.email, name: result.user.name, sv: result.user.sessionVersion, remember: isRemembered(credentials?.remember) };
       },
     }),
     // Credentials come from AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET (read by Auth.js). Without them the provider is off.
@@ -54,12 +58,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       user.id = result.user.id;
       user.name = result.user.name;
       (user as { sv?: number }).sv = result.user.sessionVersion;
+      (user as { remember?: boolean }).remember = true; // the checkbox cannot cross the Google redirect: always 30 days
       return true;
     },
     jwt({ token, user }) {
       if (user) {
         token.uid = user.id as string;
         token.sv = (user as { sv?: number }).sv ?? 0;
+        // Explicit boolean: false = short session; true (also any non-password path) = long.
+        token.remember = rememberFlag(user as { remember?: boolean });
       }
       return token;
     },
@@ -71,4 +78,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return session;
     },
   },
-});
+};
+
+export const { handlers, auth, signIn, signOut } = NextAuth(authConfig);
