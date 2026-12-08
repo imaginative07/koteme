@@ -6,6 +6,8 @@ import { AuthError } from "next-auth";
 import { signIn, signOut } from "@/lib/auth/auth";
 import { rateLimit } from "@/lib/rate-limit";
 import { normaliseEmail } from "@/lib/auth/email";
+import { completeOnboarding } from "@/modules/accounts/google";
+import { requireUser } from "@/lib/auth/session";
 import { requestPasswordReset, resendVerification, resetPassword, signUp } from "@/modules/accounts/accounts";
 import type { FormState } from "@/components/ui/form";
 
@@ -49,7 +51,7 @@ export async function loginAction(_: FormState, form: FormData): Promise<FormSta
   } catch (error) {
     if (error instanceof AuthError) {
       const code = (error as AuthError & { code?: string }).code;
-      if (code === "unverified") return { error: "Confirm your email first. We sent you a link when you signed up — need a new one? Use “Resend confirmation” below." };
+      if (code === "unverified") return { error: "Confirm your email first. We sent you a link when you signed up. Lost it? Use “Forgot password?” below to get back in." };
       if (code === "rate_limited") return { error: "Too many attempts. Try again in a few minutes." };
       return { error: "Email or password is incorrect." };
     }
@@ -87,4 +89,24 @@ export async function resendVerificationAction(_: FormState, form: FormData): Pr
   const ok = rateLimit(`verify-resend-ip:${await clientIp()}`, 10, 60 * 60 * 1000) && rateLimit(`verify-resend:${normaliseEmail(email)}`, 3, 60 * 60 * 1000);
   if (ok && email.includes("@")) await resendVerification(email);
   return { message: "If that email has an account waiting for confirmation, we have sent a new link. Check your inbox and spam folder." };
+}
+
+/** "Continue with Google" button (login and sign-up). The Google callback creates or links the user. */
+export async function googleSignInAction() {
+  if (!rateLimit(`google-ip:${await clientIp()}`, 30, 15 * 60 * 1000)) redirect("/login?error=rate_limited");
+  await signIn("google", { redirectTo: "/home" });
+}
+
+/** A signed-in person without a unit (Google sign-up) creates their printing unit. */
+export async function onboardingAction(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  if (!rateLimit(`onboarding:${user.id}`, 10, 60 * 60 * 1000)) return { error: "Too many attempts. Try again later." };
+  const result = await completeOnboarding(user.id, {
+    unitName: field(form, "unitName"),
+    phone: field(form, "phone"),
+    city: field(form, "city"),
+    state: field(form, "state"),
+  });
+  if (!result.ok && "error" in result) return { error: result.error };
+  redirect("/home");
 }
