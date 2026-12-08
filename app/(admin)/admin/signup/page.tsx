@@ -1,7 +1,7 @@
 import { requireSuperadmin } from "@/lib/auth/session";
 import { DISPOSABLE_DOMAINS } from "@/lib/auth/email-domain";
 import { signupSettings } from "@/modules/admin/service";
-import { setBlockedDomainsAction, setSignupOpenAction } from "./actions";
+import { setBlockedDomainsAction, setGoogleLoginAction, setSignupOpenAction } from "./actions";
 
 export default async function SignupSettingsPage({ searchParams }: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const sp = await searchParams;
@@ -24,6 +24,17 @@ export default async function SignupSettingsPage({ searchParams }: { searchParam
         <form action={setSignupOpenAction}>
           <input type="hidden" name="open" value={s.open ? "0" : "1"} />
           <button className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm">{s.open ? "Close sign-up" : "Open sign-up"}</button>
+        </form>
+      </section>
+
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-neutral-200 bg-white p-4">
+        <div>
+          <h2 className="font-medium">Google sign-in is {s.google ? <span className="text-green-700">on</span> : <span className="text-red-700">off</span>}</h2>
+          <p className="text-sm text-neutral-600">Shows “Continue with Google” on the login and sign-up pages. It also needs the Google keys on the server{process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET ? " (found)" : " (not set yet)"}. Closed sign-up and blocked domains apply to Google sign-ups too.</p>
+        </div>
+        <form action={setGoogleLoginAction}>
+          <input type="hidden" name="on" value={s.google ? "0" : "1"} />
+          <button className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm">{s.google ? "Turn off" : "Turn on"}</button>
         </form>
       </section>
 
