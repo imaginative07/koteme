@@ -16,7 +16,7 @@ export type PdfInput = {
   customer: { companyName: string; contactPerson?: string | null; mobile?: string | null; email?: string | null; address?: string | null } | null;
 };
 
-const rs = (n: number) => `Rs. ${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export const rs = (n: number) => `Rs. ${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 type SpecLike = {
   product?: string;
@@ -96,12 +96,12 @@ export function findFontDir(starts: (string | undefined)[] = [process.cwd(), typ
   return null;
 }
 let fontDir: string | null | undefined;
-function requireFontDir(): string {
+export function requireFontDir(): string {
   fontDir ??= findFontDir();
   if (!fontDir) throw Object.assign(new Error(`PDF fonts not found (looked up from ${process.cwd()}). Deploy node_modules/@fontsource/noto-sans*.`), { code: "PDF_FONTS_MISSING" });
   return fontDir;
 }
-const FONT_FILES = {
+export const FONT_FILES = {
   latin: "noto-sans/files/noto-sans-latin-{w}-normal.woff",
   latinExt: "noto-sans/files/noto-sans-latin-ext-{w}-normal.woff",
   dev: "noto-sans-devanagari/files/noto-sans-devanagari-devanagari-{w}-normal.woff",

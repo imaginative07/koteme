@@ -69,6 +69,16 @@ export function SelectField(props: { label: string; name: string; options: reado
   );
 }
 
+export function CheckboxField(props: { label: string; name: string; defaultChecked?: boolean }) {
+  const { label, name, defaultChecked } = props;
+  return (
+    <label className="flex items-center gap-2 text-sm">
+      <input type="checkbox" name={name} defaultChecked={defaultChecked} className="h-4 w-4 rounded border-neutral-300" />
+      <span>{label}</span>
+    </label>
+  );
+}
+
 export function AuthCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <main className="mx-auto max-w-md px-4 py-12">
