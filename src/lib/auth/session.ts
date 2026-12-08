@@ -17,9 +17,13 @@ export const getCurrentUser = cache(async () => {
   if (!userId) return null;
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, email: true, name: true, platformRole: true, sessionVersion: true, emailVerified: true, adminAccess: true, onboardedAt: true },
+    select: { id: true, email: true, name: true, platformRole: true, sessionVersion: true, emailVerified: true, legacySource: true, adminAccess: true, onboardedAt: true },
   });
   if (!user || user.sessionVersion !== session.sv) return null;
+  // Email sign-ups must confirm their email before they can do anything. Login already refuses them;
+  // this is the second lock, so no session (from any future login path) works for an unconfirmed account.
+  // Accounts imported from the old app keep their old rules.
+  if (!user.emailVerified && user.legacySource === null) return null;
   return user;
 });
 
