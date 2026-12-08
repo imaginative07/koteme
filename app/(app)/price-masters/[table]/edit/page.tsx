@@ -23,16 +23,16 @@ export default async function EditUnitPricePage({ params, searchParams }: Props)
   const global = from ? rows.find((r) => r.id === from && r.source === "global") : undefined;
   if ((id && !own) || (from && !global)) notFound();
 
-  const title = own ? "Edit your price" : global ? "Customise default price" : "Add a private row";
+  const title = own ? "Change your price" : global ? "Set your own price" : "Add a row";
   const locked = global || own?.source === "override" ? def.keyFields : [];
   return (
     <main className="max-w-3xl">
       <Link href={`/price-masters/${table}`} className="text-sm underline">← {def.title}</Link>
       <h1 className="mt-2 text-2xl font-semibold">{title}</h1>
-      {global && <p className="mt-2 text-sm text-neutral-600">Your change is saved as your own price. Other units keep the default.</p>}
+      {global && <p className="mt-2 text-sm text-neutral-600">Your change is saved as your own price. Other units keep the standard price.</p>}
       {own?.globalData && (
         <p className="mt-2 text-sm text-neutral-600">
-          Default values: {def.fields.map((f) => `${f.label} ${own.globalData?.[f.key] ?? "—"}`).join(" · ")}
+          Standard values: {def.fields.map((f) => `${f.label} ${own.globalData?.[f.key] ?? "—"}`).join(" · ")}
         </p>
       )}
       <div className="mt-6 rounded-lg border border-neutral-200 bg-white p-6">
