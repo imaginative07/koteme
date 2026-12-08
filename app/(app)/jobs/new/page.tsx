@@ -12,7 +12,7 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
   const firstTitle = q ? ((q.itemsJson as { items?: { title: string }[] }).items?.map((i) => i.title).join(", ") ?? "") : "";
   return (
     <main className="max-w-2xl">
-      <Link href="/jobs" className="text-sm underline">← Jobs</Link>
+      <Link href="/jobs" className="text-sm underline">← Job works</Link>
       <h1 className="mt-2 mb-6 text-2xl font-semibold">New job{q?.number ? ` from ${q.number}` : ""}</h1>
       <div className="rounded-lg border border-neutral-200 bg-white p-6">
         <JobForm
