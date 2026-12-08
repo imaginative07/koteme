@@ -85,7 +85,7 @@ quotation can never point at another unit's customer (review finding B).
 | `get_quotation(number)` / `list_recent_quotations()` | app | Unit's quotations |
 | `get_job_status(query)` | app | Jobs + work status |
 
-No tool finalises a quotation, sends WhatsApp/email or changes prices. Finalising (1 credit) is
+No tool finalises a quotation, sends WhatsApp/email or changes prices. Finalising (4 credits for a new quotation) is
 a button in the UI, pressed by a person.
 
 ## The interview (how "ask before quoting" is guaranteed)

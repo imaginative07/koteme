@@ -8,7 +8,7 @@
 | [04-security-findings.md](04-security-findings.md) | Issues the rewrite must not carry over; credentials to rotate |
 | [05-target-architecture.md](05-target-architecture.md) | Next.js + MySQL design, multi-tenancy, printing-unit sign-up, price ownership rules, folder structure |
 | [06-target-schema.md](06-target-schema.md) | Legacy → new table mapping (draft schema in `prisma/schema.prisma`) |
-| [08-plans-and-credits.md](08-plans-and-credits.md) | Free / Pro / Max seed plans, credit = 1 finalised quotation, grants, superadmin control |
+| [08-plans-and-credits.md](08-plans-and-credits.md) | Free / Pro / Max seed plans, new quotation = 4 credits, revision = 2, grants, superadmin control |
 | [09-legacy-data-import.md](09-legacy-data-import.md) | Real dump analysis: what imports, problems, pipeline (supersedes column lists in 02) |
 | [10-ai-chatbot.md](10-ai-chatbot.md) | AI quotation assistant: providers & keys, tools, interview, limits, tests |
 | [11-authentication.md](11-authentication.md) | Email/password + Google sign-in, onboarding, account linking, invites, setup steps |
