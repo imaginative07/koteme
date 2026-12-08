@@ -45,6 +45,7 @@ describe("sign-up", () => {
 
   it("rejects a duplicate email (case-insensitive) and leaves no half-created unit", async () => {
     await signUp(validSignup());
+    await prisma.user.updateMany({ data: { emailVerified: new Date() } }); // confirmed account: "already exists"
     const again = await signUp(validSignup({ email: "OWNER@printshop.in", unitName: "Other" }));
     expect(again).toEqual({ ok: false, error: expect.stringContaining("already exists") });
     expect(await prisma.organization.count()).toBe(1);
