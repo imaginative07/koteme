@@ -49,18 +49,20 @@ export async function checkSignupEmailDomain(email: string, extraBlocked: string
   const refuse = { ok: false as const, error: "Please use a real email address you can receive mail at (temporary or test email addresses are not accepted)." };
   if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) return { ok: false, error: "Enter a valid email" };
   const blocked = [...DISPOSABLE_DOMAINS, ...RESERVED_DOMAINS, ...extraBlocked.map((d) => d.trim().toLowerCase()).filter(Boolean)];
+  // The domain exists in no mail system: almost always a typo, so say that instead of "temporary".
+  const noMail = { ok: false as const, error: `We could not find a mail server for ${domain}. Check the spelling of your email address.` };
   if (RESERVED_SUFFIXES.some((s) => domain.endsWith(s)) || blocked.some((b) => domain === b || domain.endsWith(`.${b}`))) return refuse;
   try {
     const mx = await withTimeout(resolveMx(domain), 4000);
     // A null MX ("." — RFC 7505) means the domain explicitly accepts no mail.
-    if (!mx.length || mx.every((m) => m.exchange === "" || m.exchange === ".")) return refuse;
+    if (!mx.length || mx.every((m) => m.exchange === "" || m.exchange === ".")) return noMail;
     return { ok: true };
   } catch (e) {
     const code = (e as { code?: string }).code;
     // The domain does not exist or has no mail server → refuse. A DNS outage/timeout must not
     // block real people from signing up, so other errors let the sign-up through (email
     // confirmation still proves the address).
-    if (code === "ENOTFOUND" || code === "ENODATA" || code === "ENONAME" || code === "NXDOMAIN") return refuse;
+    if (code === "ENOTFOUND" || code === "ENODATA" || code === "ENONAME" || code === "NXDOMAIN") return noMail;
     return { ok: true };
   }
 }

@@ -102,12 +102,21 @@ export async function signUp(input: unknown): Promise<SignupResult> {
       return { userId: user.id, organizationId: org.id };
     });
 
-    await sendVerificationEmail(result.userId);
+    // The account is saved. If the email cannot be sent (mail server down or not set up), do not fail
+    // the sign-up: a retry would say "already exists". The next page offers "Send a new link".
+    try {
+      await sendVerificationEmail(result.userId);
+    } catch (error) {
+      console.error(`[signup] confirmation email for user ${result.userId} failed:`, error);
+    }
     return { ok: true, ...result };
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      // Same message whether or not the account exists elsewhere is not possible here (the user must
-      // know to log in); this matches common practice and is rate limited at the action layer.
+      // The user must know to log in, so the message says the account exists (rate limited at the action layer).
+      const existing = await prisma.user.findUnique({ where: { email }, select: { emailVerified: true } });
+      if (existing && !existing.emailVerified) {
+        return { ok: false, error: "This email is already registered but not confirmed yet. Use “Forgot password?” on the log in page to get back in: it also confirms your email." };
+      }
       return { ok: false, error: "An account with this email already exists. Log in or reset your password." };
     }
     throw error;
