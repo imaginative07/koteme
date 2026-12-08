@@ -13,7 +13,7 @@ const PLANS = [
 const SETTINGS: Record<string, Prisma.InputJsonValue> = {
   "signup.open": true,
   "signup.smsOtp": false,
-  "auth.google": false,
+  "auth.google": true,
   "credits.createCost": 1,
   "credits.revisionCost": 1,
   "credits.freeRevisions": 2,

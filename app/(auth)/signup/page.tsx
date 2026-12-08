@@ -1,10 +1,14 @@
 import Link from "next/link";
 import { ActionForm, AuthCard, Field } from "@/components/ui/form";
+import { GoogleButton } from "@/components/ui/google-button";
+import { isGoogleEnabled } from "@/modules/accounts/google";
 import { signupAction } from "../actions";
 
-export default function SignupPage() {
+export default async function SignupPage() {
+  const google = await isGoogleEnabled();
   return (
-    <AuthCard title="Create your printing unit">
+    <AuthCard title="Create account">
+      {google && <GoogleButton />}
       <ActionForm action={signupAction} submitLabel="Create account">
         <Field label="Your name" name="name" required autoComplete="name" />
         <Field label="Printing unit name" name="unitName" required autoComplete="organization" />

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireSuperadmin } from "@/lib/auth/session";
-import { AdminError, setBlockedDomains, setSignupOpen } from "@/modules/admin/service";
+import { AdminError, setBlockedDomains, setGoogleLogin, setSignupOpen } from "@/modules/admin/service";
 
 async function sa() {
   const u = await requireSuperadmin();
@@ -15,6 +15,11 @@ export async function setSignupOpenAction(f: FormData) {
   await setSignupOpen(await sa(), f.get("open") === "1");
   revalidatePath("/admin/signup");
   back(f.get("open") === "1" ? "Sign-up is open." : "Sign-up is closed.");
+}
+export async function setGoogleLoginAction(f: FormData) {
+  await setGoogleLogin(await sa(), f.get("on") === "1");
+  revalidatePath("/admin/signup");
+  back(f.get("on") === "1" ? "Google sign-in is on." : "Google sign-in is off.");
 }
 export async function setBlockedDomainsAction(f: FormData) {
   const a = await sa();

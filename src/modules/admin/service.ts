@@ -56,8 +56,12 @@ export async function addAdmin(admin: Superadmin, input: unknown, appUrl: (path:
   const existing = await prisma.user.findUnique({ where: { email: a.data.email }, include: { _count: { select: { memberships: true } } } });
   if (existing && existing._count.memberships > 0) throw new AdminError("This email belongs to a printing unit's account. Use a separate email for admin work.");
   if (existing && existing.platformRole !== "NONE") throw new AdminError("This person is already an admin.");
+  // Promoting an existing person ends their sessions and deletes any Google link (admins use email + password).
   const user = existing
-    ? await prisma.user.update({ where: { id: existing.id }, data: { platformRole: "ADMIN", adminAccess: a.data.areas, sessionVersion: { increment: 1 } } })
+    ? await prisma.$transaction(async (tx) => {
+        await tx.account.deleteMany({ where: { userId: existing.id } });
+        return tx.user.update({ where: { id: existing.id }, data: { platformRole: "ADMIN", adminAccess: a.data.areas, sessionVersion: { increment: 1 } } });
+      })
     : await prisma.user.create({ data: { name: a.data.name, email: a.data.email, platformRole: "ADMIN", adminAccess: a.data.areas, emailVerified: new Date(), onboardedAt: new Date() } });
   const token = await createToken("reset-password", user.id);
   await sendEmail({
@@ -89,14 +93,20 @@ export async function removeAdmin(admin: Superadmin, userId: string) {
 // ---------------------------------------------------------------------------
 
 export async function signupSettings() {
-  const rows = await prisma.platformSetting.findMany({ where: { key: { in: ["signup.open", "signup.blockedDomains"] } } });
+  const rows = await prisma.platformSetting.findMany({ where: { key: { in: ["signup.open", "signup.blockedDomains", "auth.google"] } } });
   const get = (k: string) => rows.find((r) => r.key === k)?.value;
-  return { open: get("signup.open") !== false, blockedDomains: Array.isArray(get("signup.blockedDomains")) ? (get("signup.blockedDomains") as string[]) : [] };
+  return { open: get("signup.open") !== false, google: get("auth.google") !== false, blockedDomains: Array.isArray(get("signup.blockedDomains")) ? (get("signup.blockedDomains") as string[]) : [] };
 }
 
 export async function setSignupOpen(admin: Superadmin, open: boolean) {
   assertSuper(admin);
   await prisma.platformSetting.upsert({ where: { key: "signup.open" }, create: { key: "signup.open", value: open, updatedBy: admin.userId }, update: { value: open, updatedBy: admin.userId } });
+}
+
+/** "Continue with Google" on the login and sign-up pages (also needs AUTH_GOOGLE_ID / AUTH_GOOGLE_SECRET on the server). */
+export async function setGoogleLogin(admin: Superadmin, on: boolean) {
+  assertSuper(admin);
+  await prisma.platformSetting.upsert({ where: { key: "auth.google" }, create: { key: "auth.google", value: on, updatedBy: admin.userId }, update: { value: on, updatedBy: admin.userId } });
 }
 
 /** Superadmin's own blocked email domains (one per line); each also blocks its subdomains. */

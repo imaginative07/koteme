@@ -17,7 +17,7 @@ export const getCurrentUser = cache(async () => {
   if (!userId) return null;
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, email: true, name: true, platformRole: true, sessionVersion: true, emailVerified: true, adminAccess: true },
+    select: { id: true, email: true, name: true, platformRole: true, sessionVersion: true, emailVerified: true, adminAccess: true, onboardedAt: true },
   });
   if (!user || user.sessionVersion !== session.sv) return null;
   return user;
@@ -40,7 +40,11 @@ export const requireTenant = cache(async () => {
     include: { organization: { include: { plan: true } } },
     orderBy: { organizationId: "asc" },
   });
-  if (!membership) redirect(user.platformRole === "NONE" ? "/login?error=no_unit" : "/admin");
+  if (!membership) {
+    if (user.platformRole !== "NONE") redirect("/admin");
+    // Signed up with Google: no unit yet, so create one first.
+    redirect(user.onboardedAt ? "/login?error=no_unit" : "/onboarding");
+  }
   // A unit suspended by the superadmin (e.g. spam): no access to any of its pages or actions.
   if (membership.organization.status === "SUSPENDED" || membership.organization.spamAt) redirect("/suspended");
   return {
