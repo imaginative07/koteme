@@ -13,7 +13,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       items: [
         { href: "/dashboard", label: "Dashboard", icon: "home" },
         ...(has("quotations.view") ? [{ href: "/quotations", label: "Quotations", icon: "doc" } as const] : []),
-        ...(has("jobs.view") ? [{ href: "/jobs", label: "Jobs", icon: "box" } as const] : []),
+        ...(has("jobs.view") ? [{ href: "/jobs", label: "Job works", icon: "box" } as const] : []),
         ...(has("customers.view") ? [{ href: "/customers", label: "Customers", icon: "users" } as const] : []),
         ...(inventory ? [{ href: "/inventory", label: "Inventory", icon: "stock" } as const] : []),
       ],

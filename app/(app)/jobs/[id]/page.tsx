@@ -42,7 +42,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   return (
     <main className="space-y-6">
       <div>
-        <Link href="/jobs" className="text-sm text-neutral-500 hover:text-neutral-900">← Jobs</Link>
+        <Link href="/jobs" className="text-sm text-neutral-500 hover:text-neutral-900">← Job works</Link>
         <div className="mt-2 flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <h1 className="text-2xl font-semibold">{j.title}</h1>
@@ -52,6 +52,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
             </p>
             <div className="mt-3 flex flex-wrap gap-2 text-sm">
               {c.mobile && <a href={`tel:${c.mobile.replace(/[^\d+]/g, "")}`} className="rounded-md border border-neutral-300 bg-white px-3 py-1.5 hover:bg-neutral-50">Call</a>}
+              {seeMoney && amount ? <a href={`/jobs/${j.id}/invoice`} target="_blank" rel="noopener noreferrer" className="rounded-md bg-neutral-900 px-3 py-1.5 text-white hover:bg-neutral-800">Create invoice</a> : null}
               {wa && <a href={`https://wa.me/${waNumber(wa)}`} target="_blank" rel="noopener noreferrer" className="rounded-md border border-neutral-300 bg-white px-3 py-1.5 hover:bg-neutral-50">WhatsApp</a>}
             </div>
           </div>

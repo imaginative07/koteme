@@ -22,7 +22,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   return (
     <main>
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Jobs</h1>
+        <h1 className="text-2xl font-semibold">Job works</h1>
         {editable && <Link href="/jobs/new" className="rounded-md bg-neutral-900 px-4 py-2 text-sm text-white">New job</Link>}
       </div>
       {(sp.saved || sp.deleted) && <p className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">{sp.saved ? "Saved." : "Job removed."}</p>}
