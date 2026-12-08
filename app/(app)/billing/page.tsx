@@ -1,6 +1,6 @@
 import { requireTenant } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
-import { TX_OPTIONS, ensureCurrentPeriod, lockOrganization } from "@/modules/billing/credits";
+import { TX_OPTIONS, ensureCurrentPeriod, getCreditSettings, lockOrganization } from "@/modules/billing/credits";
 import { purchasePrice } from "@/modules/billing/price";
 import { BuyPlan, CheckoutScript } from "@/components/billing/buy-plan";
 
@@ -21,6 +21,8 @@ export default async function BillingPage() {
   const queued = paid.filter((s) => s.startsAt > now).sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
   const isOwner = role === "OWNER";
   const credits = organization.monthlyCredits + organization.bonusCredits;
+  const { createCost, revisionCost, freeRevisions, revisionWindowDays } = await getCreditSettings();
+  const low = credits < createCost;
 
   return (
     <main className="max-w-4xl">
@@ -37,12 +39,16 @@ export default async function BillingPage() {
         </div>
         <div className="rounded-lg border border-neutral-200 bg-white p-4 text-sm">
           <p className="text-neutral-500">Credits left</p>
-          <p className={`mt-1 text-xl font-semibold tabular-nums ${credits <= 3 ? "text-amber-700" : ""}`}>{credits}</p>
+          <p className={`mt-1 text-xl font-semibold tabular-nums ${low ? "text-amber-700" : ""}`}>{credits}</p>
           <p className="mt-1 text-neutral-600">
             {organization.monthlyCredits} this month + {organization.bonusCredits} bonus
             {organization.currentPeriodStart && <> · renews around {date(new Date(organization.currentPeriodStart.getTime() + 30 * 86400000))}</>}
           </p>
-          {credits <= 3 && <p className="mt-2 rounded-md bg-amber-50 px-2 py-1 text-amber-800">Running low — pick a plan below to get more.</p>}
+          <p className="mt-2 text-xs text-neutral-500">
+            A new quotation costs {createCost} credit{createCost === 1 ? "" : "s"}. A revision costs {revisionCost}
+            {freeRevisions > 0 && <> (the first {freeRevisions} within {revisionWindowDays} days are free)</>}. Cancelling within 24 hours gives the credits back.
+          </p>
+          {low && <p className="mt-2 rounded-md bg-amber-50 px-2 py-1 text-amber-800">Not enough for a new quotation — pick a plan below to get more.</p>}
         </div>
       </section>
 
@@ -58,7 +64,7 @@ export default async function BillingPage() {
               <p className="mt-1 text-2xl font-semibold">{inr(price.total)}</p>
               <p className="text-xs text-neutral-500">{inr(price.base)} + 18% GST {inr(price.gst)} · {p.periodDays} days</p>
               <ul className="mt-3 list-disc pl-5 text-sm text-neutral-700">
-                <li>{p.creditsPerMonth} quotation credits every month</li>
+                <li>{p.creditsPerMonth} credits every month{createCost > 0 && <> = {Math.floor(p.creditsPerMonth / createCost)} new quotations</>}</li>
                 <li>{p.maxStaff} staff seat(s)</li>
                 {p.aiMessagesPerMonth > 0 && <li>{p.aiMessagesPerMonth} assistant messages / month</li>}
               </ul>

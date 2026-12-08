@@ -35,6 +35,9 @@ const ledgerSum = async () => (await prisma.creditLedger.aggregate({ where: { or
 
 beforeEach(async () => {
   await resetDb();
+  // These tests check the credit MECHANICS at 1 credit per quotation/revision; the shipped defaults (4 and 2)
+  // are covered in tests/billing/credit-costs.test.ts.
+  await prisma.platformSetting.createMany({ data: [{ key: "credits.createCost", value: 1 }, { key: "credits.revisionCost", value: 1 }] });
   await saveGlobal(SUPER, "sheet", { sheet_size: "23X36", sheet_width: "22.5", sheet_height: "35", sheet_area: "534192", paper_type: 1, status: 0 });
   await saveGlobal(SUPER, "gsm_prices", { paper_quality: "Art paper", paper_price_per_kg: "85.00" });
   await saveGlobal(SUPER, "offsetprices", { paper_size: "18X23", sheet_area: "414", price: "2300.00", no_of_impressions: 1000, no_of_color: 4, price_difference: "300.00", printing_type: "Regular", status: 1 });
@@ -110,7 +113,7 @@ describe("finalise and credits", () => {
   });
   it("spends monthly first, then bonus, and a refund returns each part to its bucket", async () => {
     await prisma.organization.update({ where: { id: orgId }, data: { monthlyCredits: 0, bonusCredits: 5 } });
-    await prisma.platformSetting.create({ data: { key: "credits.createCost", value: 2 } });
+    await prisma.platformSetting.update({ where: { key: "credits.createCost" }, data: { value: 2 } });
     await prisma.organization.update({ where: { id: orgId }, data: { monthlyCredits: 1 } });
     const q = await fin(owner, (await createDraft(owner, { customerId, items: items() })).id);
     expect(await balance()).toEqual({ monthly: 0, bonus: 4 });
