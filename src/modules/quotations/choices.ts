@@ -151,5 +151,8 @@ export function paperEstimate(o: BuilderOptions, sheetSize: string, special: boo
     o.regularRates.find((p) => !p.unit && lc(p.quality) === q);
   if (!row) return null;
   const kg = regularPaperWeightKg(sheetSize, gsm, sheets, dims);
-  return { price: kg * row.perKg, detail: `${kg.toFixed(2)} kg × ₹${row.perKg.toFixed(2)}/kg` };
+  // Show the working: the engine counts the sheet size as whole inches (a custom sheet uses its exact inches).
+  const [w, h] = dims ?? sheetSize.toLowerCase().split("x").map((x) => Math.trunc(parseFloat(x)) || 0);
+  const area = `${Number.isInteger(w) ? w : +w.toFixed(2)}×${Number.isInteger(h) ? h : +h.toFixed(2)} in`;
+  return { price: kg * row.perKg, detail: `${Math.ceil(sheets).toLocaleString("en-IN")} sheets of ${area} × ${gsm} GSM = ${kg.toFixed(2)} kg × ₹${row.perKg.toFixed(2)}/kg` };
 }
