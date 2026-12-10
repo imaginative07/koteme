@@ -50,6 +50,25 @@ export function Field(props: { label: string; name: string; type?: string; requi
   );
 }
 
+export function SelectField(props: { label: string; name: string; options: readonly string[]; required?: boolean; autoComplete?: string; defaultValue?: string; placeholder?: string }) {
+  const { label, name, options, required, autoComplete, defaultValue = "", placeholder = "Select" } = props;
+  return (
+    <label className="block">
+      <span className="text-sm font-medium">{label}</span>
+      <select
+        name={name}
+        required={required}
+        autoComplete={autoComplete}
+        defaultValue={defaultValue}
+        className="mt-1 block w-full rounded-md border border-neutral-300 bg-white px-3 py-2 outline-none focus:border-neutral-900"
+      >
+        <option value="">{placeholder}</option>
+        {options.map((o) => <option key={o} value={o}>{o}</option>)}
+      </select>
+    </label>
+  );
+}
+
 export function CheckboxField(props: { label: string; name: string; defaultChecked?: boolean }) {
   const { label, name, defaultChecked } = props;
   return (
