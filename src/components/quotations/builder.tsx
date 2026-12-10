@@ -8,6 +8,7 @@ import {
   sheetChoicesForPaper, type ItemBasics, type SheetChoice,
 } from "@/modules/quotations/choices";
 import { customSheetInches, customSheetLabel } from "@/modules/pricing/imposition";
+import { SearchSelect } from "@/components/ui/search-select";
 import type { ItemQuote } from "@/modules/pricing/compute";
 import { CustomerPicker } from "./customer-picker";
 import { diffDraft, useDraftState, useReportDraft } from "./draft-state";
@@ -230,11 +231,12 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-4">
         <L label="Product" field="product" required>
-          <select
+          <SearchSelect
             className={input}
-            value={spec.product}
-            onChange={(e) => {
-              const next = e.target.value;
+            value={spec.product ?? ""}
+            fallbackLabel={spec.product}
+            options={o.products.map((p) => ({ value: p.name, label: `${p.name}${p.upcoming ? " (coming soon)" : ""}`, disabled: p.upcoming }))}
+            onChange={(next) => {
               const toBc = isBusinessCard(next);
               const fromBc = bc && !toBc && isBcStandard(size);
               set({
@@ -243,19 +245,17 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
                 ...(fromBc ? { itemSize: { kind: "standard", value: o.standardSizes[0] ?? "1/16" } } : {}),
               });
             }}
-          >
-            {!prod && spec.product && <option value={spec.product}>{spec.product}</option>}
-            {o.products.map((p) => (
-              <option key={p.name} value={p.name} disabled={p.upcoming}>{p.name}{p.upcoming ? " (coming soon)" : ""}</option>
-            ))}
-          </select>
+          />
         </L>
         <L label="Item size" field="itemSize" required>
-          <select
+          <SearchSelect
             className={input}
             value={size.kind === "standard" ? size.value : bc && isBcStandard(size) ? BC_STANDARD : "custom"}
-            onChange={(e) => {
-              const v = e.target.value;
+            options={[
+              ...(bc ? [{ value: BC_STANDARD, label: "Standard size (92 × 54 mm)" }] : o.standardSizes.map((s) => ({ value: s, label: `${s} sheet` }))),
+              { value: "custom", label: "Custom size…" },
+            ]}
+            onChange={(v) => {
               set({
                 itemSize:
                   v === BC_STANDARD ? { kind: "custom", ...BUSINESS_CARD_SIZE, unit: "inch" }
@@ -263,10 +263,7 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
                   : { kind: "standard", value: v },
               });
             }}
-          >
-            {bc ? <option value={BC_STANDARD}>Standard size (92 × 54 mm)</option> : o.standardSizes.map((s) => <option key={s} value={s}>{s} sheet</option>)}
-            <option value="custom">Custom size…</option>
-          </select>
+          />
         </L>
         {prod?.hasPages !== false && (
           <L label="Pages per item" field="pagesInItem" required>
@@ -299,15 +296,16 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
           <div className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-4">
               <L label="Paper quality" field="paper.quality">
-                <select className={input} value={view.quality ? `${special ? "s" : "r"}|${view.quality}` : ""} onChange={(e) => pickQuality(e.target.value)}>
-                  <option value="">No paper (customer supplies)</option>
-                  {[["Regular paper", false], ["Special paper", true]].map(([g, sp]) => {
-                    const qs = qualities.filter((q) => q.special === sp);
-                    return qs.length ? (
-                      <optgroup key={String(g)} label={String(g)}>{qs.map((q) => <option key={q.quality} value={`${sp ? "s" : "r"}|${q.quality}`}>{q.quality}</option>)}</optgroup>
-                    ) : null;
-                  })}
-                </select>
+                <SearchSelect
+                  className={input}
+                  value={view.quality ? `${special ? "s" : "r"}|${view.quality}` : ""}
+                  onChange={pickQuality}
+                  options={[
+                    { value: "", label: "No paper (customer supplies)" },
+                    ...qualities.filter((q) => !q.special).map((q) => ({ value: `r|${q.quality}`, label: q.quality, group: "Regular paper" })),
+                    ...qualities.filter((q) => q.special).map((q) => ({ value: `s|${q.quality}`, label: q.quality, group: "Special paper" })),
+                  ]}
+                />
               </L>
               {view.quality && (
                 <L label="Paper GSM" field="paper.gsm" required>
@@ -317,10 +315,12 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
                       {gsms.length > 0 && <button type="button" className="mt-1 whitespace-nowrap text-xs underline" onClick={() => { setOtherGsm(false); setPaper({ ...view, gsm: gsms[0] }); }}>List</button>}
                     </div>
                   ) : gsms.length ? (
-                    <select className={input} value={String(view.gsm ?? "")} onChange={(e) => (e.target.value === "other" ? setOtherGsm(true) : setPaper({ ...view, gsm: Number(e.target.value) }))}>
-                      {gsms.map((g) => <option key={g} value={g}>{g} GSM</option>)}
-                      {!special && <option value="other">Other GSM…</option>}
-                    </select>
+                    <SearchSelect
+                      className={input}
+                      value={String(view.gsm ?? "")}
+                      onChange={(v) => (v === "other" ? setOtherGsm(true) : setPaper({ ...view, gsm: Number(v) }))}
+                      options={[...gsms.map((g) => ({ value: String(g), label: `${g} GSM` })), ...(special ? [] : [{ value: "other", label: "Other GSM…" }])]}
+                    />
                   ) : (
                     <p className="mt-1 text-sm text-red-700">No GSM priced for this paper.</p>
                   )}
@@ -328,13 +328,16 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
               )}
               {(view.quality || !digital) && (
                 <L label="Sheet size — sheets needed" field="sheet" required>
-                  <select className={input} value={custom ? CUSTOM_SHEET : view.sheetSize ?? ""} onChange={(e) => pickSheet(e.target.value)}>
-                    {groups.filter(([, cs]) => cs.length).map(([g, cs]) => (
-                      <optgroup key={g} label={g}>{cs.map((c) => <option key={c.size} value={c.size}>{sheetLabel(c)}</option>)}</optgroup>
-                    ))}
-                    {!special && <option value={CUSTOM_SHEET}>Custom size…</option>}
-                    {!custom && sheets.length === 0 && <option value="">No sheet for this paper</option>}
-                  </select>
+                  <SearchSelect
+                    className={input}
+                    value={custom ? CUSTOM_SHEET : view.sheetSize ?? ""}
+                    onChange={pickSheet}
+                    fallbackLabel={!custom && sheets.length === 0 ? "No sheet for this paper" : undefined}
+                    options={[
+                      ...groups.flatMap(([g, cs]) => cs.map((c) => ({ value: c.size, label: sheetLabel(c), group: g }))),
+                      ...(special ? [] : [{ value: CUSTOM_SHEET, label: "Custom size…" }]),
+                    ]}
+                  />
                 </L>
               )}
               {sheet && (
@@ -387,15 +390,21 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
           {!digital ? (
             <>
               <L label="Printing (press) size" field="printing.pressSize" required>
-                <select className={input} value={String(pr.pressSize)} onChange={(e) => setP({ pressSize: e.target.value })}>
-                  {(pr.metpet ? o.metpetSizes : o.pressSizes.map((p) => p.size)).map((s) => <option key={s}>{s}</option>)}
-                </select>
+                <SearchSelect
+                  className={input}
+                  value={String(pr.pressSize)}
+                  onChange={(v) => setP({ pressSize: v })}
+                  options={(pr.metpet ? o.metpetSizes : o.pressSizes.map((p) => p.size)).map((s) => ({ value: s, label: s }))}
+                />
               </L>
               {!pr.metpet && (
                 <L label="Printing colours" field="printing.colors" required>
-                  <select className={input} value={Number(pr.colors ?? 4)} onChange={(e) => setP({ colors: Number(e.target.value) })}>
-                    {PRINT_COLOURS.map((c) => <option key={c} value={c}>{c === 4 ? "4 (Multicolor)" : c}</option>)}
-                  </select>
+                  <SearchSelect
+                    className={input}
+                    value={String(pr.colors ?? 4)}
+                    onChange={(v) => setP({ colors: Number(v) })}
+                    options={PRINT_COLOURS.map((c) => ({ value: String(c), label: c === 4 ? "4 (Multicolor)" : String(c) }))}
+                  />
                 </L>
               )}
               <L label="Sides" field="printing.sides" required>
@@ -416,14 +425,20 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
           ) : (
             <>
               <L label="Digital sheet — sheets needed" field="printing.sheetSize" required>
-                <select className={input} value={String(pr.sheetSize)} onChange={(e) => setP({ sheetSize: e.target.value })}>
-                  {dig.map((d) => <option key={d.size} value={d.size}>{d.size} — {d.sheets.toLocaleString("en-IN")} sheets</option>)}
-                </select>
+                <SearchSelect
+                  className={input}
+                  value={String(pr.sheetSize)}
+                  onChange={(v) => setP({ sheetSize: v })}
+                  options={dig.map((d) => ({ value: d.size, label: `${d.size} — ${d.sheets.toLocaleString("en-IN")} sheets` }))}
+                />
               </L>
               <L label="Print on" field="printing.item" required>
-                <select className={input} value={String(pr.item)} onChange={(e) => setP({ item: e.target.value })}>
-                  {(digSel?.items ?? []).map((it) => <option key={it}>{it}</option>)}
-                </select>
+                <SearchSelect
+                  className={input}
+                  value={String(pr.item)}
+                  onChange={(v) => setP({ item: v })}
+                  options={(digSel?.items ?? []).map((it) => ({ value: it, label: it }))}
+                />
               </L>
               <L label="Sides" field="printing.sides" required>
                 <select className={input} value={String(pr.sides)} onChange={(e) => setP({ sides: e.target.value })}>
@@ -479,14 +494,22 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
               {o.pasting.some((p) => p.table === "box_pasting") && <option value="box_pasting">Box</option>}
             </select>
             <Pick value={String(opt("pasting")?.size)} options={["Small", "Medium", "Large"]} onChange={(v) => set({ pasting: { ...opt("pasting"), size: v } })} />
-            <select className={`${input} col-span-2`} value={String(opt("pasting")?.cardQuality)} onChange={(e) => set({ pasting: { ...opt("pasting"), cardQuality: e.target.value } })}>
-              {o.pasting.filter((p) => p.table === opt("pasting")?.table).map((p) => <option key={p.quality} value={p.quality}>{opt("pasting")?.table === "box_pasting" ? "Side pasting: " : "Paper & pasting: "}{p.quality}</option>)}
-            </select>
+            <span className="col-span-2">
+              <SearchSelect
+                className={input}
+                value={String(opt("pasting")?.cardQuality)}
+                onChange={(v) => set({ pasting: { ...opt("pasting"), cardQuality: v } })}
+                options={o.pasting.filter((p) => p.table === opt("pasting")?.table).map((p) => ({ value: p.quality, label: `${opt("pasting")?.table === "box_pasting" ? "Side pasting: " : "Paper & pasting: "}${p.quality}` }))}
+              />
+            </span>
           </Toggle>
           <Toggle label="Creasing / Half cutting" field="creasingLines" on={!!spec.creasingLines} onToggle={() => set({ creasingLines: spec.creasingLines ? undefined : 1 })}>
-            <select className={input} value={Number(spec.creasingLines ?? 1)} onChange={(e) => set({ creasingLines: Number(e.target.value) })}>
-              {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n} line{n > 1 ? "s" : ""}</option>)}
-            </select>
+            <SearchSelect
+              className={input}
+              value={String(spec.creasingLines ?? 1)}
+              onChange={(v) => set({ creasingLines: Number(v) })}
+              options={[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: String(n), label: `${n} line${n > 1 ? "s" : ""}` }))}
+            />
           </Toggle>
           <Toggle label="Embossing" field="embossing" on={!!opt("embossing")} onToggle={() => toggle("embossing", { dyeCharges: 0 })}>
             <input className={input} type="number" min={0} placeholder="Emboss dye charges ₹ (if any)" value={Number(opt("embossing")?.dyeCharges ?? 0) || ""} onChange={(e) => set({ embossing: { dyeCharges: Number(e.target.value) } })} />
@@ -533,7 +556,7 @@ function Toggle({ label, on, onToggle, disabled, hint, field, children }: { labe
   );
 }
 function Pick({ value, options, onChange }: { value: string; options: string[]; onChange: (v: string) => void }) {
-  return <select className={input} value={value} onChange={(e) => onChange(e.target.value)}>{options.map((x) => <option key={x}>{x}</option>)}</select>;
+  return <SearchSelect className={input} value={value} onChange={onChange} options={options.map((x) => ({ value: x, label: x }))} />;
 }
 function Sides({ value, onChange }: { value: boolean; onChange: (b: boolean) => void }) {
   return (
