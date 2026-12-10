@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireTenantWith } from "@/lib/auth/session";
 import { CustomerError, createCustomer, deleteCustomer, updateCustomer } from "@/modules/customers/service";
+import { JobError } from "@/modules/jobs/service";
+import { bulkJobs, type BulkJobOp, type BulkOutcome } from "@/modules/jobs/bulk";
 import type { FormState } from "@/components/ui/form";
 
 const fields = (f: FormData) => ({
@@ -42,4 +44,25 @@ export async function deleteCustomerAction(form: FormData) {
   }
   revalidatePath("/customers");
   redirect("/customers?deleted=1");
+}
+
+export type BulkJobsResult = { error: string } | { outcomes: BulkOutcome[] };
+
+/** Customer page: one action on several of this customer's jobs. Each action needs its own permission. */
+export async function bulkJobsAction(input: { customerId: string; ids: string[] } & BulkJobOp): Promise<BulkJobsResult> {
+  const { db, user, organization, can } = await requireTenantWith();
+  if (!can("jobs.view")) return { error: "You do not have permission to see jobs." };
+  if (input.op === "paid" && !(can("jobs.payments") && can("jobs.money"))) return { error: "You do not have permission to record payments." };
+  if (input.op === "status" && !can("jobs.edit")) return { error: "You do not have permission to change job status." };
+  if (input.op === "delete" && !can("jobs.delete")) return { error: "You do not have permission to remove jobs." };
+  if (!["paid", "status", "delete"].includes(input.op)) return { error: "Unknown action." };
+  try {
+    const outcomes = await bulkJobs(db, { organizationId: organization.id, userId: user.id }, input);
+    revalidatePath(`/customers/${input.customerId}`);
+    revalidatePath("/jobs");
+    return { outcomes };
+  } catch (e) {
+    if (e instanceof JobError) return { error: e.message };
+    throw e;
+  }
 }

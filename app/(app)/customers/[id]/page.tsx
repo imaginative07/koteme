@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth/session";
 import { CustomerForm } from "@/components/customers/customer-form";
+import { CustomerJobs, type JobRow } from "@/components/customers/customer-jobs";
+import { ConfirmSubmit } from "@/components/ui/confirm-submit";
 import { WORK_STATUS_LABEL } from "@/modules/jobs/service";
 import { deleteCustomerAction, saveCustomerAction } from "../actions";
 
@@ -35,6 +37,15 @@ export default async function CustomerPage({ params, searchParams }: { params: P
   const balance = Number(sums._sum.balance ?? 0);
   const contact = [c.contactPerson, c.mobile, c.email].filter(Boolean).join(" · ");
   const wa = c.whatsapp || c.mobile;
+  const jobRows: JobRow[] = jobs.map((j) => ({
+    id: j.id,
+    title: j.title,
+    subtitle: `${j.quantity ? `${j.quantity} pcs · ` : ""}delivery ${date(j.deliveryDate)}`,
+    status: j.workStatus,
+    statusLabel: WORK_STATUS_LABEL[j.workStatus],
+    tone: WORK_TONE[j.workStatus],
+    due: seeMoney && j.balance !== null && Number(j.balance) > 0 ? money(Number(j.balance)) : null,
+  }));
 
   return (
     <main className="space-y-6">
@@ -94,22 +105,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           {jobs.length === 0 ? (
             <p className="px-4 py-6 text-sm text-neutral-500">None yet.</p>
           ) : (
-            <ul className="divide-y divide-neutral-100">
-              {jobs.map((j) => (
-                <li key={j.id}>
-                  <Link href={`/jobs/${j.id}`} className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-neutral-50">
-                    <span className="min-w-0 text-sm">
-                      <span className="block truncate font-medium">{j.title}</span>
-                      <span className="text-xs text-neutral-500">{j.quantity ? `${j.quantity} pcs · ` : ""}delivery {date(j.deliveryDate)}</span>
-                    </span>
-                    <span className="flex shrink-0 flex-col items-end gap-1 text-sm">
-                      <span className={`rounded px-1.5 py-0.5 text-xs ${WORK_TONE[j.workStatus]}`}>{WORK_STATUS_LABEL[j.workStatus]}</span>
-                      {seeMoney && j.balance !== null && Number(j.balance) > 0 && <span className="text-xs text-red-700">due {money(Number(j.balance))}</span>}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <CustomerJobs customerId={c.id} jobs={jobRows} canPay={seeMoney && can("jobs.payments")} canEdit={can("jobs.edit")} canDelete={can("jobs.delete")} />
           )}
           {jobCount > jobs.length && (
             <Link href={`/jobs?customer=${c.id}`} className="block border-t border-neutral-100 px-4 py-2 text-xs text-neutral-600 hover:bg-neutral-50">Showing the latest {jobs.length} · view all {jobCount} jobs →</Link>
@@ -127,7 +123,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
       {can("customers.delete") && (
         <form action={deleteCustomerAction}>
           <input type="hidden" name="id" value={c.id} />
-          <button className="text-sm text-red-700 underline">Remove customer (quotations and jobs are kept)</button>
+          <ConfirmSubmit label="Remove customer (quotations and jobs are kept)" question={`Remove ${c.companyName}? Their quotations and jobs are kept.`} confirmLabel="Yes, remove customer" />
         </form>
       )}
     </main>
