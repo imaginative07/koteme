@@ -2,14 +2,15 @@ import Link from "next/link";
 import { requireAdminArea } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
 import { Pager, pageHref, pageOf } from "@/components/ui/pager";
+import { verifyUserAction } from "../units/actions";
 
 const date = (d: Date | null) => (d ? d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—");
 const PAGE = 50;
 const ROLE: Record<string, string> = { SUPERADMIN: "Superadmin", ADMIN: "Admin" };
 
-export default async function AdminUsersPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string; show?: string }> }) {
+export default async function AdminUsersPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string; show?: string; ok?: string; error?: string }> }) {
   const sp = await searchParams;
-  await requireAdminArea("units");
+  const { superadmin } = await requireAdminArea("units");
   const q = (sp.q ?? "").trim().slice(0, 80);
   const page = pageOf(sp.page);
   const where = {
@@ -37,6 +38,8 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
           <Link key={v} href={pageHref("/admin/users", { show: v || undefined, q: q || undefined }, 1)} className={`rounded-full px-3 py-1 ${(sp.show ?? "") === v ? "bg-neutral-900 text-white" : "border border-neutral-300 bg-white"}`}>{l}</Link>
         ))}
       </nav>
+      {sp.ok && <p role="status" className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">{sp.ok}</p>}
+      {sp.error && <p role="alert" className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{sp.error}</p>}
       <form className="mt-3">
         {sp.show && <input type="hidden" name="show" value={sp.show} />}
         <input name="q" defaultValue={q} placeholder="Search name, email or phone" className="w-72 rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm" />
@@ -60,6 +63,13 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
                 </td>
                 <td className="px-3 py-2 text-xs">
                   {!u.emailVerified && <span className="block text-amber-700">Email not confirmed</span>}
+                  {!u.emailVerified && u.email && superadmin && u.platformRole === "NONE" && (
+                    <form action={verifyUserAction} className="mt-1">
+                      <input type="hidden" name="userId" value={u.id} />
+                      <input type="hidden" name="back" value={pageHref("/admin/users", { show: sp.show, q: q || undefined }, page)} />
+                      <button className="rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-amber-800 hover:bg-amber-100">Confirm email</button>
+                    </form>
+                  )}
                   {!u.passwordHash && u.legacyPasswordWrapped && <span className="block text-neutral-600">Old-app login, not used yet</span>}
                   {u.legacySource && <span className="block text-neutral-500">Imported ({u.legacySource})</span>}
                 </td>

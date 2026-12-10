@@ -45,11 +45,12 @@ export default async function GlobalPriceTablePage({ params, searchParams }: Pro
         <Link href={`/admin/global-prices/${table}/edit`} className="rounded-md bg-neutral-900 px-4 py-2 text-sm text-white">Add a row</Link>
       </div>
       {def.description && <p className="mt-2 max-w-3xl text-sm text-neutral-600">{def.description}</p>}
-      <p className="mt-2 max-w-3xl text-sm text-neutral-600">These are the <strong>standard</strong> prices. Press <strong>Change price</strong> to edit a row: every unit without its own price for it uses the new value.</p>
+      <p className="mt-2 max-w-3xl text-sm text-neutral-600">These are the <strong>standard</strong> prices. Press <strong>Edit</strong> on a row to change it: every unit without its own price for it uses the new value.</p>
       {flash.saved && <p className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">Saved. Units without their own price now use it.</p>}
       {flash.error && <p className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{flash.error}</p>}
       <div className="mt-6">
         <PriceEditor
+          editLabel="Edit"
           table={table}
           fields={def.fields}
           rows={view}

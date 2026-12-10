@@ -5,6 +5,9 @@ import { requireAdminArea } from "@/lib/auth/session";
 import { markSpamAction, unmarkSpamAction } from "../../team/actions";
 import { prisma } from "@/lib/db/prisma";
 import { adjustCreditsAction, grantPlanAction } from "../../billing/actions";
+import { ownerLinkAction, removeBusinessAction, restoreBusinessAction, updateBusinessAction, verifyUserAction } from "../actions";
+import { OwnerLinkButton, RemoveBusiness } from "@/components/admin/business-forms";
+import { isRemoved, removalPhrase } from "@/modules/admin/businesses";
 
 const money = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
 const date = (d: Date | null) => (d ? d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—");
@@ -16,7 +19,7 @@ export default async function AdminUnitPage({ params, searchParams }: { params: 
   const flash = await searchParams;
   const { superadmin } = await requireAdminArea("units");
   const now = new Date();
-  const o = await prisma.organization.findUnique({ where: { id }, include: { plan: true, members: { include: { user: { select: { id: true, name: true, email: true, phone: true, legacyPasswordWrapped: true, passwordHash: true, createdAt: true } } } } } });
+  const o = await prisma.organization.findUnique({ where: { id }, include: { plan: true, members: { include: { user: { select: { id: true, name: true, email: true, phone: true, legacyPasswordWrapped: true, passwordHash: true, createdAt: true, emailVerified: true, platformRole: true } } } } } });
   if (!o) notFound();
   const since30 = new Date(now.getTime() - 30 * 86_400_000);
   const [subs, ledger, quotes, quotes30, jobsOpen, jobMoney, customers, recentQuotes, plans] = await Promise.all([
@@ -30,6 +33,9 @@ export default async function AdminUnitPage({ params, searchParams }: { params: 
     prisma.quotation.findMany({ where: { organizationId: id }, orderBy: { createdAt: "desc" }, take: 5, select: { number: true, status: true, total: true, createdAt: true } }),
     prisma.plan.findMany({ where: { isFree: false, active: true }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true, periodDays: true } }),
   ]);
+  const removed = isRemoved(o);
+  const owner = o.members.filter((m) => m.role === "OWNER").sort((a, b) => a.id.localeCompare(b.id))[0]?.user;
+  const phrase = superadmin && !o.isArchive ? await removalPhrase(o.id) : null;
   const current = subs.find((s) => s.startsAt <= now && s.endsAt > now);
   const paidTotal = subs.filter((s) => !s.grantedByAdmin).reduce((a, s) => a + Number(s.totalAmount), 0);
 
@@ -42,8 +48,19 @@ export default async function AdminUnitPage({ params, searchParams }: { params: 
           {[o.city, o.state].filter(Boolean).join(", ") || "No city"} · {o.phone ?? "no phone"} · joined {date(o.createdAt)}
           {o.legacyUserId ? ` · imported from the old app (user ${o.legacyUserId})` : ""}
           {o.isArchive ? " · archive of deleted old accounts" : ""}
-          {o.status !== "ACTIVE" ? ` · ${o.status.toLowerCase().replaceAll("_", " ")}` : ""}
+          {o.status !== "ACTIVE" && !removed ? ` · ${o.status.toLowerCase().replaceAll("_", " ")}` : ""}
         </p>
+        {removed && (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">
+            <span>This business was removed: its people cannot log in and it is left out of the figures. Its data is kept.</span>
+            {superadmin && (
+              <form action={restoreBusinessAction}>
+                <input type="hidden" name="organizationId" value={o.id} />
+                <button className="rounded-md border border-red-300 bg-white px-3 py-1.5 text-red-800 hover:bg-red-100">Restore business</button>
+              </form>
+            )}
+          </div>
+        )}
         {o.spamAt && <p className="mt-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">Marked as spam on {date(o.spamAt)}: suspended and left out of platform figures.</p>}
       </div>
 
@@ -65,7 +82,18 @@ export default async function AdminUnitPage({ params, searchParams }: { params: 
             {o.members.map((m) => (
               <li key={m.id} className="flex justify-between gap-3 py-2">
                 <span className="min-w-0"><span className="block truncate font-medium">{m.user.name}</span><span className="block truncate text-neutral-500">{m.user.email ?? "no email"}{m.user.phone ? ` · ${m.user.phone}` : ""}</span></span>
-                <span className="shrink-0 text-right text-xs text-neutral-500">{m.role === "OWNER" ? "Owner" : "Staff"}<br />{!m.user.passwordHash && m.user.legacyPasswordWrapped ? "has not logged in since import" : ""}</span>
+                <span className="shrink-0 text-right text-xs text-neutral-500">
+                  {m.role === "OWNER" ? "Owner" : "Staff"}<br />{!m.user.passwordHash && m.user.legacyPasswordWrapped ? "has not logged in since import" : ""}
+                  {!m.user.emailVerified && m.user.email && (
+                    superadmin && m.user.platformRole === "NONE" ? (
+                      <form action={verifyUserAction} className="mt-1">
+                        <input type="hidden" name="userId" value={m.user.id} />
+                        <input type="hidden" name="back" value={`/admin/units/${o.id}`} />
+                        <button className="rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-amber-800 hover:bg-amber-100">Confirm email</button>
+                      </form>
+                    ) : <span className="block text-amber-700">Email not confirmed</span>
+                  )}
+                </span>
               </li>
             ))}
             {o.members.length === 0 && <li className="py-2 text-neutral-500">No members.</li>}
@@ -105,14 +133,43 @@ export default async function AdminUnitPage({ params, searchParams }: { params: 
         </section>
       </div>
 
-      {superadmin && !o.isArchive && (
+      {superadmin && !o.isArchive && !removed && (
+        <section className="space-y-4 rounded-lg border border-neutral-200 bg-white p-4">
+          <h2 className="font-medium">Business details</h2>
+          <form action={updateBusinessAction} className="space-y-3">
+            <input type="hidden" name="organizationId" value={o.id} />
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <Edit label="Printing unit name" name="unitName" value={o.name} required />
+              <Edit label="Unit phone" name="phone" value={o.phone ?? owner?.phone ?? ""} type="tel" />
+              <Edit label="City" name="city" value={o.city ?? ""} />
+              <Edit label="State" name="state" value={o.state ?? ""} />
+              {owner && <Edit label="Owner's name" name="ownerName" value={owner.name} required />}
+              {owner && <Edit label="Owner's email (login)" name="email" value={owner.email ?? ""} type="email" />}
+            </div>
+            {!owner && <input type="hidden" name="ownerName" value={o.name} />}
+            <p className="text-xs text-neutral-500">Changing the owner&apos;s email signs them out, removes their Google sign-in and marks the new email as confirmed. Their password stays the same.</p>
+            <button className="rounded-md bg-neutral-900 px-4 py-2 text-sm text-white">Save details</button>
+          </form>
+          {owner?.email && owner.platformRole === "NONE" && <OwnerLinkButton organizationId={o.id} action={ownerLinkAction} />}
+        </section>
+      )}
+      {superadmin && !o.isArchive && !removed && (
         <form action={o.spamAt ? unmarkSpamAction : markSpamAction} className="flex items-center gap-3 text-sm">
           <input type="hidden" name={o.spamAt ? "id" : "ids"} value={o.id} />
           <input type="hidden" name="back" value={`/admin/units/${o.id}`} />
           <button className={`rounded-md border px-3 py-1.5 ${o.spamAt ? "border-neutral-300" : "border-red-300 text-red-700 hover:bg-red-50"}`}>{o.spamAt ? "Restore this unit (not spam)" : "Mark as spam and suspend"}</button>
         </form>
       )}
-      {superadmin && !o.isArchive && !o.spamAt && (
+      {superadmin && !o.isArchive && !removed && !o.spamAt && phrase && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-white p-4">
+          <div>
+            <h2 className="font-medium text-red-800">Delete business</h2>
+            <p className="text-xs text-neutral-600">Its people can no longer log in. Quotations, jobs and customers are kept; you can restore it.</p>
+          </div>
+          <RemoveBusiness organizationId={o.id} unitName={o.name} phrase={phrase} action={removeBusinessAction} />
+        </section>
+      )}
+      {superadmin && !o.isArchive && !o.spamAt && !removed && (
         <section className="grid gap-4 rounded-lg border border-neutral-200 bg-white p-4 lg:grid-cols-2">
           <form action={grantPlanAction} className="space-y-2">
             <h2 className="font-medium">Give a plan (free)</h2>
@@ -140,6 +197,15 @@ export default async function AdminUnitPage({ params, searchParams }: { params: 
         </section>
       )}
     </main>
+  );
+}
+
+function Edit({ label, name, value, required, type = "text" }: { label: string; name: string; value: string; required?: boolean; type?: string }) {
+  return (
+    <label className="block text-sm">
+      <span className="font-medium">{label}</span>
+      <input name={name} type={type} defaultValue={value} required={required} autoComplete="off" className="mt-1 block w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm" />
+    </label>
   );
 }
 
