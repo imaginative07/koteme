@@ -18,7 +18,7 @@ export class CreditError extends Error {
 }
 
 export type CreditSettings = { createCost: number; revisionCost: number; freeRevisions: number; revisionWindowDays: number };
-const DEFAULTS: CreditSettings = { createCost: 1, revisionCost: 1, freeRevisions: 2, revisionWindowDays: 30 };
+const DEFAULTS: CreditSettings = { createCost: 4, revisionCost: 2, freeRevisions: 2, revisionWindowDays: 30 };
 export const PERIOD_DAYS = 30;
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -30,6 +30,16 @@ export async function getCreditSettings(db: Tx | typeof prisma = prisma): Promis
     if (k in out && typeof r.value === "number" && Number.isInteger(r.value) && r.value >= 0) out[k] = r.value;
   }
   return out;
+}
+
+/**
+ * Credits the unit has right now, read-only: if the monthly period has ended (or never started) the plan's
+ * allowance is what the next credit action would grant, so that is what we show. Same rule as ensureCurrentPeriod.
+ * (A plan that expired is only settled by syncPlan at the next credit action.)
+ */
+export function creditsLeft(org: { monthlyCredits: number; bonusCredits: number; currentPeriodStart: Date | null; plan: { creditsPerMonth: number } | null }, now = new Date()): number {
+  const rolled = !!org.plan && (!org.currentPeriodStart || now.getTime() - org.currentPeriodStart.getTime() >= PERIOD_DAYS * DAY);
+  return (rolled ? org.plan!.creditsPerMonth : org.monthlyCredits) + org.bonusCredits;
 }
 
 export type LockedOrg = { id: string; planId: string | null; monthlyCredits: number; bonusCredits: number; currentPeriodStart: Date | null; quotationSeq: number };

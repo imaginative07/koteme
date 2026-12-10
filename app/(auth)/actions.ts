@@ -4,6 +4,7 @@ import { clientIp } from "@/lib/client-ip";
 import { redirect } from "next/navigation";
 import { AuthError } from "next-auth";
 import { signIn, signOut } from "@/lib/auth/auth";
+import { rememberValue } from "@/lib/auth/session-length";
 import { rateLimit } from "@/lib/rate-limit";
 import { normaliseEmail } from "@/lib/auth/email";
 import { completeOnboarding } from "@/modules/accounts/google";
@@ -46,6 +47,7 @@ export async function loginAction(_: FormState, form: FormData): Promise<FormSta
     await signIn("credentials", {
       email: field(form, "email"),
       password: field(form, "password"),
+      remember: rememberValue(form),
       redirectTo: "/home",
     });
   } catch (error) {

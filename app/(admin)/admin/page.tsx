@@ -21,9 +21,9 @@ export default async function AdminHome() {
   const now = new Date();
   const { start: monthStart, key: monthKey } = istMonthStart(now);
   const since30 = new Date(now.getTime() - 30 * DAY);
-  const units = { isArchive: false, spamAt: null };
-  // The archive (deleted old accounts) and units marked as spam are not platform activity.
-  const archiveIds = (await prisma.organization.findMany({ where: { OR: [{ isArchive: true }, { spamAt: { not: null } }] }, select: { id: true } })).map((o) => o.id);
+  const units = { isArchive: false, spamAt: null, status: { not: "SUSPENDED" as const } };
+  // The archive (deleted old accounts), units marked as spam and removed units are not platform activity.
+  const archiveIds = (await prisma.organization.findMany({ where: { OR: [{ isArchive: true }, { spamAt: { not: null } }, { status: "SUSPENDED" }] }, select: { id: true } })).map((o) => o.id);
   const live = { organizationId: { notIn: archiveIds } };
 
   const [

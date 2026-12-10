@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { requirePermission } from "@/lib/auth/session";
+import { creditsLeft, getCreditSettings } from "@/modules/billing/credits";
 
 const BADGE: Record<string, string> = {
   DRAFT: "bg-amber-50 text-amber-800",
@@ -30,7 +31,8 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
     db.quotation.findMany({ where, orderBy: { createdAt: "desc" }, skip: (page - 1) * PAGE, take: PAGE, include: { customer: { select: { companyName: true } } } }),
   ]);
   const pages = Math.max(1, Math.ceil(total / PAGE));
-  const credits = organization.monthlyCredits + organization.bonusCredits;
+  const credits = creditsLeft(organization);
+  const { createCost } = await getCreditSettings();
   const link = (p: Record<string, string | number | undefined>) => {
     const u = new URLSearchParams();
     const merged = { q: q || undefined, status, page: undefined, ...p };
@@ -44,7 +46,7 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">Quotations</h1>
-          <p className="mt-1 text-sm text-neutral-500">{credits} credit{credits === 1 ? "" : "s"} left · finalising a new quotation uses 1</p>
+          <p className="mt-1 text-sm text-neutral-500">{credits} credit{credits === 1 ? "" : "s"} left · finalising a new quotation uses {createCost}</p>
         </div>
         {can("quotations.edit") && <Link href="/quotations/new" className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800">New quotation</Link>}
       </div>

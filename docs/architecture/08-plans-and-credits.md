@@ -8,7 +8,7 @@
 
 ## What a credit is
 
-**1 credit = 1 finalised quotation** (one quotation number / legacy `QTN…` group, any number of
+**Finalising a new quotation costs 4 credits, a paid revision 2** (decided 2026-12-09; was 1 and 1). One quotation (one quotation number / legacy `QTN…` group, any number of
 items or sets inside it).
 
 Free (no credit): trying prices in the calculator, saving drafts, editing a draft, viewing /
@@ -37,17 +37,17 @@ paid quote be reused forever. So: negotiation revisions are cheap, reuse is not.
 | --- | --- |
 | Calculator, drafts, editing a **draft**, chatbot drafts | 0 |
 | View / download PDF / resend a finalised quotation | 0 |
-| **Finalise a new quotation** | **1 credit** |
+| **Finalise a new quotation** | **4 credits** |
 | **Revise** a finalised quotation — same customer, within **30 days** of its first finalisation, revisions 1-2 | **0** |
-| Revise — 3rd and later revision, or after 30 days | **1 credit** |
-| Change the customer | not a revision: "Duplicate as new" → **1 credit** |
+| Revise — 3rd and later revision, or after 30 days | **2 credits** |
+| Change the customer | not a revision: "Duplicate as new" → **4 credits** |
 | Imported legacy quotation — first revision | **0** (one time), then the rules above with the 30 days counted from that revision |
 | Cancel within 24 h of finalising/revising | refund of whatever that revision cost |
 
 All four numbers are superadmin settings (`PlatformSetting`): `credits.createCost = 1`,
 `credits.revisionCost = 1`, `credits.freeRevisions = 2`, `credits.revisionWindowDays = 30`.
 The revise screen shows the cost **before** the user confirms ("This revision is free — 1 of 2
-free revisions left" / "This revision costs 1 credit").
+free revisions left" / "This revision costs 2 credits").
 - Staff use the unit's shared balance.
 
 ## Seed plans (superadmin can change everything in this table)
@@ -56,7 +56,7 @@ free revisions left" / "This revision costs 1 credit").
 | --- | --- | --- | --- |
 | Price | ₹0 | set by superadmin (suggest ₹10,000 / year = legacy "Personal") | set by superadmin (suggest ₹14,900 / year = legacy "Business") |
 | Billing period | none (forever) | 12 months (monthly option possible) | 12 months |
-| **Credits per month** | **20** | **150** | **1,000** |
+| **Credits per month** | **20** | **100** | **500** |
 | Staff seats | 0 | 3 | 10 |
 | Custom prices (override global) | yes | yes | yes |
 | Logo + T&C on PDF | no ("Made with Koteme" footer) | yes | yes |
@@ -67,8 +67,8 @@ free revisions left" / "This revision costs 1 credit").
 | Default at sign-up | ✔ | | |
 
 Why these numbers (from the legacy data, 2020-2026): a shop makes a **median 2, p90 21, max 59**
-quotations a month. Free = 20 covers a typical small shop to try the product; Pro = 150 is ~2.5×
-the busiest shop seen; Max = 1,000 is effectively unlimited for one unit.
+quotations a month. At 4 credits per new quotation (2026-12-09): Free 20 = 5 new quotations a month, Pro 100 = 25, Max 500 = 125.
+(Original sizing at 1 credit each: Free 20, Pro 150 = ~2.5× the busiest shop seen, Max 1,000.)
 
 GST 18% is added on top of the plan price at checkout (legacy rule). Coupons (percent off,
 valid dates, per plan) stay, superadmin-managed.

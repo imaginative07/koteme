@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ActionForm, AuthCard, Field } from "@/components/ui/form";
+import { ActionForm, AuthCard, CheckboxField, Field } from "@/components/ui/form";
 import { GoogleButton } from "@/components/ui/google-button";
 import { isGoogleEnabled } from "@/modules/accounts/google";
 import { loginAction } from "../actions";
@@ -30,6 +30,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <ActionForm action={loginAction} submitLabel="Log in">
         <Field label="Email" name="email" type="email" required autoComplete="email" />
         <Field label="Password" name="password" type="password" required autoComplete="current-password" />
+        <CheckboxField label="Remember me" name="remember" />
       </ActionForm>
       <div className="mt-4 flex justify-between text-sm text-neutral-600">
         <Link href="/forgot-password" className="underline">Forgot password?</Link>

@@ -704,8 +704,18 @@ export function QuoteBuilder(props: {
         <section key={i} className="rounded-lg border border-neutral-200 bg-white p-4">
           <div className="mb-3 flex flex-wrap items-end gap-3">
             <label className="block min-w-[16rem] flex-1 text-sm sm:max-w-md">
-              <span className="font-medium">Item {items.length > 1 ? i + 1 : ""} name</span> <span className="text-xs text-neutral-500">(printed on the quotation)</span>
-              <input className={`${input} font-medium`} maxLength={120} placeholder="e.g. Brochure 12 pages" value={item.title} onChange={(e) => setItems(items.map((it, a) => (a === i ? { ...it, title: e.target.value } : it)))} />
+              <span className="font-medium">Product {items.length > 1 ? i + 1 : ""} / item name</span> <span className="text-xs text-neutral-500">(pick from the list or type your own; printed on the quotation)</span>
+              <input
+                className={`${input} font-medium`}
+                list={`item-names-${i}`}
+                maxLength={120}
+                placeholder="e.g. Brochure 12 pages"
+                value={item.title}
+                onChange={(e) => setItems(items.map((it, a) => (a === i ? { ...it, title: e.target.value } : it)))}
+              />
+              <datalist id={`item-names-${i}`}>
+                {o.products.filter((p) => !p.upcoming).map((p) => <option key={p.name} value={p.name} />)}
+              </datalist>
             </label>
             {items.length > 1 && <button type="button" className="ml-auto pb-2 text-sm text-red-700 underline" onClick={() => setItems(items.filter((_, a) => a !== i))}>Remove item</button>}
           </div>
