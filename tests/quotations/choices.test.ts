@@ -35,6 +35,14 @@ describe("builder dependent choices", () => {
     const paperLine = q.lines.find((l) => /paper/i.test(l.label))!;
     expect(est.price).toBeCloseTo(paperLine.amount, 6);
     expect(est.detail).toMatch(/kg × ₹/);
+    // The screen shows its working so a figure can be checked: sheets, whole-inch sheet size, GSM, kg, rate.
+    expect(est.detail).toMatch(/^375 sheets of 23×36 in × 300 GSM = [\d.]+ kg × ₹[\d.]+\/kg$/);
+  });
+
+  it("a custom sheet shows its exact inches in the working and in the price", () => {
+    const est = paperEstimate(o, "custom", false, "Art paper", 300, 100, [22.5, 35.25])!;
+    expect(est.detail).toMatch(/^100 sheets of 22.5×35.25 in × 300 GSM = /);
+    expect(est.price).toBeCloseTo((22.5 * 35.25 * 300 * 100) / 1554 / 1000 * Number(est.detail.match(/₹([\d.]+)\/kg/)![1]), 6);
   });
 
   it("special sheet → only special qualities for that sheet; GSMs only those priced on it; estimate per sheet", () => {
