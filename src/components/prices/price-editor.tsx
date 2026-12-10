@@ -37,6 +37,8 @@ type Props = {
   savedMessage: string;
   removedMessage: string;
   showFilter?: boolean;
+  /** Row button text (unit screens: "Change price"; superadmin global prices: "Edit"). */
+  editLabel?: string;
 };
 
 const BADGES = {
@@ -46,8 +48,8 @@ const BADGES = {
   global: null,
 } as const;
 
-/** Price list with in-place editing: Change price → edit the row → Save / Cancel (no page changes). */
-export function PriceEditor({ table, fields: all, rows, saveAction, removeAction, savedMessage, removedMessage, showFilter }: Props) {
+/** Price list with in-place editing: Change price (or Edit) → edit the row → Save / Cancel (no page changes). */
+export function PriceEditor({ table, fields: all, rows, saveAction, removeAction, savedMessage, removedMessage, showFilter, editLabel = "Change price" }: Props) {
   const fields = useMemo(() => all.filter((f) => !f.hidden), [all]);
   const [query, setQuery] = useState("");
   const [only, setOnly] = useState<"all" | "yours">("all");
@@ -183,7 +185,7 @@ export function PriceEditor({ table, fields: all, rows, saveAction, removeAction
                         </div>
                       ) : r.canEdit ? (
                         <div className="flex flex-wrap justify-end gap-x-3 gap-y-1">
-                          <button type="button" onClick={() => startEdit(r)} className="underline">Change price</button>
+                          <button type="button" onClick={() => startEdit(r)} className="underline">{editLabel}</button>
                           {r.removeLabel && <button type="button" onClick={() => { setConfirmId(r.id); setEditingId(null); setError(null); setFlash(null); }} className="text-red-700 underline">{r.removeLabel}</button>}
                         </div>
                       ) : null}
