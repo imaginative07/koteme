@@ -6,6 +6,7 @@ import { normaliseEmail } from "@/lib/auth/email";
 import { checkSignupEmailDomain } from "@/lib/auth/email-domain";
 import { sendEmail } from "@/lib/notify/email";
 import { startCreditPeriod } from "./accounts";
+import { isDisabledUser, notifyDisabledAttempt } from "./disabled";
 
 // Google sign-in / sign-up — docs/architecture/11-authentication.md
 
@@ -14,7 +15,7 @@ export type GoogleProfile = { sub: string; email?: string | null; emailVerified?
 /** `code` goes into /login?error=<code> (see LOGIN_ERRORS in the login page). */
 export type GoogleResult =
   | { ok: true; user: { id: string; email: string; name: string; sessionVersion: number }; isNew: boolean }
-  | { ok: false; code: "google_unverified" | "google_disabled" | "google_closed" | "google_domain" | "google_admin" | "google_merge" };
+  | { ok: false; code: "google_unverified" | "google_disabled" | "google_closed" | "google_domain" | "google_admin" | "google_merge" | "account_disabled" };
 
 /** The "Continue with Google" button shows only when the server has credentials AND the superadmin toggle is not off. */
 export async function isGoogleEnabled(): Promise<boolean> {
@@ -35,6 +36,13 @@ async function activateOwnedUnits(userId: string) {
  * Decides who a verified Google identity is. Never trusts anything but the ID-token claims Auth.js
  * already verified (issuer, audience, state, PKCE).
  */
+/** Every business of this user was removed: no sign-in, the admins are told. */
+async function disabled(userId: string, email: string): Promise<boolean> {
+  if (!(await isDisabledUser(userId))) return false;
+  void notifyDisabledAttempt("google", userId, email);
+  return true;
+}
+
 export async function resolveGoogleSignIn(profile: GoogleProfile): Promise<GoogleResult> {
   if (!profile.sub || !profile.email || profile.emailVerified !== true) return { ok: false, code: "google_unverified" };
   if (!(await isGoogleEnabled())) return { ok: false, code: "google_disabled" };
@@ -48,6 +56,7 @@ export async function resolveGoogleSignIn(profile: GoogleProfile): Promise<Googl
   if (linked) {
     // Admins sign in with email + password only (there is no profile page to link Google deliberately yet).
     if (linked.user.platformRole !== "NONE") return { ok: false, code: "google_admin" };
+    if (await disabled(linked.user.id, email)) return { ok: false, code: "account_disabled" };
     return linked.user.needsMerge ? { ok: false, code: "google_merge" } : sessionFor(linked.user, false);
   }
 
@@ -55,6 +64,8 @@ export async function resolveGoogleSignIn(profile: GoogleProfile): Promise<Googl
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
     if (existing.platformRole !== "NONE") return { ok: false, code: "google_admin" };
+    // Before linkExisting, which writes (session bump, password clear, unit activation).
+    if (await disabled(existing.id, email)) return { ok: false, code: "account_disabled" };
     if (existing.needsMerge) return { ok: false, code: "google_merge" };
     return linkExisting(existing, profile);
   }

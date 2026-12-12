@@ -13,6 +13,9 @@ class UnverifiedEmail extends CredentialsSignin {
 class TooManyAttempts extends CredentialsSignin {
   code = "rate_limited";
 }
+class AccountDisabled extends CredentialsSignin {
+  code = "disabled";
+}
 
 // JWT sessions: Auth.js v5 does not create database sessions for the Credentials provider.
 // Revocation works through `sv` (User.sessionVersion), checked by requireSession() on every request.
@@ -33,6 +36,7 @@ export const authConfig: NextAuthConfig = {
         const result = await authenticateWithPassword(email, password);
         if (!result.ok) {
           if (result.reason === "unverified") throw new UnverifiedEmail();
+          if (result.reason === "disabled") throw new AccountDisabled();
           return null;
         }
         // Only the exact value "1" (the checkbox) means remember; anything else is a short session.

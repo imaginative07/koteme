@@ -13,6 +13,7 @@ import {
 import { consumeToken, createToken } from "@/lib/auth/tokens";
 import { sendEmail } from "@/lib/notify/email";
 import { checkSignupEmailDomain } from "@/lib/auth/email-domain";
+import { isDisabledUser, notifyDisabledAttempt } from "./disabled";
 
 // ---------------------------------------------------------------------------
 // Sign-up (printing unit + owner) — docs/architecture/11-authentication.md
@@ -113,7 +114,10 @@ export async function signUp(input: unknown): Promise<SignupResult> {
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
       // The user must know to log in, so the message says the account exists (rate limited at the action layer).
-      const existing = await prisma.user.findUnique({ where: { email }, select: { emailVerified: true } });
+      const existing = await prisma.user.findUnique({ where: { email }, select: { id: true, emailVerified: true } });
+      // A disabled user (business removed) gets the same generic reply (no password was given, so the
+      // reply must not reveal the removal); the admins are told. Login says "disabled" after the password.
+      if (existing && (await isDisabledUser(existing.id))) void notifyDisabledAttempt("signup", existing.id, email);
       if (existing && !existing.emailVerified) {
         return { ok: false, error: "This email is already registered but not confirmed yet. Use “Forgot password?” on the log in page to get back in: it also confirms your email." };
       }
@@ -169,7 +173,14 @@ export async function verifyEmail(rawToken: string): Promise<boolean> {
 
 export type LoginResult =
   | { ok: true; user: { id: string; email: string; name: string; sessionVersion: number } }
-  | { ok: false; reason: "invalid" | "unverified" };
+  | { ok: false; reason: "invalid" | "unverified" | "disabled" };
+
+/** Right password, but every business of this user was removed: no session, admins are told. */
+async function blockIfDisabled(userId: string, email: string): Promise<boolean> {
+  if (!(await isDisabledUser(userId))) return false;
+  void notifyDisabledAttempt("login", userId, email);
+  return true;
+}
 
 /**
  * Email + password check.
@@ -191,10 +202,13 @@ export async function authenticateWithPassword(emailInput: string, password: str
 
   if (user.passwordHash && (await verifyPassword(user.passwordHash, password))) {
     if (!user.emailVerified && !isLegacyAccount) return { ok: false, reason: "unverified" };
+    if (await blockIfDisabled(user.id, email)) return { ok: false, reason: "disabled" };
     return { ok: true, user: { id: user.id, email, name: user.name, sessionVersion: user.sessionVersion } };
   }
 
   if (!user.passwordHash && user.legacyPasswordWrapped && (await verifyLegacyPassword(user.legacyPasswordWrapped, password))) {
+    // Before the rehash and the confirmation email: a disabled user triggers no writes or mail.
+    if (await blockIfDisabled(user.id, email)) return { ok: false, reason: "disabled" };
     const passwordHash = await hashPassword(password);
     // Conditional update: if two logins race, only one rehash wins; both are valid logins.
     await prisma.user.updateMany({
