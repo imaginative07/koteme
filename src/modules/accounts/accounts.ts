@@ -26,7 +26,7 @@ export const signupSchema = z.object({
     .trim()
     .regex(/^\+?[0-9 ]{8,16}$/, "Enter a valid phone number"),
   password: z.string().min(MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters`).max(200),
-  unitName: z.string().trim().min(2, "Enter your printing unit name").max(120),
+  unitName: z.string().trim().min(2, "Enter your business name").max(120),
   city: z.string().trim().max(60).optional().or(z.literal("")),
   state: z.string().trim().max(60).optional().or(z.literal("")),
 });

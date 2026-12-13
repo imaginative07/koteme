@@ -13,7 +13,7 @@ export default async function OnboardingPage() {
     <AuthCard title="Set up your printing unit">
       <p className="mb-4 text-sm text-neutral-600">Signed in as {user.email}. Tell us about your printing unit to start quoting.</p>
       <ActionForm action={onboardingAction} submitLabel="Create printing unit">
-        <Field label="Printing unit name" name="unitName" required autoComplete="organization" />
+        <Field label="Business Name" name="unitName" required autoComplete="organization" />
         <Field label="Phone" name="phone" type="tel" required autoComplete="tel" />
         <div className="grid grid-cols-2 gap-3">
           <Field label="City" name="city" autoComplete="address-level2" />

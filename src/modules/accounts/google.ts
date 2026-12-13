@@ -137,7 +137,7 @@ async function linkExisting(user: { id: string; email: string | null; name: stri
 // ---------------------------------------------------------------------------
 
 export const onboardingSchema = z.object({
-  unitName: z.string().trim().min(2, "Enter your printing unit name").max(120),
+  unitName: z.string().trim().min(2, "Enter your business name").max(120),
   phone: z.string().trim().regex(/^\+?[0-9 ]{8,16}$/, "Enter a valid phone number"),
   city: z.string().trim().max(60).optional().or(z.literal("")),
   state: z.string().trim().max(60).optional().or(z.literal("")),
