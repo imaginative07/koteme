@@ -33,10 +33,9 @@ const businessSchema = z.object({
 const slugify = (name: string) =>
   `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "unit"}-${randomBytes(3).toString("hex")}`;
 
-/** The units list's "Removed" tab and the restore check use this one rule. */
-// The legacy archive unit is also SUSPENDED with no spamAt, so it is excluded explicitly.
-export const REMOVED = { status: "SUSPENDED" as const, spamAt: null, isArchive: false };
-export const isRemoved = (o: { status: string; spamAt: Date | null; isArchive: boolean }) => o.status === "SUSPENDED" && o.spamAt === null && !o.isArchive;
+/** The units list's "Removed" tab and the restore check use this one rule (see org-state.ts). */
+import { REMOVED, isRemoved } from "./org-state";
+export { REMOVED, isRemoved };
 
 export type CreatedBusiness = { organizationId: string; ownerEmail: string; setPasswordLink: string; emailed: boolean };
 
