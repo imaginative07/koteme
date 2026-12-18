@@ -3,6 +3,7 @@ import { ActionForm, AuthCard, CheckboxField, Field } from "@/components/ui/form
 import { GoogleButton } from "@/components/ui/google-button";
 import { isGoogleEnabled } from "@/modules/accounts/google";
 import { loginAction } from "../actions";
+import { DISABLED_MESSAGE } from "@/modules/admin/org-state";
 
 const LOGIN_ERRORS: Record<string, string> = {
   google_unverified: "Google could not confirm that email address. Use an email you have verified with Google.",
@@ -12,6 +13,7 @@ const LOGIN_ERRORS: Record<string, string> = {
   google_admin: "This is a platform admin account. Log in with your email and password.",
   google_merge: "This account needs to be merged by support before it can sign in with Google.",
   rate_limited: "Too many attempts. Try again in a few minutes.",
+  account_disabled: DISABLED_MESSAGE,
   no_unit: "This account has no printing unit. Contact support.",
   AccessDenied: "Google sign-in was cancelled or not allowed.",
 };

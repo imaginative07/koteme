@@ -11,6 +11,7 @@ import { completeOnboarding } from "@/modules/accounts/google";
 import { requireUser } from "@/lib/auth/session";
 import { requestPasswordReset, resendVerification, resetPassword, signUp } from "@/modules/accounts/accounts";
 import type { FormState } from "@/components/ui/form";
+import { DISABLED_MESSAGE } from "@/modules/admin/org-state";
 
 /**
  * Client IP for rate limiting. Headers are only trusted when the deployment says so:
@@ -54,6 +55,7 @@ export async function loginAction(_: FormState, form: FormData): Promise<FormSta
     if (error instanceof AuthError) {
       const code = (error as AuthError & { code?: string }).code;
       if (code === "unverified") return { error: "Confirm your email first. We sent you a link when you signed up. Lost it? Use “Forgot password?” below to get back in." };
+      if (code === "disabled") return { error: DISABLED_MESSAGE };
       if (code === "rate_limited") return { error: "Too many attempts. Try again in a few minutes." };
       return { error: "Email or password is incorrect." };
     }
