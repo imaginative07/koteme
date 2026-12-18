@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { computeItem } from "@/modules/pricing/compute";
 import { builderOptions } from "@/modules/quotations/options";
-import { BUSINESS_CARD_SIZE, digitalChoices, gsmChoices, isBusinessCard, paperEstimate, qualityChoices, sheetChoices } from "@/modules/quotations/choices";
+import { BUSINESS_CARD_SIZE, allQualityChoices, digitalChoices, gsmChoices, isBusinessCard, paperEstimate, qualityChoices, sheetChoices, unpricedQualities } from "@/modules/quotations/choices";
 import { listsForLegacyUser, quotes } from "../pricing/legacy-harness";
+
+const qualityChoicesAll = (x: Parameters<typeof allQualityChoices>[0]) => allQualityChoices(x).map((q) => q.quality.toLowerCase());
 
 /** The builder's dependent dropdowns must show exactly what the engine will price. */
 const userId = quotes.find((q) => q.legacyId === 291)!.legacyUserId;
@@ -78,5 +80,31 @@ describe("builder dependent choices", () => {
     expect(isBusinessCard("Buisness Cards")).toBe(true);
     expect(isBusinessCard("Business Card")).toBe(true);
     expect(isBusinessCard("Brochures")).toBe(false);
+  });
+});
+
+describe("paper qualities that cannot be priced yet", () => {
+  it("lists special paper without a set-up special sheet and regular paper without a per-kg price, once, skipping names already offered", () => {
+    const base = builderOptions(lists);
+    const sheet = base.sheets.find((s) => s.special)!.size;
+    const opts = {
+      ...base,
+      specialPapers: [
+        ...base.specialPapers,
+        { quality: "Zeta Pearl", gsm: 250, sheetSize: "99X99", pricePerSheet: 10 },
+        { quality: "zeta pearl ", gsm: 300, sheetSize: "98X98", pricePerSheet: 12 },
+        { quality: "Alpha Shine", gsm: 250, sheetSize: sheet, pricePerSheet: 10 },
+        { quality: "Alpha Shine", gsm: 300, sheetSize: "99X99", pricePerSheet: 12 },
+      ],
+      paperGsm: [...base.paperGsm, { quality: "Beta Bond", gsm: 90, sheetSize: "23X36" }],
+    };
+    const unpriced = unpricedQualities(opts);
+    expect(unpriced.filter((u) => u.quality.toLowerCase() === "zeta pearl")).toEqual([{ quality: "Zeta Pearl", special: true, reason: "no sheet size set up" }]);
+    expect(unpriced).toContainEqual({ quality: "Beta Bond", special: false, reason: "no price per kg" });
+    // Alpha Shine is offered (one row is on a set-up sheet), so it is not listed as unpriced.
+    expect(unpriced.some((u) => u.quality === "Alpha Shine")).toBe(false);
+    // Nothing listed is also offered.
+    const offered = new Set(qualityChoicesAll(opts));
+    expect(unpriced.some((u) => offered.has(u.quality.toLowerCase()))).toBe(false);
   });
 });

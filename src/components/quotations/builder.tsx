@@ -4,7 +4,7 @@ import { createContext, useContext, useMemo, useState, useTransition } from "rea
 import { useRouter } from "next/navigation";
 import type { BuilderOptions } from "@/modules/quotations/options";
 import {
-  BUSINESS_CARD_SIZE, allQualityChoices, customSheetCount, digitalChoices, gsmChoicesAnySheet, isBusinessCard, isReady, paperEstimate, sheetChoices,
+  BUSINESS_CARD_SIZE, allQualityChoices, customSheetCount, digitalChoices, gsmChoicesAnySheet, isBusinessCard, isReady, paperEstimate, sheetChoices, unpricedQualities,
   sheetChoicesForPaper, type ItemBasics, type SheetChoice,
 } from "@/modules/quotations/choices";
 import { customSheetInches, customSheetLabel } from "@/modules/pricing/imposition";
@@ -181,6 +181,7 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
   const fitting = sheetChoices(o, basics);
   const special = isSpecialPaper(o, fitting, view);
   const qualities = allQualityChoices(o);
+  const unpriced = unpricedQualities(o);
   const gsms = view.quality ? gsmChoicesAnySheet(o, view.quality, special) : [];
   const sheets = sheetChoicesForPaper(o, basics, view.quality ? { quality: view.quality, gsm: view.gsm, special } : undefined);
   const custom = view.customSheet;
@@ -304,6 +305,8 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
                     { value: "", label: "No paper (customer supplies)" },
                     ...qualities.filter((q) => !q.special).map((q) => ({ value: `r|${q.quality}`, label: q.quality, group: "Regular paper" })),
                     ...qualities.filter((q) => q.special).map((q) => ({ value: `s|${q.quality}`, label: q.quality, group: "Special paper" })),
+                    // Greyed out: in the price lists but not priceable yet (ask the admin).
+                    ...unpriced.map((q) => ({ value: `x|${q.quality}`, label: `${q.quality} (${q.reason})`, group: "Not set up yet (ask admin)", disabled: true })),
                   ]}
                 />
               </L>

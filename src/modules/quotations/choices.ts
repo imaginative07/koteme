@@ -66,6 +66,25 @@ export function allQualityChoices(o: BuilderOptions): QualityChoice[] {
   return [...o.regularPapers.map((quality) => ({ quality, special: false })), ...special.map((quality) => ({ quality, special: true }))];
 }
 
+export type UnpricedQuality = { quality: string; special: boolean; reason: string };
+
+/**
+ * Paper qualities in the price lists that the form cannot price yet, shown greyed out so nobody wonders
+ * where they went: special paper whose sheet sizes are not set up as special sheets, and regular paper
+ * with a GSM list but no price per kg. Names already offered (either kind) are left out.
+ */
+export function unpricedQualities(o: BuilderOptions): UnpricedQuality[] {
+  const shown = new Set(allQualityChoices(o).map((q) => lc(q.quality)));
+  const out = new Map<string, UnpricedQuality>();
+  const add = (quality: string, special: boolean, reason: string) => {
+    const k = lc(quality);
+    if (k && !shown.has(k) && !out.has(k)) out.set(k, { quality: quality.trim(), special, reason });
+  };
+  for (const p of o.specialPapers) add(p.quality, true, "no sheet size set up");
+  for (const p of o.paperGsm) add(p.quality, false, "no price per kg");
+  return [...out.values()].sort((a, b) => a.quality.localeCompare(b.quality));
+}
+
 /** GSMs for a quality on any sheet (regular: paper_gsm list, typed GSM also allowed; special: priced GSMs). */
 export function gsmChoicesAnySheet(o: BuilderOptions, quality: string, special: boolean): number[] {
   const q = lc(quality);
