@@ -1,6 +1,6 @@
 import { binding } from "./binding";
 import { digitalPrinting } from "./digital";
-import { coating, creasing, embossing, goldFoil, grinding, pasting, pouch, punching, specialEffect, type PrintedOn } from "./finishing";
+import { coating, creasing, embossing, goldFoil, grinding, paperBagRope, pasting, pouch, punching, specialEffect, type PrintedOn } from "./finishing";
 import { customSheetInches, customSheetLabel, parseSize, sheetsForItem } from "./imposition";
 import { lamination } from "./lamination";
 import { eq, pickRow, requireRow } from "./lookup";
@@ -163,7 +163,11 @@ export function computeItem(lists: PriceLists, input: unknown): ItemQuote {
   }
   if (spec.embossing) add("embossing", "Embossing", embossing(lists, { quantity: qty, dyeCharges: spec.embossing.dyeCharges }).price);
   if (spec.pouch) add("pouch", `Pouch (${spec.pouch.type})`, pouch(lists, { type: spec.pouch.type, quantity: qty }).price);
-  if (spec.pasting) add("pasting", `Pasting (${spec.pasting.cardQuality}, ${spec.pasting.size})`, pasting(lists, { ...spec.pasting, quantity: qty }).price);
+  if (spec.pasting) {
+    const bag = spec.pasting.table === "paper_bag_pasting";
+    add("pasting", `${bag ? "Paper bag pasting" : "Pasting"} (${spec.pasting.cardQuality}, ${spec.pasting.size})`, pasting(lists, { ...spec.pasting, quantity: qty }).price);
+    if (bag && spec.pasting.rope) add("paper-bag-rope", `Paper bag rope (${spec.pasting.rope})`, paperBagRope(lists, { type: spec.pasting.rope, quantity: qty }).price);
+  }
   if (spec.grinding) add("grinding", "Grinding", grinding(lists, { sheetSize: sheetsInfo.size, sheets: sheetsInfo.count }).price);
   if (spec.extras.designing) add("designing", "Designing charges", spec.extras.designing);
   if (spec.extras.handling) add("handling", "Handling charges", spec.extras.handling);

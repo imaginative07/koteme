@@ -28,7 +28,9 @@ export type BuilderOptions = {
   coating: { type: string; size: string }[];
   specialEffects: { type: string; size: string }[];
   pouches: string[];
-  pasting: { table: "pasting" | "box_pasting"; quality: string }[];
+  pasting: { table: "pasting" | "box_pasting" | "paper_bag_pasting"; quality: string }[];
+  /** Paper bag rope types (paper_bag_rope), offered when pasting is Paper bag. */
+  bagRopes: string[];
 };
 
 const str = (v: unknown) => String(v ?? "").trim();
@@ -87,6 +89,8 @@ export function builderOptions(lists: PriceLists): BuilderOptions {
     pasting: [
       ...rows(lists, "pasting").map((r) => ({ table: "pasting" as const, quality: str(r.card_quality) })),
       ...rows(lists, "box_pasting").map((r) => ({ table: "box_pasting" as const, quality: str(r.card_quality) })),
+      ...rows(lists, "paper_bag_pasting").map((r) => ({ table: "paper_bag_pasting" as const, quality: str(r.card_quality) })),
     ],
+    bagRopes: uniq(rows(lists, "paper_bag_rope").map((r) => str(r.rope_type)), lc),
   };
 }

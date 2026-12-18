@@ -1,12 +1,12 @@
 /** LOCAL DEV ONLY: legacy rows whose owner id is not in users (counts only). */
 import mysql from "mysql2/promise";
-import { PRICE_TABLE_KEYS } from "../../src/modules/price-masters/registry";
+import { LEGACY_PRICE_TABLE_KEYS } from "../../src/modules/price-masters/registry";
 process.loadEnvFile(".env.local");
 async function main() {
   const c = await mysql.createConnection({ uri: process.env.LEGACY_DATABASE_URL! });
   const q = async (sql: string) => (await c.query(sql))[0] as Record<string, number>[];
   const out: Record<string, string> = {};
-  for (const t of PRICE_TABLE_KEYS) {
+  for (const t of LEGACY_PRICE_TABLE_KEYS) {
     const r = await q(`SELECT userId, COUNT(*) n FROM \`${t}\` WHERE userId <> 1 AND userId NOT IN (SELECT id FROM users) GROUP BY userId`);
     if (r.length) out[t] = r.map((x) => `u${x.userId}:${x.n}`).join(" ");
   }

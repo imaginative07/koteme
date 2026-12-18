@@ -488,10 +488,11 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
             <select
               className={input}
               value={String(opt("pasting")?.table)}
-              onChange={(e) => { const table = e.target.value; set({ pasting: { ...opt("pasting"), table, cardQuality: o.pasting.find((p) => p.table === table)?.quality } }); }}
+              onChange={(e) => { const table = e.target.value; set({ pasting: { ...opt("pasting"), table, cardQuality: o.pasting.find((p) => p.table === table)?.quality, rope: undefined } }); }}
             >
               {o.pasting.some((p) => p.table === "pasting") && <option value="pasting">Envelope</option>}
               {o.pasting.some((p) => p.table === "box_pasting") && <option value="box_pasting">Box</option>}
+              {o.pasting.some((p) => p.table === "paper_bag_pasting") && <option value="paper_bag_pasting">Paper bag</option>}
             </select>
             <Pick value={String(opt("pasting")?.size)} options={["Small", "Medium", "Large"]} onChange={(v) => set({ pasting: { ...opt("pasting"), size: v } })} />
             <span className="col-span-2">
@@ -499,9 +500,19 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
                 className={input}
                 value={String(opt("pasting")?.cardQuality)}
                 onChange={(v) => set({ pasting: { ...opt("pasting"), cardQuality: v } })}
-                options={o.pasting.filter((p) => p.table === opt("pasting")?.table).map((p) => ({ value: p.quality, label: `${opt("pasting")?.table === "box_pasting" ? "Side pasting: " : "Paper & pasting: "}${p.quality}` }))}
+                options={o.pasting.filter((p) => p.table === opt("pasting")?.table).map((p) => ({ value: p.quality, label: `${({ box_pasting: "Side pasting: ", paper_bag_pasting: "Paper bag: " } as Record<string, string>)[String(opt("pasting")?.table)] ?? "Paper & pasting: "}${p.quality}` }))}
               />
             </span>
+            {opt("pasting")?.table === "paper_bag_pasting" && (o.bagRopes.length > 0 || !!opt("pasting")?.rope) && (
+              <select className={input} aria-label="Rope" value={String(opt("pasting")?.rope ?? "")} onChange={(e) => set({ pasting: { ...opt("pasting"), rope: e.target.value || undefined } })}>
+                <option value="">No rope</option>
+                {o.bagRopes.map((r) => <option key={r} value={r}>Rope: {r}</option>)}
+                {/* A saved rope whose price row was removed stays visible (and can be changed) instead of silently failing. */}
+                {!!opt("pasting")?.rope && !o.bagRopes.some((r) => r.toLowerCase() === String(opt("pasting")?.rope).toLowerCase()) && (
+                  <option value={String(opt("pasting")?.rope)}>Rope: {String(opt("pasting")?.rope)} (no price set)</option>
+                )}
+              </select>
+            )}
           </Toggle>
           <Toggle label="Creasing / Half cutting" field="creasingLines" on={!!spec.creasingLines} onToggle={() => set({ creasingLines: spec.creasingLines ? undefined : 1 })}>
             <SearchSelect
@@ -826,7 +837,11 @@ export function QuoteBuilder(props: {
         </L>
       </div>
       <div className="sticky bottom-0 flex items-center justify-between border-t border-neutral-200 bg-white py-3">
-        <span className="text-sm text-neutral-600">Calculated so far: <strong>{money(total + extraTotal)}</strong> (the server re-prices everything on save)</span>
+        <span className="text-sm text-neutral-600">
+          Calculated so far: <strong>{money(total + extraTotal)}</strong> (the server re-prices everything on save)
+          {/* For the printer only: the builder is never part of the PDF or the customer share link. */}
+          <span className="mt-0.5 block text-xs text-neutral-500">Koteme can make mistakes. Please double-check important details before sending.</span>
+        </span>
         <div className="flex items-center gap-3">
           {message && <span role={message.kind === "error" ? "alert" : "status"} className={message.kind === "error" ? "text-sm text-red-700" : message.kind === "warn" ? "text-sm text-amber-700" : "text-sm text-green-700"}>{message.text}</span>}
           <button type="button" disabled={pending} onClick={save} className="rounded-md bg-neutral-900 px-4 py-2 text-white disabled:opacity-60">{pending ? "Saving…" : "Save draft"}</button>

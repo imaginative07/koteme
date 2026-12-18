@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db/prisma";
-import { naturalKeyOf, parsePriceData, PRICE_TABLE_KEYS } from "@/modules/price-masters/registry";
+import { LEGACY_PRICE_TABLE_KEYS, naturalKeyOf, parsePriceData, PRICE_TABLE_KEYS } from "@/modules/price-masters/registry";
 import {
   deleteGlobal,
   deleteUnitRow,
@@ -35,8 +35,16 @@ beforeEach(async () => {
 });
 
 describe("registry", () => {
-  it("has all 24 legacy tables", () => {
-    expect(PRICE_TABLE_KEYS).toHaveLength(24);
+  it("has all 24 legacy tables plus the 2 paper bag lists; scripts read only the legacy ones", () => {
+    expect(LEGACY_PRICE_TABLE_KEYS).toHaveLength(24);
+    expect(PRICE_TABLE_KEYS).toHaveLength(26);
+    expect(PRICE_TABLE_KEYS.filter((t) => !LEGACY_PRICE_TABLE_KEYS.includes(t))).toEqual(["paper_bag_pasting", "paper_bag_rope"]);
+  });
+
+  it("validates paper bag rope rows", () => {
+    expect(parsePriceData("paper_bag_rope", { rope_type: "Cotton", price_per_bag: "1.50", min_price: "300" })).toEqual({ ok: true, data: { rope_type: "Cotton", price_per_bag: "1.50", min_price: "300" } });
+    expect(parsePriceData("paper_bag_rope", { rope_type: "Cotton", price_per_bag: "-1", min_price: "300" }).ok).toBe(false);
+    expect(parsePriceData("paper_bag_rope", { rope_type: "", price_per_bag: "1", min_price: "300" }).ok).toBe(false);
   });
 
   it("validates fields, keeps money as exact strings, rejects unknown fields", () => {

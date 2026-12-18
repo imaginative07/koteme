@@ -53,7 +53,8 @@ export const itemSpecSchema = z
     punching: z.object({ size: size3, halfCut: z.boolean().default(false), quantity: z.number().int().positive().optional(), dieCharges: z.number().min(0).optional() }).optional(),
     embossing: z.object({ dyeCharges: z.number().min(0).default(0) }).optional(),
     pouch: z.object({ type: z.string().trim().min(1) }).optional(),
-    pasting: z.object({ table: z.enum(["pasting", "box_pasting"]), cardQuality: z.string().trim().min(1), size: size3 }).optional(),
+    /** rope: paper bag only (paper_bag_rope type); ignored for envelope / box. */
+    pasting: z.object({ table: z.enum(["pasting", "box_pasting", "paper_bag_pasting"]), cardQuality: z.string().trim().min(1), size: size3, rope: z.string().trim().min(1).optional() }).optional(),
     grinding: z.boolean().optional(),
     extras: z
       .object({

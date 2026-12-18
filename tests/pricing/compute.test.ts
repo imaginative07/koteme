@@ -114,6 +114,28 @@ describe("owner changes 2026-12-01", () => {
     expect(line(foil, "gold-foil")).toBe(line(uv, "special-effect"));
   });
 
+  it("paper bag pasting uses its own list like envelope pasting; rope is per bag with a minimum", () => {
+    const unit = (data: Record<string, string>) => ({ source: "unit" as const, order: 0, data });
+    const bagLists = {
+      ...lists,
+      paper_bag_pasting: [unit({ card_quality: "Kraft 120", min_qty: "1000", min_price_small: "400", min_price_medium: "500", min_price_large: "600", small_price: "700", medium_price: "800", large_price: "900" })],
+      paper_bag_rope: [unit({ rope_type: "Cotton", price_per_bag: "1.50", min_price: "300" })],
+    };
+    const bag = (quantity: number, rope?: string) =>
+      computeItem(bagLists, { ...base, quantity, pasting: { table: "paper_bag_pasting", cardQuality: "Kraft 120", size: "Medium", rope } });
+    expect(line(bag(500), "pasting")).toBe(500); // below min qty: medium min price
+    expect(line(bag(5000), "pasting")).toBe(4000); // 5 × 800
+    expect(bag(5000).lines.find((l) => l.key === "pasting")?.label).toBe("Paper bag pasting (Kraft 120, Medium)");
+    expect(line(bag(5000), "paper-bag-rope")).toBeUndefined(); // no rope chosen
+    expect(line(bag(5000, "Cotton"), "paper-bag-rope")).toBe(7500); // 5000 × 1.50
+    expect(line(bag(100, "Cotton"), "paper-bag-rope")).toBe(300); // 150 → min 300
+    // Rope is ignored for envelope pasting.
+    const env = computeItem(bagLists, { ...base, pasting: { table: "pasting", cardQuality: lists.pasting![0].data.card_quality as string, size: "Small", rope: "Cotton" } });
+    expect(line(env, "paper-bag-rope")).toBeUndefined();
+    // A missing rope price is reported, not priced at zero.
+    expect(() => bag(5000, "Jute")).toThrow(PricingError);
+  });
+
   it("punching die charges are added once", () => {
     const plain = computeItem(lists, { ...base, punching: { size: "Small", halfCut: true } });
     const withDie = computeItem(lists, { ...base, punching: { size: "Small", halfCut: true, dieCharges: 750 } });

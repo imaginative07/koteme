@@ -145,12 +145,25 @@ export function pouch(lists: PriceLists, input: { type: string; quantity: number
   return { price: floatval(row.pouch_price) * input.quantity };
 }
 
-/** Estimate.php Envelope_price(): envelope → `pasting`, box → `box_pasting`; qty < min_qty → min by size, else qty/1000 × size rate. */
-export function pasting(lists: PriceLists, input: { table: "pasting" | "box_pasting"; cardQuality: string; size: SizeLabel; quantity: number }) {
+export type PastingTable = "pasting" | "box_pasting" | "paper_bag_pasting";
+
+/**
+ * Estimate.php Envelope_price(): envelope → `pasting`, box → `box_pasting`; qty < min_qty → min by size, else qty/1000 × size rate.
+ * Paper bag (owner 2026-12-19, not in legacy) → `paper_bag_pasting`, same columns and rule.
+ */
+export function pasting(lists: PriceLists, input: { table: PastingTable; cardQuality: string; size: SizeLabel; quantity: number }) {
   const row: PriceRow = requireRow(pickRow(lists, input.table, eq("card_quality", input.cardQuality)), `pasting "${input.cardQuality}"`);
   const s = input.size.toLowerCase();
   if (input.quantity < floatval(row.min_qty)) return { price: floatval(row[`min_price_${s}`]) };
   return { price: (input.quantity / 1000) * floatval(row[`${s}_price`]) };
+}
+
+/** Paper bag rope (owner 2026-12-19): price per bag × bags, never below the row's min price. */
+export function paperBagRope(lists: PriceLists, input: { type: string; quantity: number }) {
+  const row = requireRow(pickRow(lists, "paper_bag_rope", eq("rope_type", input.type)), `paper bag rope "${input.type}"`);
+  const calc = floatval(row.price_per_bag) * input.quantity;
+  const min = floatval(row.min_price);
+  return { price: calc < min ? min : calc };
 }
 
 /** Estimate.php grinding_price(): sheets ≤ min qty → ceil(min price); else ceil(area × sheets × rate / 100). */

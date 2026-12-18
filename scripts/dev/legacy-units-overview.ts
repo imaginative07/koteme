@@ -1,13 +1,13 @@
 /** LOCAL DEV ONLY: per legacy unit, how many own price rows / quotations / jobs it has, and whether it is imported (ids + counts only). */
 import mysql from "mysql2/promise";
 import { PrismaClient } from "@prisma/client";
-import { PRICE_TABLE_KEYS } from "../../src/modules/price-masters/registry";
+import { LEGACY_PRICE_TABLE_KEYS } from "../../src/modules/price-masters/registry";
 process.loadEnvFile(".env.local");
 async function main() {
   const c = await mysql.createConnection({ uri: process.env.LEGACY_DATABASE_URL! });
   const p = new PrismaClient();
   const owners = new Map<number, number>();
-  for (const t of PRICE_TABLE_KEYS) {
+  for (const t of LEGACY_PRICE_TABLE_KEYS) {
     const [r] = await c.query(`SELECT userId, COUNT(*) n FROM \`${t}\` WHERE userId <> 1 GROUP BY userId`);
     for (const x of r as { userId: number; n: number }[]) owners.set(x.userId, (owners.get(x.userId) ?? 0) + Number(x.n));
   }

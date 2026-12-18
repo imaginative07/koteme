@@ -28,7 +28,7 @@ type SpecLike = {
 
 const roundUp = (n: number) => Math.ceil(Math.trunc(Math.round(n * 1000) / 10) / 100);
 
-type Extra = { type?: string; bothSides?: boolean; size?: string; table?: string; cardQuality?: string; halfCut?: boolean; dyeCharges?: number };
+type Extra = { type?: string; bothSides?: boolean; size?: string; table?: string; cardQuality?: string; rope?: string; halfCut?: boolean; dyeCharges?: number };
 const sides = (b?: boolean) => (b ? "both sides" : "one side");
 
 /**
@@ -53,7 +53,11 @@ export function specLines(spec: unknown): string[] {
   if (x("punching")) out.push(`Punching: ${x("punching")!.size}${x("punching")!.halfCut ? ", half cut" : ""}`);
   if (s.creasingLines) out.push(`Creasing / half cutting: ${s.creasingLines} line(s)`);
   if (x("embossing")) out.push("Embossing");
-  if (x("pasting")) out.push(`Pasting: ${x("pasting")!.table === "box_pasting" ? "box" : "envelope"}, ${x("pasting")!.cardQuality} (${x("pasting")!.size})`);
+  if (x("pasting")) {
+    const pa = x("pasting")!;
+    const kind = pa.table === "box_pasting" ? "box" : pa.table === "paper_bag_pasting" ? "paper bag" : "envelope";
+    out.push(`Pasting: ${kind}, ${pa.cardQuality} (${pa.size})${pa.table === "paper_bag_pasting" && pa.rope ? `, rope: ${pa.rope}` : ""}`);
+  }
   if (x("pouch")) out.push(`Pouch: ${x("pouch")!.type}`);
   if (s.grinding) out.push("Grinding");
   return out.filter(Boolean);

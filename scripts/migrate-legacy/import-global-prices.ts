@@ -9,7 +9,7 @@
  */
 import mysql from "mysql2/promise";
 import { PrismaClient } from "@prisma/client";
-import { PRICE_TABLE_KEYS, getTable, naturalKeyOf, parsePriceData, type PriceData, type PriceTableKey } from "../../src/modules/price-masters/registry";
+import { LEGACY_PRICE_TABLE_KEYS, getTable, naturalKeyOf, parsePriceData, type PriceData, type PriceTableKey } from "../../src/modules/price-masters/registry";
 
 process.loadEnvFile(".env.local");
 const apply = process.argv.includes("--apply");
@@ -30,7 +30,7 @@ async function main() {
   const planned: Planned[] = [];
   const problems: string[] = [];
 
-  for (const t of PRICE_TABLE_KEYS) {
+  for (const t of LEGACY_PRICE_TABLE_KEYS) {
     const def = getTable(t);
     const [rows] = await legacy.query(`SELECT * FROM \`${t}\` WHERE userId = 1 ORDER BY 1`);
     const byKey = new Map<string, Planned>();
@@ -81,7 +81,7 @@ async function main() {
   }
 
   const merged = planned.reduce((n, p) => n + p.legacyIds.length - 1, 0);
-  const perTable = Object.fromEntries(PRICE_TABLE_KEYS.map((t) => [t, planned.filter((p) => p.table === t).length]));
+  const perTable = Object.fromEntries(LEGACY_PRICE_TABLE_KEYS.map((t) => [t, planned.filter((p) => p.table === t).length]));
   console.info(JSON.stringify({ mode: apply ? "APPLY" : "DRY RUN", rowsPlanned: planned.length, mergedDuplicates: merged, [apply ? "created" : "wouldCreate"]: created, alreadyPresent: skippedExisting, perTable }, null, 2));
   if (problems.length) console.info("Problems:\n" + problems.map((p) => "  - " + p).join("\n"));
 }

@@ -1,7 +1,7 @@
 /** LOCAL DEV ONLY: legacy vs new row counts for every price/catalogue table (global + one unit). Counts only. */
 import mysql from "mysql2/promise";
 import { PrismaClient } from "@prisma/client";
-import { PRICE_TABLE_KEYS, getTable, naturalKeyOf, parsePriceData } from "../../src/modules/price-masters/registry";
+import { LEGACY_PRICE_TABLE_KEYS, getTable, naturalKeyOf, parsePriceData } from "../../src/modules/price-masters/registry";
 process.loadEnvFile(".env.local");
 async function main() {
   const unitLegacyId = Number(process.argv[2] ?? 0);
@@ -12,7 +12,7 @@ async function main() {
   const legacyTables = (tables as Record<string, string>[]).map((r) => Object.values(r)[0]);
   const rows: string[] = [];
   let missingValues = 0;
-  for (const t of PRICE_TABLE_KEYS) {
+  for (const t of LEGACY_PRICE_TABLE_KEYS) {
     const def = getTable(t);
     const [g] = await legacy.query(`SELECT * FROM \`${t}\` WHERE userId = 1`);
     const legacyGlobal = g as Record<string, unknown>[];
@@ -39,7 +39,7 @@ async function main() {
     rows.push(`${t.padEnd(22)} global legacy ${String(legacyGlobal.length).padStart(3)} → new ${String(newGlobal.length).padStart(3)}${missing.length ? ` MISSING ${missing.length}` : ""}${diff ? ` VALUE-DIFFS ${diff}` : ""}${unitLine}`);
   }
   console.log(rows.join("\n"));
-  const notInRegistry = legacyTables.filter((t) => !PRICE_TABLE_KEYS.includes(t as never));
+  const notInRegistry = legacyTables.filter((t) => !LEGACY_PRICE_TABLE_KEYS.includes(t as never));
   console.log("\nlegacy tables NOT treated as price lists:", notInRegistry.join(", "));
   const [owners] = await legacy.query("SELECT COUNT(DISTINCT userId) n FROM paper_gsm WHERE userId <> 1");
   console.log("units with own price rows in legacy (paper_gsm):", Number((owners as { n: number }[])[0].n), "| units imported:", await p.organization.count({ where: { legacyUserId: { not: null } } }));

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { plainText } from "@/lib/text";
-import { PRICE_TABLES } from "./registry.generated";
+import { PRICE_TABLES as LEGACY_PRICE_TABLES } from "./registry.generated";
 
 /**
  * Field kinds:
@@ -37,8 +37,31 @@ export type PriceTableDef = {
   description?: string;
 };
 
+const pastingFields = LEGACY_PRICE_TABLES.pasting.fields;
+
+/**
+ * Price lists added in the new app (owner 2026-12-19). Not in the legacy schema, so the legacy import
+ * and comparison scripts use LEGACY_PRICE_TABLE_KEYS and skip these.
+ */
+const NEW_PRICE_TABLES = {
+  paper_bag_pasting: { title: "Paper bag pasting", category: "Finishing", keyFields: ["card_quality"], fields: pastingFields },
+  paper_bag_rope: {
+    title: "Paper bag rope",
+    category: "Finishing",
+    keyFields: ["rope_type"],
+    fields: [
+      { key: "rope_type", label: "Rope type", kind: "text", maxLength: 100, required: true },
+      { key: "price_per_bag", label: "Price per bag ₹", kind: "money", scale: 2, required: true },
+      { key: "min_price", label: "Min price ₹", kind: "money", scale: 2, required: true },
+    ],
+  },
+} satisfies Record<string, PriceTableDef>;
+
+export const PRICE_TABLES = { ...LEGACY_PRICE_TABLES, ...NEW_PRICE_TABLES };
 export type PriceTableKey = keyof typeof PRICE_TABLES;
 export const PRICE_TABLE_KEYS = Object.keys(PRICE_TABLES) as PriceTableKey[];
+/** Tables that exist in the legacy database (import / compare scripts read only these). */
+export const LEGACY_PRICE_TABLE_KEYS = Object.keys(LEGACY_PRICE_TABLES) as PriceTableKey[];
 export const CATEGORIES = ["Paper", "Printing", "Finishing", "Catalogue"] as const;
 
 export function isPriceTable(value: string): value is PriceTableKey {
@@ -114,6 +137,9 @@ const TABLE_INFO: Record<string, string> = {
   binding_price: "Binding price by size and number of pages, with a minimum charge.",
   pasting: "Envelope pasting prices by card quality and size, with minimum charges.",
   box_pasting: "Box (side) pasting prices by card quality and size, with minimum charges.",
+  paper_bag_pasting:
+    "Paper bag pasting prices by card quality and size: below the min qty, the min price for the size; above it, the size price per 1,000 bags.",
+  paper_bag_rope: "Rope for paper bags: price per bag, with a minimum charge. Offered in the quotation form only when Pasting is Paper bag.",
   size: "Standard item sizes as a fraction of a sheet, e.g. 1/16 = 16 pieces from one sheet.",
   product: "Products offered in the quotation form.",
 };
