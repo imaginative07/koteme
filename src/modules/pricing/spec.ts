@@ -47,8 +47,8 @@ export const itemSpecSchema = z
     binding: z.object({ type: z.string().trim().min(1), size: z.enum(["small", "medium", "large"]) }).optional(),
     coating: z.object({ type: z.string().trim().min(1), bothSides: z.boolean() }).optional(),
     specialEffect: z.object({ type: z.string().trim().min(1), bothSides: z.boolean() }).optional(),
-    /** Gold foil: priced like Spot UV (owner 2026-12-01) — "Gold Foil" special-effect rows if any, else the Spot UV rows. */
-    goldFoil: z.object({ bothSides: z.boolean() }).optional(),
+    /** Foiling (key kept as goldFoil for saved quotations): Regular or Digital, priced like Spot UV — see finishing.goldFoil. */
+    goldFoil: z.object({ type: z.enum(["Regular", "Digital"]).default("Regular"), bothSides: z.boolean() }).optional(),
     creasingLines: z.number().int().min(1).max(50).optional(),
     punching: z.object({ size: size3, halfCut: z.boolean().default(false), quantity: z.number().int().positive().optional(), dieCharges: z.number().min(0).optional() }).optional(),
     embossing: z.object({ dyeCharges: z.number().min(0).default(0) }).optional(),

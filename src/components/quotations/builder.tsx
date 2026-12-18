@@ -117,7 +117,9 @@ function normalize(spec: Spec, o: BuilderOptions): Spec {
   }
   if (quality) {
     const gsms = gsmChoicesAnySheet(o, quality, special);
-    if ((special || !gsm) && gsms.length && !gsms.includes(Number(gsm))) gsm = gsms[0];
+    // Special paper must use a priced GSM. Regular paper may be left empty while the user types
+    // "Other GSM" (refilling it here made the field impossible to clear); new parts start with one.
+    if (special && gsms.length && !gsms.includes(Number(gsm))) gsm = gsms[0];
   }
   if (special) customSheet = undefined;
   if (pr.kind === "digital" && !quality) customSheet = undefined;
@@ -152,13 +154,15 @@ function preferredSheet(sheets: SheetChoice[]): SheetChoice {
 
 function emptySpec(o: BuilderOptions): Spec {
   const product = o.products.find((p) => !p.upcoming)?.name ?? "";
+  const quality = o.regularPapers[0] ?? "";
+  const gsm = quality ? gsmChoicesAnySheet(o, quality, false)[0] : undefined;
   return normalize(
     {
       product,
       quantity: 1000,
       pagesInItem: 1,
       itemSize: isBusinessCard(product) ? { kind: "custom", ...BUSINESS_CARD_SIZE, unit: "inch" } : { kind: "standard", value: o.standardSizes[0] ?? "1/16" },
-      printing: { kind: "offset", sheetSize: "", paper: { quality: o.regularPapers[0] ?? "", gsm: undefined }, pressSize: "", colors: 4, sides: "one", samePrinting: true, metpet: false },
+      printing: { kind: "offset", sheetSize: "", paper: { quality, gsm }, pressSize: "", colors: 4, sides: "one", samePrinting: true, metpet: false },
       extras: {},
     },
     o,
@@ -311,7 +315,7 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
                 <L label="Paper GSM" field="paper.gsm" required>
                   {typedGsm ? (
                     <div className="flex gap-1">
-                      <input className={input} type="number" min={1} value={view.gsm ?? ""} onChange={(e) => setPaper({ ...view, gsm: num(e.target.value) })} />
+                      <input className={input} type="number" min={1} value={view.gsm ?? ""} onChange={(e) => { setOtherGsm(true); setPaper({ ...view, gsm: num(e.target.value) }); }} />
                       {gsms.length > 0 && <button type="button" className="mt-1 whitespace-nowrap text-xs underline" onClick={() => { setOtherGsm(false); setPaper({ ...view, gsm: gsms[0] }); }}>List</button>}
                     </div>
                   ) : gsms.length ? (
@@ -475,8 +479,11 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
             <Pick value={String(opt("specialEffect")?.type)} options={[...new Set(o.specialEffects.map((c) => c.type))]} onChange={(v) => set({ specialEffect: { ...opt("specialEffect"), type: v } })} />
             <Sides value={!!opt("specialEffect")?.bothSides} onChange={(b) => set({ specialEffect: { ...opt("specialEffect"), bothSides: b } })} />
           </Toggle>
-          <Toggle label="Gold foil" on={!!opt("goldFoil")} onToggle={() => toggle("goldFoil", { bothSides: false })}>
-            <Sides value={!!opt("goldFoil")?.bothSides} onChange={(b) => set({ goldFoil: { bothSides: b } })} />
+          <Toggle label="Foiling" field="goldFoil" on={!!opt("goldFoil")} onToggle={() => toggle("goldFoil", { type: "Regular", bothSides: false })}>
+            <select className={input} aria-label="Foiling type" value={String(opt("goldFoil")?.type ?? "Regular")} onChange={(e) => set({ goldFoil: { ...opt("goldFoil"), type: e.target.value } })}>
+              <option value="Regular">Regular</option><option value="Digital">Digital</option>
+            </select>
+            <Sides value={!!opt("goldFoil")?.bothSides} onChange={(b) => set({ goldFoil: { ...opt("goldFoil"), bothSides: b } })} />
           </Toggle>
           <Toggle label="Punching / half cut" field="punching" on={!!opt("punching")} onToggle={() => toggle("punching", { size: "Small", halfCut: false })}>
             <Pick value={String(opt("punching")?.size)} options={["Small", "Medium", "Large"]} onChange={(v) => set({ punching: { ...opt("punching"), size: v } })} />
