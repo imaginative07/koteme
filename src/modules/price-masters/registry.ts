@@ -109,7 +109,8 @@ const TABLE_INFO: Record<string, string> = {
   digital_printing: "Digital printing price per sheet, for small runs (min qty) and bulk, one side or both sides.",
   lamination_prices: "Lamination price per square inch of sheet, with a minimum charge.",
   coating_prices: "Coating price per square inch, with a minimum charge, by size.",
-  specialeffect_prices: "Special effects (spot UV, sand UV…) price per square inch, with a minimum charge.",
+  specialeffect_prices:
+    "Special effects (spot UV, sand UV…) price per square inch, with a minimum charge. Foiling uses rows typed exactly “Regular Foil” or “Digital Foil” (else “Gold Foil”, else Spot UV); these do not show under Special effect in the quotation form.",
   binding: "Binding, impose and folding prices by size (small / medium / large), with separate prices above 1,000 copies.",
   binding_price: "Binding price by size and number of pages, with a minimum charge.",
   pasting: "Envelope pasting prices by card quality and size, with minimum charges.",

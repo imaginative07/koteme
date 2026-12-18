@@ -107,11 +107,29 @@ describe("owner changes 2026-12-01", () => {
   };
   const line = (q: ReturnType<typeof computeItem>, key: string) => q.lines.find((l) => l.key === key)?.amount;
 
-  it("gold foil is priced exactly like Spot UV", () => {
+  it("foiling (old saved spec without a type) is priced exactly like Spot UV and labelled Regular", () => {
     const foil = computeItem(lists, { ...base, goldFoil: { bothSides: true } });
     const uv = computeItem(lists, { ...base, specialEffect: { type: "Spot UV", bothSides: true } });
     expect(line(foil, "gold-foil")).toBeGreaterThan(0);
     expect(line(foil, "gold-foil")).toBe(line(uv, "special-effect"));
+    expect(foil.lines.find((l) => l.key === "gold-foil")?.label).toBe("Foiling (Regular)");
+  });
+
+  it("foiling uses its own type's rows, else Gold Foil rows, else Spot UV", () => {
+    const uv = line(computeItem(lists, { ...base, specialEffect: { type: "Spot UV", bothSides: false } }), "special-effect");
+    const row = (type: string, min: number) => ({ source: "unit" as const, order: 0, data: { specialeffect_type: type, size: "18X23", min_price: min, price_per_inch: 0 } });
+    const priced = (extra: ReturnType<typeof row>[], type: "Regular" | "Digital") =>
+      line(computeItem({ ...lists, specialeffect_prices: [...(lists.specialeffect_prices ?? []), ...extra] }, { ...base, quantity: 100, goldFoil: { type, bothSides: false } }), "gold-foil");
+
+    // No foil rows: both types cost the Spot UV price (unchanged from before).
+    expect(priced([], "Digital")).toBe(line(computeItem(lists, { ...base, quantity: 100, specialEffect: { type: "Spot UV", bothSides: false } }), "special-effect"));
+    expect(uv).toBeGreaterThan(0);
+    // Gold Foil rows only: both types use them.
+    expect(priced([row("Gold Foil", 111)], "Regular")).toBe(111);
+    expect(priced([row("Gold Foil", 111)], "Digital")).toBe(111);
+    // Own rows win, case-insensitive.
+    expect(priced([row("Gold Foil", 111), row("digital foil", 222), row("Regular Foil", 333)], "Digital")).toBe(222);
+    expect(priced([row("Gold Foil", 111), row("digital foil", 222), row("Regular Foil", 333)], "Regular")).toBe(333);
   });
 
   it("punching die charges are added once", () => {
