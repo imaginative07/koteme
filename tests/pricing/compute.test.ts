@@ -107,11 +107,51 @@ describe("owner changes 2026-12-01", () => {
   };
   const line = (q: ReturnType<typeof computeItem>, key: string) => q.lines.find((l) => l.key === key)?.amount;
 
-  it("gold foil is priced exactly like Spot UV", () => {
+  it("foiling (old saved spec without a type) is priced exactly like Spot UV and labelled Regular", () => {
     const foil = computeItem(lists, { ...base, goldFoil: { bothSides: true } });
     const uv = computeItem(lists, { ...base, specialEffect: { type: "Spot UV", bothSides: true } });
     expect(line(foil, "gold-foil")).toBeGreaterThan(0);
     expect(line(foil, "gold-foil")).toBe(line(uv, "special-effect"));
+    expect(foil.lines.find((l) => l.key === "gold-foil")?.label).toBe("Foiling (Regular)");
+  });
+
+  it("foiling uses its own type's rows, else Gold Foil rows, else Spot UV", () => {
+    const uv = line(computeItem(lists, { ...base, specialEffect: { type: "Spot UV", bothSides: false } }), "special-effect");
+    const row = (type: string, min: number) => ({ source: "unit" as const, order: 0, data: { specialeffect_type: type, size: "18X23", min_price: min, price_per_inch: 0 } });
+    const priced = (extra: ReturnType<typeof row>[], type: "Regular" | "Digital") =>
+      line(computeItem({ ...lists, specialeffect_prices: [...(lists.specialeffect_prices ?? []), ...extra] }, { ...base, quantity: 100, goldFoil: { type, bothSides: false } }), "gold-foil");
+
+    // No foil rows: both types cost the Spot UV price (unchanged from before).
+    expect(priced([], "Digital")).toBe(line(computeItem(lists, { ...base, quantity: 100, specialEffect: { type: "Spot UV", bothSides: false } }), "special-effect"));
+    expect(uv).toBeGreaterThan(0);
+    // Gold Foil rows only: both types use them.
+    expect(priced([row("Gold Foil", 111)], "Regular")).toBe(111);
+    expect(priced([row("Gold Foil", 111)], "Digital")).toBe(111);
+    // Own rows win, case-insensitive.
+    expect(priced([row("Gold Foil", 111), row("digital foil", 222), row("Regular Foil", 333)], "Digital")).toBe(222);
+    expect(priced([row("Gold Foil", 111), row("digital foil", 222), row("Regular Foil", 333)], "Regular")).toBe(333);
+  });
+
+  it("paper bag pasting uses its own list like envelope pasting; rope is per bag with a minimum", () => {
+    const unit = (data: Record<string, string>) => ({ source: "unit" as const, order: 0, data });
+    const bagLists = {
+      ...lists,
+      paper_bag_pasting: [unit({ card_quality: "Kraft 120", min_qty: "1000", min_price_small: "400", min_price_medium: "500", min_price_large: "600", small_price: "700", medium_price: "800", large_price: "900" })],
+      paper_bag_rope: [unit({ rope_type: "Cotton", price_per_bag: "1.50", min_price: "300" })],
+    };
+    const bag = (quantity: number, rope?: string) =>
+      computeItem(bagLists, { ...base, quantity, pasting: { table: "paper_bag_pasting", cardQuality: "Kraft 120", size: "Medium", rope } });
+    expect(line(bag(500), "pasting")).toBe(500); // below min qty: medium min price
+    expect(line(bag(5000), "pasting")).toBe(4000); // 5 × 800
+    expect(bag(5000).lines.find((l) => l.key === "pasting")?.label).toBe("Paper bag pasting (Kraft 120, Medium)");
+    expect(line(bag(5000), "paper-bag-rope")).toBeUndefined(); // no rope chosen
+    expect(line(bag(5000, "Cotton"), "paper-bag-rope")).toBe(7500); // 5000 × 1.50
+    expect(line(bag(100, "Cotton"), "paper-bag-rope")).toBe(300); // 150 → min 300
+    // Rope is ignored for envelope pasting.
+    const env = computeItem(bagLists, { ...base, pasting: { table: "pasting", cardQuality: lists.pasting![0].data.card_quality as string, size: "Small", rope: "Cotton" } });
+    expect(line(env, "paper-bag-rope")).toBeUndefined();
+    // A missing rope price is reported, not priced at zero.
+    expect(() => bag(5000, "Jute")).toThrow(PricingError);
   });
 
   it("punching die charges are added once", () => {

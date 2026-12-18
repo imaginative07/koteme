@@ -91,14 +91,21 @@ export function specialEffect(lists: PriceLists, input: { type: string; bothSide
 }
 
 /**
- * Gold foil (owner 2026-12-01): the Spot UV calculation. Uses "Gold Foil" special-effect rows for the
- * press size when a price list has them, else the Spot UV rows.
+ * Foiling (was "Gold foil"; owner 2026-12-01 / 2026-12-18): the Spot UV calculation. Regular or Digital.
+ * Uses the type's own special-effect rows ("Regular Foil" / "Digital Foil") for the press size when a
+ * price list has them, else the "Gold Foil" rows, else the Spot UV rows (so prices are unchanged until
+ * an admin adds the new rows).
  */
+export const FOIL_TYPES = ["Regular", "Digital"] as const;
+export type FoilType = (typeof FOIL_TYPES)[number];
 export const GOLD_FOIL = "Gold Foil";
-export function goldFoil(lists: PriceLists, input: { bothSides: boolean; on: PrintedOn }) {
+/** Special-effect row types that belong to Foiling, not to the "Special effect / UV" dropdown. */
+export const FOIL_ROW_TYPES = [GOLD_FOIL, ...FOIL_TYPES.map((t) => `${t} Foil`)];
+export function goldFoil(lists: PriceLists, input: { type?: FoilType; bothSides: boolean; on: PrintedOn }) {
   const size = input.on.kind === "offset" ? input.on.pressSize : input.on.sheetSize;
-  const own = pickRow(lists, "specialeffect_prices", all(eq("specialeffect_type", GOLD_FOIL), eq("size", size)));
-  return specialEffect(lists, { type: own ? GOLD_FOIL : "Spot UV", bothSides: input.bothSides, on: input.on });
+  const has = (type: string) => !!pickRow(lists, "specialeffect_prices", all(eq("specialeffect_type", type), eq("size", size)));
+  const type = [`${input.type ?? "Regular"} Foil`, GOLD_FOIL].find(has) ?? "Spot UV";
+  return specialEffect(lists, { type, bothSides: input.bothSides, on: input.on });
 }
 
 /**
@@ -145,12 +152,25 @@ export function pouch(lists: PriceLists, input: { type: string; quantity: number
   return { price: floatval(row.pouch_price) * input.quantity };
 }
 
-/** Estimate.php Envelope_price(): envelope → `pasting`, box → `box_pasting`; qty < min_qty → min by size, else qty/1000 × size rate. */
-export function pasting(lists: PriceLists, input: { table: "pasting" | "box_pasting"; cardQuality: string; size: SizeLabel; quantity: number }) {
+export type PastingTable = "pasting" | "box_pasting" | "paper_bag_pasting";
+
+/**
+ * Estimate.php Envelope_price(): envelope → `pasting`, box → `box_pasting`; qty < min_qty → min by size, else qty/1000 × size rate.
+ * Paper bag (owner 2026-12-19, not in legacy) → `paper_bag_pasting`, same columns and rule.
+ */
+export function pasting(lists: PriceLists, input: { table: PastingTable; cardQuality: string; size: SizeLabel; quantity: number }) {
   const row: PriceRow = requireRow(pickRow(lists, input.table, eq("card_quality", input.cardQuality)), `pasting "${input.cardQuality}"`);
   const s = input.size.toLowerCase();
   if (input.quantity < floatval(row.min_qty)) return { price: floatval(row[`min_price_${s}`]) };
   return { price: (input.quantity / 1000) * floatval(row[`${s}_price`]) };
+}
+
+/** Paper bag rope (owner 2026-12-19): price per bag × bags, never below the row's min price. */
+export function paperBagRope(lists: PriceLists, input: { type: string; quantity: number }) {
+  const row = requireRow(pickRow(lists, "paper_bag_rope", eq("rope_type", input.type)), `paper bag rope "${input.type}"`);
+  const calc = floatval(row.price_per_bag) * input.quantity;
+  const min = floatval(row.min_price);
+  return { price: calc < min ? min : calc };
 }
 
 /** Estimate.php grinding_price(): sheets ≤ min qty → ceil(min price); else ceil(area × sheets × rate / 100). */

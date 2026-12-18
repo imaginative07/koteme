@@ -47,13 +47,14 @@ export const itemSpecSchema = z
     binding: z.object({ type: z.string().trim().min(1), size: z.enum(["small", "medium", "large"]) }).optional(),
     coating: z.object({ type: z.string().trim().min(1), bothSides: z.boolean() }).optional(),
     specialEffect: z.object({ type: z.string().trim().min(1), bothSides: z.boolean() }).optional(),
-    /** Gold foil: priced like Spot UV (owner 2026-12-01) — "Gold Foil" special-effect rows if any, else the Spot UV rows. */
-    goldFoil: z.object({ bothSides: z.boolean() }).optional(),
+    /** Foiling (key kept as goldFoil for saved quotations): Regular or Digital, priced like Spot UV — see finishing.goldFoil. */
+    goldFoil: z.object({ type: z.enum(["Regular", "Digital"]).default("Regular"), bothSides: z.boolean() }).optional(),
     creasingLines: z.number().int().min(1).max(50).optional(),
     punching: z.object({ size: size3, halfCut: z.boolean().default(false), quantity: z.number().int().positive().optional(), dieCharges: z.number().min(0).optional() }).optional(),
     embossing: z.object({ dyeCharges: z.number().min(0).default(0) }).optional(),
     pouch: z.object({ type: z.string().trim().min(1) }).optional(),
-    pasting: z.object({ table: z.enum(["pasting", "box_pasting"]), cardQuality: z.string().trim().min(1), size: size3 }).optional(),
+    /** rope: paper bag only (paper_bag_rope type); ignored for envelope / box. */
+    pasting: z.object({ table: z.enum(["pasting", "box_pasting", "paper_bag_pasting"]), cardQuality: z.string().trim().min(1), size: size3, rope: z.string().trim().min(1).optional() }).optional(),
     grinding: z.boolean().optional(),
     extras: z
       .object({

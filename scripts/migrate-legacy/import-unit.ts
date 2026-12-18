@@ -17,7 +17,7 @@ import path from "node:path";
 import mysql from "mysql2/promise";
 import { Prisma, PrismaClient, type WorkStatus } from "@prisma/client";
 import { wrapLegacyMd5 } from "../../src/lib/auth/password";
-import { PRICE_TABLE_KEYS, getTable, naturalKeyOf, parsePriceData } from "../../src/modules/price-masters/registry";
+import { LEGACY_PRICE_TABLE_KEYS, getTable, naturalKeyOf, parsePriceData } from "../../src/modules/price-masters/registry";
 import { LogoError, setLogo } from "../../src/modules/settings/logo";
 
 process.loadEnvFile(".env.local");
@@ -82,7 +82,7 @@ async function main() {
 
   // Price overrides per registry table.
   const overrides: { table: string; naturalKey: string; data: Prisma.InputJsonValue; legacyIds: number[] }[] = [];
-  for (const t of PRICE_TABLE_KEYS) {
+  for (const t of LEGACY_PRICE_TABLE_KEYS) {
     const def = getTable(t);
     const [rows] = await legacy.query(`SELECT * FROM \`${t}\` WHERE userId = ? ORDER BY 1`, [legacyId]);
     for (const row of rows as Row[]) {

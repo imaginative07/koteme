@@ -1,4 +1,7 @@
+import { FOIL_ROW_TYPES } from "@/modules/pricing/finishing";
 import type { PriceLists } from "@/modules/pricing/types";
+
+const FOIL_ROWS = new Set(FOIL_ROW_TYPES.map((t) => t.toLowerCase()));
 
 /**
  * Dropdown options for the builder, derived from the unit's effective price lists (unit row first,
@@ -28,7 +31,9 @@ export type BuilderOptions = {
   coating: { type: string; size: string }[];
   specialEffects: { type: string; size: string }[];
   pouches: string[];
-  pasting: { table: "pasting" | "box_pasting"; quality: string }[];
+  pasting: { table: "pasting" | "box_pasting" | "paper_bag_pasting"; quality: string }[];
+  /** Paper bag rope types (paper_bag_rope), offered when pasting is Paper bag. */
+  bagRopes: string[];
 };
 
 const str = (v: unknown) => String(v ?? "").trim();
@@ -82,11 +87,13 @@ export function builderOptions(lists: PriceLists): BuilderOptions {
     lamination: uniq(rows(lists, "lamination_prices").map((r) => str(r.lamination_type))),
     binding: uniq(rows(lists, "binding").map((r) => str(r.binding))),
     coating: uniq(rows(lists, "coating_prices").map((r) => ({ type: str(r.coating_type), size: str(r.size) })), (x) => `${x.type}|${x.size}`),
-    specialEffects: uniq(rows(lists, "specialeffect_prices").filter((r) => lc(str(r.specialeffect_type)) !== "gold foil").map((r) => ({ type: str(r.specialeffect_type), size: str(r.size) })), (x) => `${x.type}|${x.size}`),
+    specialEffects: uniq(rows(lists, "specialeffect_prices").filter((r) => !FOIL_ROWS.has(lc(str(r.specialeffect_type)))).map((r) => ({ type: str(r.specialeffect_type), size: str(r.size) })), (x) => `${x.type}|${x.size}`),
     pouches: uniq(rows(lists, "pouch").map((r) => str(r.pouch_type))),
     pasting: [
       ...rows(lists, "pasting").map((r) => ({ table: "pasting" as const, quality: str(r.card_quality) })),
       ...rows(lists, "box_pasting").map((r) => ({ table: "box_pasting" as const, quality: str(r.card_quality) })),
+      ...rows(lists, "paper_bag_pasting").map((r) => ({ table: "paper_bag_pasting" as const, quality: str(r.card_quality) })),
     ],
+    bagRopes: uniq(rows(lists, "paper_bag_rope").map((r) => str(r.rope_type)), lc),
   };
 }
