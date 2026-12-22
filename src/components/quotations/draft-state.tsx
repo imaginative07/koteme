@@ -63,6 +63,7 @@ export function useReportDraft(changes: string[], missing: string[], save: () =>
 }
 
 const FIELD_LABELS: Record<string, string> = {
+  plotter: "Plotter / Shape cutting",
   product: "Product",
   itemSize: "Item size",
   pagesInItem: "Pages per item",

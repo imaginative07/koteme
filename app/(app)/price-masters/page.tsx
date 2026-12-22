@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requireTenantWith } from "@/lib/auth/session";
 import { redirect } from "next/navigation";
-import { CATEGORIES, PRICE_TABLE_KEYS, getTable } from "@/modules/price-masters/registry";
+import { CATEGORIES, VISIBLE_PRICE_TABLE_KEYS, getTable } from "@/modules/price-masters/registry";
 import { countByTable, countEffectiveByTable } from "@/modules/price-masters/service";
 
 /** Same card layout as the superadmin's Global prices page, plus how many rows this unit changed. */
@@ -19,7 +19,7 @@ export default async function PriceMastersPage() {
         <section key={cat} className="mt-8">
           <h2 className="text-lg font-medium">{cat}</h2>
           <ul className="mt-3 grid gap-3 sm:grid-cols-3">
-            {PRICE_TABLE_KEYS.filter((t) => getTable(t).category === cat).map((t) => {
+            {VISIBLE_PRICE_TABLE_KEYS.filter((t) => getTable(t).category === cat).map((t) => {
               const own = counts[t]?.own ?? 0;
               return (
                 <li key={t}>

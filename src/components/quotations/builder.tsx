@@ -4,7 +4,7 @@ import { createContext, useContext, useMemo, useState, useTransition } from "rea
 import { useRouter } from "next/navigation";
 import type { BuilderOptions } from "@/modules/quotations/options";
 import {
-  BUSINESS_CARD_SIZE, allQualityChoices, customSheetCount, digitalChoices, gsmChoicesAnySheet, isBusinessCard, isReady, paperEstimate, sheetChoices, unpricedQualities,
+  BUSINESS_CARD_SIZE, allQualityChoices, customSheetCount, digitalChoices, gsmChoicesAnySheet, isBusinessCard, isReady, keepPlotterChoice, paperEstimate, plotterChoices, sheetChoices, unpricedQualities,
   sheetChoicesForPaper, type ItemBasics, type SheetChoice,
 } from "@/modules/quotations/choices";
 import { customSheetInches, customSheetLabel } from "@/modules/pricing/imposition";
@@ -144,6 +144,8 @@ function normalize(spec: Spec, o: BuilderOptions): Spec {
     if (prod?.hasPages === false) pr.samePrinting = true;
   }
   s.printing = pr;
+
+  if (s.plotter) s.plotter = keepPlotterChoice(plotterChoices(o, basics), s.plotter as { size?: string; material?: string });
   return s;
 }
 
@@ -181,6 +183,10 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
   const lamThermal = opt("lamination")?.kind === "Thermal";
   const hasType = (list: string[], type: string) => list.some((t) => lc(t) === lc(type));
   const thermalTypes = [...o.lamination, ...o.thermalLamination.filter((t) => !hasType(o.lamination, t))];
+  const foilType = String(opt("goldFoil")?.type ?? "Regular");
+  const foilSize = String((pr.kind === "digital" ? pr.sheetSize : pr.pressSize) ?? "");
+  const pricedAt = (list: { type: string; size: string }[], type: string) => list.some((x) => lc(x.type) === lc(type) && lc(x.size) === lc(foilSize));
+  const foilUsesSpotUv = !!opt("goldFoil") && !pricedAt(o.foiling, foilType) && pricedAt(o.specialEffects, "Spot UV");
   const prod = productOf(o, spec.product);
   const bc = isBusinessCard(spec.product);
   const basics: ItemBasics = { product: spec.product, quantity: spec.quantity, pagesInItem: spec.pagesInItem, itemSize: size as ItemBasics["itemSize"] };
@@ -203,6 +209,10 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
   const estimate = sheet && view.quality ? paperEstimate(o, sheet.size, special, view.quality, view.gsm, sheet.sheets, custom ? customSheetInches(custom) : undefined) : null;
   const digital = pr.kind === "digital";
   const dig = digitalChoices(o, basics);
+  const plotter = opt("plotter") as { size?: string; material?: string } | undefined;
+  const cuts = plotterChoices(o, basics);
+  const cut = cuts.find((c) => lc(c.size) === lc(plotter?.size));
+  const cutMaterial = cut?.materials.find((m) => lc(m.material) === lc(plotter?.material));
   const digSel = dig.find((d) => d.size === pr.sheetSize);
   const printingType = digital ? "digital" : pr.metpet ? "metpet" : "regular";
   const pagesShown = prod?.hasPages !== false;
@@ -507,6 +517,7 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
               <option value="Regular">Regular</option><option value="Digital">Digital</option>
             </select>
             <Sides value={!!opt("goldFoil")?.bothSides} onChange={(b) => set({ goldFoil: { ...opt("goldFoil"), bothSides: b } })} />
+            {foilUsesSpotUv && <p className="col-span-2 text-xs text-amber-700">No {foilType} foiling price is set for {foilSize}, so the Spot UV price is used.</p>}
           </Toggle>
           <Toggle label="Punching / half cut" field="punching" on={!!opt("punching")} onToggle={() => toggle("punching", { size: "Small", halfCut: false })}>
             <Pick value={String(opt("punching")?.size)} options={["Small", "Medium", "Large"]} onChange={(v) => set({ punching: { ...opt("punching"), size: v } })} />
@@ -530,16 +541,16 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
                 className={input}
                 value={String(opt("pasting")?.cardQuality)}
                 onChange={(v) => set({ pasting: { ...opt("pasting"), cardQuality: v } })}
-                options={o.pasting.filter((p) => p.table === opt("pasting")?.table).map((p) => ({ value: p.quality, label: `${({ box_pasting: "Side pasting: ", paper_bag_pasting: "Paper bag: " } as Record<string, string>)[String(opt("pasting")?.table)] ?? "Paper & pasting: "}${p.quality}` }))}
+                options={o.pasting.filter((p) => p.table === opt("pasting")?.table).map((p) => ({ value: p.quality, label: `${({ box_pasting: "Side pasting: ", paper_bag_pasting: "Paper bag: " } as Record<string, string>)[String(opt("pasting")?.table)] ?? ""}${p.quality}` }))}
               />
             </span>
             {opt("pasting")?.table === "paper_bag_pasting" && (o.bagRopes.length > 0 || !!opt("pasting")?.rope) && (
               <select className={input} aria-label="Rope" value={String(opt("pasting")?.rope ?? "")} onChange={(e) => set({ pasting: { ...opt("pasting"), rope: e.target.value || undefined } })}>
                 <option value="">No rope</option>
                 {o.bagRopes.map((r) => <option key={r} value={r}>Rope: {r}</option>)}
-                {/* A saved rope whose price row was removed stays visible (and can be changed) instead of silently failing. */}
+                {/* A saved rope that is no longer offered (list hidden or row removed) stays visible (and can be changed) instead of silently failing. */}
                 {!!opt("pasting")?.rope && !o.bagRopes.some((r) => r.toLowerCase() === String(opt("pasting")?.rope).toLowerCase()) && (
-                  <option value={String(opt("pasting")?.rope)}>Rope: {String(opt("pasting")?.rope)} (no price set)</option>
+                  <option value={String(opt("pasting")?.rope)}>Rope: {String(opt("pasting")?.rope)} (no longer offered)</option>
                 )}
               </select>
             )}
@@ -551,6 +562,36 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
               onChange={(v) => set({ creasingLines: Number(v) })}
               options={[1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: String(n), label: `${n} line${n > 1 ? "s" : ""}` }))}
             />
+          </Toggle>
+          <Toggle
+            label="Plotter / Shape cutting"
+            field="plotter"
+            on={!!plotter}
+            disabled={cuts.length === 0}
+            hint={o.plotter.length === 0 ? "No plotter prices yet. Add them in the price lists." : !ready ? "Enter the item size and quantity first." : cuts.length === 0 ? "The item is larger than every plotter size." : undefined}
+            onToggle={() => toggle("plotter", { size: cuts[0]?.size, material: cuts[0]?.materials[0]?.material })}
+          >
+            {cut && cutMaterial ? (
+              <>
+                <select className={input} aria-label="Plotter size" value={cut.size} onChange={(e) => {
+                  // A size without a price for the current material switches to the material it has.
+                  const next = cuts.find((c) => c.size === e.target.value)!;
+                  set({ plotter: { size: next.size, material: (next.materials.find((m) => m.material === cutMaterial.material) ?? next.materials[0]).material } });
+                }}>
+                  {cuts.map((c) => (
+                    <option key={c.size} value={c.size}>
+                      {`${c.size} — ${(c.materials.find((m) => m.material === cutMaterial.material) ?? c.materials[0]).sheets.toLocaleString("en-IN")} sheets`}
+                    </option>
+                  ))}
+                </select>
+                <select className={input} aria-label="Plotter material" value={cutMaterial.material} onChange={(e) => set({ plotter: { ...plotter, material: e.target.value } })}>
+                  {cut.materials.map((m) => <option key={m.material} value={m.material}>{m.material}</option>)}
+                </select>
+              </>
+            ) : (
+              // Saved choice whose price row was removed (or the item no longer fits): shown, not silently changed.
+              <p className="col-span-2 text-xs text-amber-700">{plotter?.material} on {plotter?.size} has no price for this item. Untick this section, or untick and tick it again to choose another size.</p>
+            )}
           </Toggle>
           <Toggle label="Embossing" field="embossing" on={!!opt("embossing")} onToggle={() => toggle("embossing", { dyeCharges: 0 })}>
             <input className={input} type="number" min={0} placeholder="Emboss dye charges ₹ (if any)" value={Number(opt("embossing")?.dyeCharges ?? 0) || ""} onChange={(e) => set({ embossing: { dyeCharges: Number(e.target.value) } })} />

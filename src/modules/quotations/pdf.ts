@@ -28,7 +28,7 @@ type SpecLike = {
 
 const roundUp = (n: number) => Math.ceil(Math.trunc(Math.round(n * 1000) / 10) / 100);
 
-type Extra = { type?: string; kind?: string; bothSides?: boolean; size?: string; table?: string; cardQuality?: string; rope?: string; halfCut?: boolean; dyeCharges?: number };
+type Extra = { type?: string; material?: string; kind?: string; bothSides?: boolean; size?: string; table?: string; cardQuality?: string; rope?: string; halfCut?: boolean; dyeCharges?: number };
 const sides = (b?: boolean) => (b ? "both sides" : "one side");
 
 /**
@@ -52,6 +52,7 @@ export function specLines(spec: unknown): string[] {
   if (x("binding")) out.push(`Binding: ${x("binding")!.type} (${x("binding")!.size})`);
   if (x("punching")) out.push(`Punching: ${x("punching")!.size}${x("punching")!.halfCut ? ", half cut" : ""}`);
   if (s.creasingLines) out.push(`Creasing / half cutting: ${s.creasingLines} line(s)`);
+  if (x("plotter")) out.push(`Plotter / Shape cutting: ${x("plotter")!.material}, ${x("plotter")!.size}`);
   if (x("embossing")) out.push("Embossing");
   if (x("pasting")) {
     const pa = x("pasting")!;

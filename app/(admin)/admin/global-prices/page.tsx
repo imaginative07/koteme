@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireSuperadmin } from "@/lib/auth/session";
-import { CATEGORIES, PRICE_TABLE_KEYS, getTable } from "@/modules/price-masters/registry";
+import { CATEGORIES, VISIBLE_PRICE_TABLE_KEYS, getTable } from "@/modules/price-masters/registry";
 import { countByTable } from "@/modules/price-masters/service";
 
 export default async function GlobalPricesPage() {
@@ -14,7 +14,7 @@ export default async function GlobalPricesPage() {
         <section key={cat} className="mt-8">
           <h2 className="text-lg font-medium">{cat}</h2>
           <ul className="mt-3 grid gap-3 sm:grid-cols-3">
-            {PRICE_TABLE_KEYS.filter((t) => getTable(t).category === cat).map((t) => (
+            {VISIBLE_PRICE_TABLE_KEYS.filter((t) => getTable(t).category === cat).map((t) => (
               <li key={t}>
                 <Link href={`/admin/global-prices/${t}`} className="block rounded-lg border border-neutral-200 bg-white p-4 hover:border-neutral-400">
                   <div className="font-medium">{getTable(t).title}</div>

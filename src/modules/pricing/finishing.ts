@@ -58,14 +58,25 @@ export function coating(lists: PriceLists, input: { type: string; bothSides: boo
  * standard sizes: items = press sheets per parent sheet; custom sizes: items per press sheet.
  */
 export function specialEffect(lists: PriceLists, input: { type: string; bothSides: boolean; on: PrintedOn }) {
+  const size = printedSize(input.on);
+  const row = requireRow(
+    pickRow(lists, "specialeffect_prices", all(eq("specialeffect_type", input.type), eq("size", size))),
+    `special effect "${input.type}" on ${size}`,
+  );
+  return effectPrice(row, input);
+}
+
+/** The size a special-effect or foiling row is looked up by. */
+const printedSize = (on: PrintedOn) => (on.kind === "offset" ? on.pressSize : on.sheetSize);
+
+/** min_price up to 1,000 impressions, else area × price_per_inch × impressions / 100 (at least min_price). */
+function effectPrice(row: PriceRow, input: { bothSides: boolean; on: PrintedOn }) {
   let area: number;
-  let selectedSize: string;
   let items = 1;
   let sheets: number;
   if (input.on.kind === "offset") {
     const [pw, ph] = parseSize(input.on.parentSheetSize);
     const [ow, oh] = parseSize(input.on.pressSize);
-    selectedSize = input.on.pressSize;
     area = ow * oh;
     sheets = input.on.parentSheets;
     if ("standard" in input.on.itemSize) items = piecesPerSheet(pw, ph, ow, oh);
@@ -75,14 +86,9 @@ export function specialEffect(lists: PriceLists, input: { type: string; bothSide
     }
   } else {
     const [w, h] = parseSize(input.on.sheetSize);
-    selectedSize = input.on.sheetSize;
     area = w * h;
     sheets = input.on.sheets;
   }
-  const row = requireRow(
-    pickRow(lists, "specialeffect_prices", all(eq("specialeffect_type", input.type), eq("size", selectedSize))),
-    `special effect "${input.type}" on ${selectedSize}`,
-  );
   const impressions = intval(sheets) * intval(items) * (input.bothSides ? 2 : 1);
   const min = floatval(row.min_price);
   if (impressions <= 1000) return { price: min, items, impressions };
@@ -92,9 +98,9 @@ export function specialEffect(lists: PriceLists, input: { type: string; bothSide
 
 /**
  * Foiling (was "Gold foil"; owner 2026-12-01 / 2026-12-18): the Spot UV calculation. Regular or Digital.
- * Uses the type's own special-effect rows ("Regular Foil" / "Digital Foil") for the press size when a
- * price list has them, else the "Gold Foil" rows, else the Spot UV rows (so prices are unchanged until
- * an admin adds the new rows).
+ * Uses the type's row in the Foiling list (foiling_prices, owner 2026-12-22) for the press size, else the
+ * older special-effect rows ("Regular Foil" / "Digital Foil", then "Gold Foil"), else the Spot UV rows
+ * (so prices are unchanged until an admin adds foiling prices). A unit's own foil row beats a global one.
  */
 export const FOIL_TYPES = ["Regular", "Digital"] as const;
 export type FoilType = (typeof FOIL_TYPES)[number];
@@ -102,10 +108,20 @@ export const GOLD_FOIL = "Gold Foil";
 /** Special-effect row types that belong to Foiling, not to the "Special effect / UV" dropdown. */
 export const FOIL_ROW_TYPES = [GOLD_FOIL, ...FOIL_TYPES.map((t) => `${t} Foil`)];
 export function goldFoil(lists: PriceLists, input: { type?: FoilType; bothSides: boolean; on: PrintedOn }) {
-  const size = input.on.kind === "offset" ? input.on.pressSize : input.on.sheetSize;
-  const has = (type: string) => !!pickRow(lists, "specialeffect_prices", all(eq("specialeffect_type", type), eq("size", size)));
-  const type = [`${input.type ?? "Regular"} Foil`, GOLD_FOIL].find(has) ?? "Spot UV";
-  return specialEffect(lists, { type, bothSides: input.bothSides, on: input.on });
+  const size = printedSize(input.on);
+  const type = input.type ?? "Regular";
+  const never = () => false;
+  const effect = (name: string, unitOnly = false) => {
+    const match = all(eq("specialeffect_type", name), eq("size", size));
+    return pickRow(lists, "specialeffect_prices", match, unitOnly ? never : match);
+  };
+  const foiling = all(eq("foil_type", type), eq("size", size));
+  const own = pickRow(lists, "foiling_prices", foiling, never);
+  const global = pickRow(lists, "foiling_prices", never, foiling);
+  // A global foiling price must not replace a foil price the unit set itself under Special effects.
+  const ownOlder = global && (effect(`${type} Foil`, true) ?? effect(GOLD_FOIL, true));
+  const row = own ?? ownOlder ?? global ?? effect(`${type} Foil`) ?? effect(GOLD_FOIL) ?? effect("Spot UV");
+  return effectPrice(requireRow(row, `foiling "${type}" on ${size}`), input);
 }
 
 /**

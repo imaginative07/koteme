@@ -131,6 +131,33 @@ export function digitalChoices(o: BuilderOptions, b: ItemBasics): DigitalChoice[
   return [...bySize.values()];
 }
 
+export type PlotterChoice = { size: string; materials: { material: string; sheets: number }[] };
+
+/** Plotter sizes the item fits on, each with its priced materials and the sheets needed. */
+export function plotterChoices(o: BuilderOptions, b: ItemBasics): PlotterChoice[] {
+  const bySize = new Map<string, PlotterChoice>();
+  for (const p of o.plotter) {
+    const sheets = count(b, p.width, p.height);
+    if (sheets === null) continue;
+    const choice = bySize.get(lc(p.size)) ?? { size: p.size, materials: [] };
+    choice.materials.push({ material: p.material, sheets });
+    bySize.set(lc(p.size), choice);
+  }
+  return [...bySize.values()];
+}
+
+/**
+ * Keeps a plotter choice usable after an edit: same size if the material is priced on it, else another size
+ * with that material. The material (Card / Sticker) is never swapped: with no size for it the choice is
+ * returned as is, and the form says it has no price.
+ */
+export function keepPlotterChoice<T extends { size?: string; material?: string }>(cuts: PlotterChoice[], now: T): T | { size: string; material: string } {
+  const material = (c: PlotterChoice) => c.materials.find((m) => lc(m.material) === lc(now.material))?.material;
+  const usable = cuts.filter(material);
+  const cut = usable.find((c) => lc(c.size) === lc(now.size)) ?? usable[0];
+  return cut ? { size: cut.size, material: material(cut)! } : now;
+}
+
 /** Paper qualities for the chosen sheet: regular sheet → regular papers; special sheet → special papers on that sheet. */
 export function qualityChoices(o: BuilderOptions, sheetSize: string, special: boolean): string[] {
   if (!special) return o.regularPapers;

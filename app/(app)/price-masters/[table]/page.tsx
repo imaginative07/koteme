@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireTenantWith } from "@/lib/auth/session";
-import { displayValue, getTable, isPriceTable } from "@/modules/price-masters/registry";
+import { displayValue, getTable, isVisiblePriceTable } from "@/modules/price-masters/registry";
 import { listEffective } from "@/modules/price-masters/service";
 import { PriceEditor, type EditorRow } from "@/components/prices/price-editor";
 import { removeUnitPriceInlineAction, saveUnitPriceInlineAction } from "../actions";
@@ -11,7 +11,7 @@ type Props = { params: Promise<{ table: string }>; searchParams: Promise<{ saved
 export default async function UnitPriceTablePage({ params, searchParams }: Props) {
   const { table } = await params;
   const flash = await searchParams;
-  if (!isPriceTable(table)) notFound();
+  if (!isVisiblePriceTable(table)) notFound();
   const def = getTable(table);
   const { organization, can } = await requireTenantWith();
   if (!can("quotations.edit") && !can("prices.edit")) redirect("/no-access?need=prices.edit");

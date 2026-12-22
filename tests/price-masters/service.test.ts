@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db/prisma";
-import { LEGACY_PRICE_TABLE_KEYS, naturalKeyOf, parsePriceData, PRICE_TABLE_KEYS } from "@/modules/price-masters/registry";
+import { isVisiblePriceTable, LEGACY_PRICE_TABLE_KEYS, naturalKeyOf, parsePriceData, PRICE_TABLE_KEYS, VISIBLE_PRICE_TABLE_KEYS } from "@/modules/price-masters/registry";
 import {
   countEffectiveByTable,
   deleteGlobal,
@@ -12,6 +12,7 @@ import {
   type PlatformActor,
   type UnitActor,
 } from "@/modules/price-masters/service";
+import { builderOptions } from "@/modules/quotations/options";
 import { resetDb } from "../helpers";
 
 const SUPER: PlatformActor = { userId: "super", platformRole: "SUPERADMIN" };
@@ -36,10 +37,26 @@ beforeEach(async () => {
 });
 
 describe("registry", () => {
-  it("has all 24 legacy tables plus thermal lamination and the 2 paper bag lists; scripts read only the legacy ones", () => {
+  it("has all 24 legacy tables plus thermal lamination, foiling, plotter cutting and the 2 paper bag lists; scripts read only the legacy ones", () => {
     expect(LEGACY_PRICE_TABLE_KEYS).toHaveLength(24);
-    expect(PRICE_TABLE_KEYS).toHaveLength(27);
-    expect(PRICE_TABLE_KEYS.filter((t) => !LEGACY_PRICE_TABLE_KEYS.includes(t))).toEqual(["thermal_lamination_prices", "paper_bag_pasting", "paper_bag_rope"]);
+    expect(PRICE_TABLE_KEYS).toHaveLength(29);
+    expect(PRICE_TABLE_KEYS.filter((t) => !LEGACY_PRICE_TABLE_KEYS.includes(t))).toEqual(["thermal_lamination_prices", "foiling_prices", "plotter_cutting", "paper_bag_pasting", "paper_bag_rope"]);
+  });
+
+  it("hides paper bag rope from the price screens and new quotations, and nothing else", () => {
+    expect(PRICE_TABLE_KEYS.filter((t) => !VISIBLE_PRICE_TABLE_KEYS.includes(t))).toEqual(["paper_bag_rope"]);
+    expect([isVisiblePriceTable("paper_bag_rope"), isVisiblePriceTable("paper_bag_pasting"), isVisiblePriceTable("nope")]).toEqual([false, true, false]);
+    const row = (data: Record<string, string>) => [{ source: "global" as const, order: 1, data }];
+    const o = builderOptions({ paper_bag_rope: row({ rope_type: "Cotton" }), paper_bag_pasting: row({ card_quality: "Kraft" }) });
+    expect(o.bagRopes).toEqual([]);
+    expect(o.pasting).toEqual([{ table: "paper_bag_pasting", quality: "Kraft" }]);
+  });
+
+  it("validates foiling rows: only Regular or Digital", () => {
+    const row = (foil_type: string) => ({ foil_type, size: "18X23", min_price: "2500", price_per_inch: "0.72" });
+    expect(parsePriceData("foiling_prices", row("Digital"))).toEqual({ ok: true, data: row("Digital") });
+    expect(parsePriceData("foiling_prices", row("Gold"))).toEqual({ ok: false, error: "Foiling type must be Regular or Digital" });
+    expect(parsePriceData("foiling_prices", row("")).ok).toBe(false);
   });
 
   it("validates paper bag rope rows", () => {
@@ -65,6 +82,29 @@ describe("registry", () => {
 });
 
 describe("ownership rules", () => {
+  it("foiling: superadmin sets the global price, a unit's edit stays private", async () => {
+    const row = (min_price: string) => ({ foil_type: "Digital", size: "18X23", min_price, price_per_inch: "0.72" });
+    await expect(saveGlobal({ userId: "x", platformRole: "ADMIN" }, "foiling_prices", row("2500"))).rejects.toBeInstanceOf(PriceError);
+    await saveGlobal(SUPER, "foiling_prices", row("2500"));
+    await saveUnitRow(A, "foiling_prices", row("2800"));
+    const price = async (u: UnitActor) => (await listEffective(u.organizationId, "foiling_prices")).map((r) => [r.source, r.data.min_price]);
+    expect(await price(A)).toEqual([["override", "2800"]]);
+    expect(await price(B)).toEqual([["global", "2500"]]);
+  });
+
+  it("plotter cutting: validated, superadmin sets the global price, a unit's edit and sizes stay private", async () => {
+    const row = (small_price: string, size = "13X19", material = "Sticker") => ({ size, material, sheet_width: "12.5", sheet_height: "18.5", sheet_qty: 100, small_price, bulk_price: "8" });
+    expect(parsePriceData("plotter_cutting", row("10")).ok).toBe(true);
+    expect(parsePriceData("plotter_cutting", row("10", "13X19", "Foam"))).toEqual({ ok: false, error: "Material must be Card or Sticker" });
+    await expect(saveGlobal({ userId: "x", platformRole: "ADMIN" }, "plotter_cutting", row("10"))).rejects.toBeInstanceOf(PriceError);
+    await saveGlobal(SUPER, "plotter_cutting", row("10"));
+    await saveUnitRow(A, "plotter_cutting", row("12"));
+    await saveUnitRow(A, "plotter_cutting", row("15", "12X18", "Card"));
+    const seen = async (u: UnitActor) => (await listEffective(u.organizationId, "plotter_cutting")).map((r) => [r.source, r.data.size, r.data.small_price]);
+    expect(await seen(A)).toEqual([["private", "12X18", "15"], ["override", "13X19", "12"]]);
+    expect(await seen(B)).toEqual([["global", "13X19", "10"]]);
+  });
+
   it("counts the rows a unit sees: an override counts once, other units' rows never", async () => {
     await saveGlobal(SUPER, "paper_gsm", paper("2"));
     await saveGlobal(SUPER, "paper_gsm", paper("3", "Art paper"));

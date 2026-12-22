@@ -39,6 +39,8 @@ const LABELS: Record<string, string> = {
   "punching.dieCharges": "Punching die charges",
   "embossing.dyeCharges": "Embossing dye charges",
   creasingLines: "Creasing lines",
+  "plotter.size": "Plotter / shape cutting size",
+  "plotter.material": "Plotter / shape cutting material",
   "extras.designing": "Designing ₹",
   "extras.handling": "Handling ₹",
   "extras.miscellaneous": "Miscellaneous ₹",

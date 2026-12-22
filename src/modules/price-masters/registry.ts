@@ -19,8 +19,8 @@ export type PriceFieldDef = {
   scale?: number;
   /** NOT NULL in the legacy schema: a row (global, override or private) can never leave it blank. */
   required?: boolean;
-  /** Code fields: what each number means (dropdown in the form; `short` in the table). */
-  choices?: readonly { value: number; label: string; short?: string }[];
+  /** Dropdown in the form. Code fields: what each number means (`short` in the table). Text fields: the only values allowed. */
+  choices?: readonly { value: number | string; label: string; short?: string }[];
   /** One-line explanation under the field. */
   hint?: string;
   /** Not shown anywhere (column the old app stored but never used); its value is kept as is. */
@@ -40,11 +40,36 @@ export type PriceTableDef = {
 const pastingFields = LEGACY_PRICE_TABLES.pasting.fields;
 
 /**
- * Price lists added in the new app (owner 2026-12-19, thermal lamination 2026-12-22). Not in the legacy schema, so the legacy import
+ * Price lists added in the new app (owner 2026-12-19, thermal lamination, foiling and plotter cutting 2026-12-22). Not in the legacy schema, so the legacy import
  * and comparison scripts use LEGACY_PRICE_TABLE_KEYS and skip these.
  */
 const NEW_PRICE_TABLES = {
   thermal_lamination_prices: { title: "Thermal lamination", category: "Finishing", keyFields: ["lamination_type"], fields: LEGACY_PRICE_TABLES.lamination_prices.fields },
+  foiling_prices: {
+    title: "Foiling",
+    category: "Finishing",
+    keyFields: ["foil_type", "size"],
+    fields: [
+      { key: "foil_type", label: "Foiling type", kind: "text", maxLength: 50, required: true, choices: [{ value: "Regular", label: "Regular" }, { value: "Digital", label: "Digital" }] },
+      { key: "size", label: "Size", kind: "text", maxLength: 50, required: true, hint: "The printing (press) size, or the digital sheet size, e.g. 18X23." },
+      { key: "min_price", label: "Min price", kind: "money", scale: 2, required: true },
+      { key: "price_per_inch", label: "Price per inch", kind: "money", scale: 2, required: true },
+    ],
+  },
+  plotter_cutting: {
+    title: "Plotter / Shape cutting",
+    category: "Finishing",
+    keyFields: ["material", "size"],
+    fields: [
+      { key: "size", label: "Size", kind: "text", maxLength: 20, required: true, hint: "Sheet size put on the plotter, in inches, e.g. 13X19." },
+      { key: "material", label: "Material", kind: "text", maxLength: 50, required: true, choices: [{ value: "Card", label: "Card" }, { value: "Sticker", label: "Sticker" }] },
+      { key: "sheet_width", label: "Printable width (in)", kind: "decimal", scale: 2, required: true, hint: "Usable width after margins. Used to work out how many items fit on one sheet." },
+      { key: "sheet_height", label: "Printable height (in)", kind: "decimal", scale: 2, required: true, hint: "Usable height after margins." },
+      { key: "sheet_qty", label: "Small run up to (sheets)", kind: "int", required: true, hint: "Up to this many sheets the small run price applies, above it the bulk price." },
+      { key: "small_price", label: "Price per sheet, small run", kind: "money", scale: 2, required: true },
+      { key: "bulk_price", label: "Price per sheet, bulk", kind: "money", scale: 2, required: true },
+    ],
+  },
   paper_bag_pasting: { title: "Paper bag pasting", category: "Finishing", keyFields: ["card_quality"], fields: pastingFields },
   paper_bag_rope: {
     title: "Paper bag rope",
@@ -67,6 +92,19 @@ export const CATEGORIES = ["Paper", "Printing", "Finishing", "Catalogue"] as con
 
 export function isPriceTable(value: string): value is PriceTableKey {
   return Object.prototype.hasOwnProperty.call(PRICE_TABLES, value);
+}
+
+/**
+ * Lists switched off for now (owner 2026-12-22: paper bag rope). Hidden from the superadmin and unit price
+ * screens and not offered on new quotations; rows stay in the database and saved quotations still price.
+ * Remove a key here to bring its list back.
+ */
+const HIDDEN_PRICE_TABLES: readonly PriceTableKey[] = ["paper_bag_rope"];
+export const VISIBLE_PRICE_TABLE_KEYS = PRICE_TABLE_KEYS.filter((t) => !HIDDEN_PRICE_TABLES.includes(t));
+
+/** A known list that the price screens may open and save. */
+export function isVisiblePriceTable(value: string): value is PriceTableKey {
+  return isPriceTable(value) && !HIDDEN_PRICE_TABLES.includes(value);
 }
 
 /**
@@ -137,7 +175,11 @@ const TABLE_INFO: Record<string, string> = {
     "Thermal lamination price per square inch of sheet, with a minimum charge. Use the same type name as in the Lamination list (e.g. Matt Lamination). A type with no thermal price here is charged at its normal lamination price.",
   coating_prices: "Coating price per square inch, with a minimum charge, by size.",
   specialeffect_prices:
-    "Special effects (spot UV, sand UV…) price per square inch, with a minimum charge. Foiling uses rows typed exactly “Regular Foil” or “Digital Foil” (else “Gold Foil”, else Spot UV); these do not show under Special effect in the quotation form.",
+    "Special effects (spot UV, sand UV…) price per square inch, with a minimum charge. Foiling has its own list.",
+  plotter_cutting:
+    "Plotter / shape cutting price per sheet, by size and material (Card or Sticker), for small runs and bulk. Calculated like Digital printing: sheets needed × price per sheet. The quotation form offers the sizes and materials listed here.",
+  foiling_prices:
+    "Regular and Digital foiling price per square inch, by size, with a minimum charge. Calculated like Spot UV: up to 1,000 impressions the min price applies. A type and size with no price here uses an older foil row under Special effects if there is one, else the Spot UV price for that size.",
   binding: "Binding, impose and folding prices by size (small / medium / large), with separate prices above 1,000 copies.",
   binding_price: "Binding price by size and number of pages, with a minimum charge.",
   pasting: "Envelope pasting prices by card quality and size, with minimum charges.",
@@ -174,6 +216,10 @@ function fieldSchema(field: PriceFieldDef, required: boolean) {
     case "text":
       // Names are plain text: HTML pasted from elsewhere (or left by the old app) is removed.
       schema = z.string().transform(plainText).pipe(z.string().min(1, `${field.label} is required`).max(field.maxLength ?? 191, `${field.label} is too long`));
+      if (field.choices) {
+        const allowed = field.choices.map((c) => String(c.value));
+        schema = schema.refine((v) => allowed.includes(String(v)), `${field.label} must be ${allowed.join(" or ")}`);
+      }
       break;
     case "int":
       schema = z.coerce.number({ error: `${field.label} must be a whole number` }).int(`${field.label} must be a whole number`).min(-1_000_000).max(1_000_000_000);

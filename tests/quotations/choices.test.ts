@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { computeItem } from "@/modules/pricing/compute";
 import { builderOptions } from "@/modules/quotations/options";
-import { BUSINESS_CARD_SIZE, allQualityChoices, digitalChoices, gsmChoices, isBusinessCard, paperEstimate, qualityChoices, sheetChoices, unpricedQualities } from "@/modules/quotations/choices";
+import { BUSINESS_CARD_SIZE, allQualityChoices, digitalChoices, gsmChoices, isBusinessCard, keepPlotterChoice, paperEstimate, plotterChoices, qualityChoices, sheetChoices, unpricedQualities } from "@/modules/quotations/choices";
 import { listsForLegacyUser, quotes } from "../pricing/legacy-harness";
 
 const qualityChoicesAll = (x: Parameters<typeof allQualityChoices>[0]) => allQualityChoices(x).map((q) => q.quality.toLowerCase());
@@ -21,6 +21,25 @@ describe("builder dependent choices", () => {
     for (const c of sheetChoices(o, custom).filter((x) => !x.special).slice(0, 4)) {
       const q = computeItem(lists, { ...custom, printing: { kind: "offset", sheetSize: c.size, pressSize: o.pressSizes[0].size, colors: o.pressSizes[0].colors[0], sides: "one", samePrinting: true } });
       expect(q.sheets.count).toBe(c.sheets);
+    }
+  });
+
+  it("plotter: sizes the item fits on; an edit keeps the material and never swaps Sticker for Card", () => {
+    const row = (size: string, material: string, w: string, h: string) => ({ source: "global" as const, order: 0, data: { size, material, sheet_width: w, sheet_height: h, sheet_qty: 100, small_price: "10", bulk_price: "8" } });
+    const plotterLists = { ...lists, plotter_cutting: [row("13X19", "Card", "12.5", "18.5"), row("13X19", "Sticker", "12.5", "18.5"), row("19X25", "Card", "18", "24"), row("25X38", "Sticker", "24", "37")] };
+    const opts = builderOptions(plotterLists);
+    const item = (width: number, height: number) => ({ product: "Flyers", quantity: 500, pagesInItem: 1, itemSize: { kind: "custom" as const, width, height, unit: "inch" as const } });
+    const sticker = { size: "13X19", material: "Sticker" };
+    expect(plotterChoices(opts, item(4, 6)).map((c) => c.size)).toEqual(["13X19", "19X25", "25X38"]);
+    expect(keepPlotterChoice(plotterChoices(opts, item(4, 6)), sticker)).toEqual(sticker);
+    // 14 × 20 in no longer fits 13X19: the Sticker size, not the first (Card only) one.
+    expect(keepPlotterChoice(plotterChoices(opts, item(14, 20)), sticker)).toEqual({ size: "25X38", material: "Sticker" });
+    const cardOnly = plotterChoices(builderOptions({ ...lists, plotter_cutting: [row("19X25", "Card", "18", "24")] }), item(4, 6));
+    expect(keepPlotterChoice(cardOnly, sticker)).toBe(sticker);
+    // The count shown is the count priced.
+    for (const c of plotterChoices(opts, item(4, 6))) for (const m of c.materials) {
+      const q = computeItem(plotterLists, { ...item(4, 6), printing: { kind: "offset", sheetSize: "23X36", pressSize: "18X23", colors: 4, sides: "one", samePrinting: true }, plotter: { size: c.size, material: m.material } });
+      expect(q.lines.find((l) => l.key === "plotter")!.label).toContain(`${m.sheets} × ${c.size}`);
     }
   });
 
