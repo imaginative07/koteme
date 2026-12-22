@@ -1,6 +1,5 @@
 import PDFDocument from "pdfkit";
-import fs from "node:fs";
-import path from "node:path";
+import { registerFonts, type Script } from "@/modules/pdf/fonts";
 import { amountInWords } from "./amount-in-words";
 import { unitPrice } from "./extra-rows";
 import type { QuotationDoc } from "./service";
@@ -80,41 +79,6 @@ export function describeSpec(spec: unknown): string {
   return [`${s.product ?? "Item"}`, `${s.quantity ?? ""} pcs`, size].filter(Boolean).join(" · ") + pages + ` · ${printing}${paper}`;
 }
 
-// Fontsource ships fonts split by script; each text is cut into runs and each run uses the font that
-// has its characters. Files are read at runtime from node_modules (keep @fontsource/* in the deploy).
-/** True when every registered font file exists under this `@fontsource` folder. */
-function hasAllFonts(dir: string): boolean {
-  return Object.values(FONT_FILES).every((file) => [400, 700].every((w) => fs.existsSync(path.join(dir, file.replace("{w}", String(w))))));
-}
-
-/** First `node_modules/@fontsource` that holds ALL the fonts, walking up from each start folder (hosts differ in cwd and layout). */
-export function findFontDir(starts: (string | undefined)[] = [process.cwd(), typeof __dirname === "string" ? __dirname : undefined]): string | null {
-  for (const start of starts) {
-    if (!start) continue;
-    let dir = path.resolve(start);
-    for (let i = 0; i < 8; i++) {
-      const candidate = path.join(dir, "node_modules/@fontsource");
-      if (hasAllFonts(candidate)) return candidate;
-      const parent = path.dirname(dir);
-      if (parent === dir) break;
-      dir = parent;
-    }
-  }
-  return null;
-}
-let fontDir: string | null | undefined;
-export function requireFontDir(): string {
-  fontDir ??= findFontDir();
-  if (!fontDir) throw Object.assign(new Error(`PDF fonts not found (looked up from ${process.cwd()}). Deploy node_modules/@fontsource/noto-sans*.`), { code: "PDF_FONTS_MISSING" });
-  return fontDir;
-}
-export const FONT_FILES = {
-  latin: "noto-sans/files/noto-sans-latin-{w}-normal.woff",
-  latinExt: "noto-sans/files/noto-sans-latin-ext-{w}-normal.woff",
-  dev: "noto-sans-devanagari/files/noto-sans-devanagari-devanagari-{w}-normal.woff",
-} as const;
-type Script = keyof typeof FONT_FILES;
-
 /** Which font subset covers a character (fontsource unicode-range subsets). */
 export function scriptOf(ch: string): Script {
   const c = ch.codePointAt(0)!;
@@ -163,15 +127,7 @@ export function renderQuotationPdf(input: PdfInput, opts: Opts = {}): Promise<Bu
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
 
-    try {
-      const fontRoot = requireFontDir();
-      for (const [script, file] of Object.entries(FONT_FILES)) {
-        for (const w of [400, 700]) doc.registerFont(`${script}-${w}`, path.join(fontRoot, file.replace("{w}", String(w))));
-      }
-    } catch (error) {
-      reject(error);
-      return;
-    }
+    registerFonts(doc);
 
     type Style = { size: number; bold?: boolean; color?: string; spacing?: number };
     const setFont = (script: Script, s: Style) => doc.font(`${script}-${s.bold ? 700 : 400}`).fontSize(s.size);

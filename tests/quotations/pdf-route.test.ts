@@ -1,6 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import path from "node:path";
-import { findFontDir } from "@/modules/quotations/pdf";
 
 const state = { fail: null as Error | null };
 vi.mock("@/lib/auth/session", () => ({ requireTenantWith: async () => ({ db: {}, organization: { id: "org1" }, can: () => true }) }));
@@ -34,14 +32,5 @@ describe("GET /quotations/[id]/pdf", () => {
     expect(body).not.toContain("/home/u1");
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
-  });
-});
-
-describe("findFontDir", () => {
-  it("finds the fonts from a deep folder and from another start, and returns null when absent", () => {
-    const deep = path.join(process.cwd(), "src/modules/quotations");
-    expect(findFontDir([deep])).toBe(path.join(process.cwd(), "node_modules/@fontsource"));
-    expect(findFontDir(["/nonexistent-dir-xyz", process.cwd()])).not.toBeNull();
-    expect(findFontDir(["/nonexistent-dir-xyz"])).toBeNull();
   });
 });

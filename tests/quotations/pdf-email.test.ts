@@ -3,7 +3,8 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { tenantDb } from "@/lib/tenancy/tenant-db";
 import { quotationPdf } from "@/modules/quotations/document";
-import { describeSpec, FONT_FILES, renderQuotationPdf, requireFontDir, scriptRuns, specLines, termLines } from "@/modules/quotations/pdf";
+import { describeSpec, renderQuotationPdf, scriptRuns, specLines, termLines } from "@/modules/quotations/pdf";
+import { fontFile } from "@/modules/pdf/fonts";
 import { amountInWords } from "@/modules/quotations/amount-in-words";
 import { roundUpRupee, totalsOf } from "@/modules/quotations/service";
 import { checkAndLogQuotationEmail, EMAIL_LIMITS } from "@/modules/quotations/email-limits";
@@ -72,11 +73,11 @@ describe("unicode text and long quotations", () => {
     expect(scriptRuns("Café Ōsaka").map((r) => [r.script, r.text])).toEqual([["latin", "Café "], ["latinExt", "Ō"], ["latin", "saka"]]);
   });
   it("gives every character to a font file that has it (punctuation after Hindi or ₹ too)", async () => {
-    const fontkit = (await import("fontkit" as string)) as { openSync(f: string): { hasGlyphForCodePoint(c: number): boolean } };
+    const fontkit = (await import("fontkit" as string)) as { create(f: Buffer): { hasGlyphForCodePoint(c: number): boolean } };
     const text = `Total (₹) शर्मा, "प्रिंटर्स" (पुणे). हिंदी: क/ख - १! Ōsaka, (Ō) · — 50% | #?`;
-    for (const w of [400, 700]) {
+    for (const w of [400, 700] as const) {
       for (const r of scriptRuns(text)) {
-        const font = fontkit.openSync(`${requireFontDir()}/${FONT_FILES[r.script].replace("{w}", String(w))}`);
+        const font = fontkit.create(fontFile(`${r.script}-${w}`));
         expect([...r.text].filter((c) => !font.hasGlyphForCodePoint(c.codePointAt(0)!)), `${r.script} "${r.text}"`).toEqual([]);
       }
     }
