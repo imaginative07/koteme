@@ -51,6 +51,8 @@ export const itemSpecSchema = z
     /** Foiling (key kept as goldFoil for saved quotations): Regular or Digital, priced like Spot UV — see finishing.goldFoil. */
     goldFoil: z.object({ type: z.enum(["Regular", "Digital"]).default("Regular"), bothSides: z.boolean() }).optional(),
     creasingLines: z.number().int().min(1).max(50).optional(),
+    /** Plotter / shape cutting: a plotter_cutting size and material (Card, Sticker), see digital.plotterCutting. */
+    plotter: z.object({ size: z.string().trim().min(1), material: z.string().trim().min(1) }).optional(),
     punching: z.object({ size: size3, halfCut: z.boolean().default(false), quantity: z.number().int().positive().optional(), dieCharges: z.number().min(0).optional() }).optional(),
     embossing: z.object({ dyeCharges: z.number().min(0).default(0) }).optional(),
     pouch: z.object({ type: z.string().trim().min(1) }).optional(),

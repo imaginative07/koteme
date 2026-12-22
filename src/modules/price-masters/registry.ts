@@ -40,7 +40,7 @@ export type PriceTableDef = {
 const pastingFields = LEGACY_PRICE_TABLES.pasting.fields;
 
 /**
- * Price lists added in the new app (owner 2026-12-19, thermal lamination and foiling 2026-12-22). Not in the legacy schema, so the legacy import
+ * Price lists added in the new app (owner 2026-12-19, thermal lamination, foiling and plotter cutting 2026-12-22). Not in the legacy schema, so the legacy import
  * and comparison scripts use LEGACY_PRICE_TABLE_KEYS and skip these.
  */
 const NEW_PRICE_TABLES = {
@@ -54,6 +54,20 @@ const NEW_PRICE_TABLES = {
       { key: "size", label: "Size", kind: "text", maxLength: 50, required: true, hint: "The printing (press) size, or the digital sheet size, e.g. 18X23." },
       { key: "min_price", label: "Min price", kind: "money", scale: 2, required: true },
       { key: "price_per_inch", label: "Price per inch", kind: "money", scale: 2, required: true },
+    ],
+  },
+  plotter_cutting: {
+    title: "Plotter / Shape cutting",
+    category: "Finishing",
+    keyFields: ["material", "size"],
+    fields: [
+      { key: "size", label: "Size", kind: "text", maxLength: 20, required: true, hint: "Sheet size put on the plotter, in inches, e.g. 13X19." },
+      { key: "material", label: "Material", kind: "text", maxLength: 50, required: true, choices: [{ value: "Card", label: "Card" }, { value: "Sticker", label: "Sticker" }] },
+      { key: "sheet_width", label: "Printable width (in)", kind: "decimal", scale: 2, required: true, hint: "Usable width after margins. Used to work out how many items fit on one sheet." },
+      { key: "sheet_height", label: "Printable height (in)", kind: "decimal", scale: 2, required: true, hint: "Usable height after margins." },
+      { key: "sheet_qty", label: "Small run up to (sheets)", kind: "int", required: true, hint: "Up to this many sheets the small run price applies, above it the bulk price." },
+      { key: "small_price", label: "Price per sheet, small run", kind: "money", scale: 2, required: true },
+      { key: "bulk_price", label: "Price per sheet, bulk", kind: "money", scale: 2, required: true },
     ],
   },
   paper_bag_pasting: { title: "Paper bag pasting", category: "Finishing", keyFields: ["card_quality"], fields: pastingFields },
@@ -162,6 +176,8 @@ const TABLE_INFO: Record<string, string> = {
   coating_prices: "Coating price per square inch, with a minimum charge, by size.",
   specialeffect_prices:
     "Special effects (spot UV, sand UV…) price per square inch, with a minimum charge. Foiling has its own list.",
+  plotter_cutting:
+    "Plotter / shape cutting price per sheet, by size and material (Card or Sticker), for small runs and bulk. Calculated like Digital printing: sheets needed × price per sheet. The quotation form offers the sizes and materials listed here.",
   foiling_prices:
     "Regular and Digital foiling price per square inch, by size, with a minimum charge. Calculated like Spot UV: up to 1,000 impressions the min price applies. A type and size with no price here uses an older foil row under Special effects if there is one, else the Spot UV price for that size.",
   binding: "Binding, impose and folding prices by size (small / medium / large), with separate prices above 1,000 copies.",
