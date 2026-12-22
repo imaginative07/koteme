@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSuperadmin } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
-import { getTable, isPriceTable, type PriceData } from "@/modules/price-masters/registry";
+import { getTable, isVisiblePriceTable, type PriceData } from "@/modules/price-masters/registry";
 import { PriceForm } from "@/components/prices/price-form";
 import { saveGlobalPriceAction } from "../../actions";
 
@@ -12,7 +12,7 @@ export default async function EditGlobalPricePage({ params, searchParams }: Prop
   await requireSuperadmin();
   const { table } = await params;
   const { id } = await searchParams;
-  if (!isPriceTable(table)) notFound();
+  if (!isVisiblePriceTable(table)) notFound();
   const def = getTable(table);
   const row = id ? await prisma.priceItem.findFirst({ where: { id, table, organizationId: null } }) : null;
   if (id && !row) notFound();

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db/prisma";
-import { LEGACY_PRICE_TABLE_KEYS, naturalKeyOf, parsePriceData, PRICE_TABLE_KEYS } from "@/modules/price-masters/registry";
+import { isVisiblePriceTable, LEGACY_PRICE_TABLE_KEYS, naturalKeyOf, parsePriceData, PRICE_TABLE_KEYS, VISIBLE_PRICE_TABLE_KEYS } from "@/modules/price-masters/registry";
 import {
   countEffectiveByTable,
   deleteGlobal,
@@ -12,6 +12,7 @@ import {
   type PlatformActor,
   type UnitActor,
 } from "@/modules/price-masters/service";
+import { builderOptions } from "@/modules/quotations/options";
 import { resetDb } from "../helpers";
 
 const SUPER: PlatformActor = { userId: "super", platformRole: "SUPERADMIN" };
@@ -40,6 +41,15 @@ describe("registry", () => {
     expect(LEGACY_PRICE_TABLE_KEYS).toHaveLength(24);
     expect(PRICE_TABLE_KEYS).toHaveLength(27);
     expect(PRICE_TABLE_KEYS.filter((t) => !LEGACY_PRICE_TABLE_KEYS.includes(t))).toEqual(["thermal_lamination_prices", "paper_bag_pasting", "paper_bag_rope"]);
+  });
+
+  it("hides paper bag rope from the price screens and new quotations, and nothing else", () => {
+    expect(PRICE_TABLE_KEYS.filter((t) => !VISIBLE_PRICE_TABLE_KEYS.includes(t))).toEqual(["paper_bag_rope"]);
+    expect([isVisiblePriceTable("paper_bag_rope"), isVisiblePriceTable("paper_bag_pasting"), isVisiblePriceTable("nope")]).toEqual([false, true, false]);
+    const row = (data: Record<string, string>) => [{ source: "global" as const, order: 1, data }];
+    const o = builderOptions({ paper_bag_rope: row({ rope_type: "Cotton" }), paper_bag_pasting: row({ card_quality: "Kraft" }) });
+    expect(o.bagRopes).toEqual([]);
+    expect(o.pasting).toEqual([{ table: "paper_bag_pasting", quality: "Kraft" }]);
   });
 
   it("validates paper bag rope rows", () => {

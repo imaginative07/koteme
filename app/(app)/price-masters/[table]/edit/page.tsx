@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireTenantWith } from "@/lib/auth/session";
-import { getTable, isPriceTable } from "@/modules/price-masters/registry";
+import { getTable, isVisiblePriceTable } from "@/modules/price-masters/registry";
 import { listEffective } from "@/modules/price-masters/service";
 import { PriceForm } from "@/components/prices/price-form";
 import { saveUnitPriceAction } from "../../actions";
@@ -11,7 +11,7 @@ type Props = { params: Promise<{ table: string }>; searchParams: Promise<{ id?: 
 export default async function EditUnitPricePage({ params, searchParams }: Props) {
   const { table } = await params;
   const { id, from } = await searchParams;
-  if (!isPriceTable(table)) notFound();
+  if (!isVisiblePriceTable(table)) notFound();
   const def = getTable(table);
   const { organization, can } = await requireTenantWith();
   if (!can("quotations.edit") && !can("prices.edit")) redirect("/no-access?need=prices.edit");
