@@ -530,7 +530,7 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
                 className={input}
                 value={String(opt("pasting")?.cardQuality)}
                 onChange={(v) => set({ pasting: { ...opt("pasting"), cardQuality: v } })}
-                options={o.pasting.filter((p) => p.table === opt("pasting")?.table).map((p) => ({ value: p.quality, label: `${({ box_pasting: "Side pasting: ", paper_bag_pasting: "Paper bag: " } as Record<string, string>)[String(opt("pasting")?.table)] ?? "Paper & pasting: "}${p.quality}` }))}
+                options={o.pasting.filter((p) => p.table === opt("pasting")?.table).map((p) => ({ value: p.quality, label: `${({ box_pasting: "Side pasting: ", paper_bag_pasting: "Paper bag: " } as Record<string, string>)[String(opt("pasting")?.table)] ?? ""}${p.quality}` }))}
               />
             </span>
             {opt("pasting")?.table === "paper_bag_pasting" && (o.bagRopes.length > 0 || !!opt("pasting")?.rope) && (
