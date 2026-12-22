@@ -11,6 +11,7 @@ import { customSheetInches, customSheetLabel } from "@/modules/pricing/impositio
 import { SearchSelect } from "@/components/ui/search-select";
 import type { ItemQuote } from "@/modules/pricing/compute";
 import { CustomerPicker } from "./customer-picker";
+import { partKey, quotedTotal, quoteOf, type PartQuotes } from "@/modules/quotations/part-quotes";
 import { diffDraft, useDraftState, useReportDraft } from "./draft-state";
 import { missingFields } from "@/modules/pricing/missing";
 import { previewPartAction, quickAddCustomerAction, saveQuotationAction } from "../../../app/(app)/quotations/actions";
@@ -266,6 +267,14 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
             }}
           />
         </L>
+        {prod?.hasPages !== false && (
+          <L label="Pages per item" field="pagesInItem" required>
+            <input className={input} type="number" min={1} value={spec.pagesInItem ?? 1} onChange={(e) => set({ pagesInItem: num(e.target.value) })} />
+          </L>
+        )}
+        <L label="Quantity" field="quantity" required>
+          <input className={input} type="number" min={1} value={spec.quantity ?? ""} onChange={(e) => set({ quantity: num(e.target.value) })} />
+        </L>
         <L label="Item size" field="itemSize" required>
           <SearchSelect
             className={input}
@@ -283,14 +292,6 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
               });
             }}
           />
-        </L>
-        {prod?.hasPages !== false && (
-          <L label="Pages per item" field="pagesInItem" required>
-            <input className={input} type="number" min={1} value={spec.pagesInItem ?? 1} onChange={(e) => set({ pagesInItem: num(e.target.value) })} />
-          </L>
-        )}
-        <L label="Quantity" field="quantity" required>
-          <input className={input} type="number" min={1} value={spec.quantity ?? ""} onChange={(e) => set({ quantity: num(e.target.value) })} />
         </L>
       </div>
       {size.kind === "custom" && !(bc && isBcStandard(size)) && (
@@ -659,7 +660,8 @@ export function QuoteBuilder(props: {
   canAddCustomer?: boolean;
   /** Pre-selected customer for a new quotation (e.g. started from the customer's page). */
   defaultCustomerId?: string;
-  initial?: { customerId: string | null; items: Item[]; notes?: string; gstPercent?: number; extraRows?: ExtraRowInput[] };
+  /** quotes: the saved price of each part ([item][part]; null when it has none). */
+  initial?: { customerId: string | null; items: Item[]; quotes?: (ItemQuote | null)[][]; notes?: string; gstPercent?: number; extraRows?: ExtraRowInput[] };
 }) {
   const o = props.options;
   const router = useRouter();
@@ -678,7 +680,17 @@ export function QuoteBuilder(props: {
   );
   const setRow = (k: number, patch: Partial<{ description: string; quantity: string; amount: string }>) => setExtraRows(extraRows.map((r, i) => (i === k ? { ...r, ...patch } : r)));
   const extraTotal = extraRows.reduce((a, r) => a + (Number(r.amount) || 0), 0);
-  const [quotes, setQuotes] = useState<Record<string, ItemQuote | string>>({});
+  const [quotes, setQuotes] = useState<PartQuotes>(() => {
+    // A saved draft opens with its saved prices (not for a part that had to be reset above).
+    const out: PartQuotes = {};
+    items.forEach((it, i) =>
+      it.parts.forEach((p, j) => {
+        const quote = props.initial?.quotes?.[i]?.[j];
+        if (quote && p.spec === props.initial?.items[i]?.parts[j]?.spec) out[partKey(i, j)] = { spec: p.spec, quote };
+      }),
+    );
+    return out;
+  });
   const [message, setMessage] = useState<{ kind: "error" | "ok" | "warn"; text: string } | null>(null);
   const draftCtx = useDraftState();
   /** Outline missing fields once the user has tried to price, save or finalise (not while they are still typing a new form). */
@@ -724,22 +736,20 @@ export function QuoteBuilder(props: {
         const main = it.parts[0].spec;
         const base = emptySpec(o);
         // Same product, quantity and size as the main part; the user changes paper / printing for the cover.
-        const spec = { ...base, product: main.product, quantity: main.quantity, itemSize: main.itemSize, pagesInItem: it.parts.length === 1 ? 1 : main.pagesInItem };
+        // normalize: the default sheet may be too small for the copied size.
+        const spec = normalize({ ...base, product: main.product, quantity: main.quantity, itemSize: main.itemSize, pagesInItem: it.parts.length === 1 ? 1 : main.pagesInItem }, o);
         return { ...it, parts: [...it.parts, { label: it.parts.length === 1 ? "Outer / cover" : `Part ${it.parts.length + 1}`, spec }] };
       }),
     );
 
-  const total = useMemo(() => {
-    let t = 0;
-    for (const v of Object.values(quotes)) if (typeof v !== "string") t += v.total;
-    return t;
-  }, [quotes]);
+  const total = useMemo(() => quotedTotal(quotes, items), [quotes, items]);
 
   function preview(i: number, j: number) {
     setChecked(true);
     start(async () => {
-      const r = await previewPartAction(items[i].parts[j].spec);
-      setQuotes((q) => ({ ...q, [`${i}.${j}`]: r.ok ? r.data! : r.error }));
+      const spec = items[i].parts[j].spec;
+      const r = await previewPartAction(spec);
+      setQuotes((q) => ({ ...q, [partKey(i, j)]: { spec, quote: r.ok ? r.data! : r.error } }));
     });
   }
   function save() {
@@ -830,7 +840,7 @@ export function QuoteBuilder(props: {
             </p>
           )}
           {item.parts.map((part, j) => {
-            const q = quotes[`${i}.${j}`];
+            const { quote: q, stale } = quoteOf(quotes, partKey(i, j), part.spec);
             return (
               <div key={j} className="mb-4 border-t border-neutral-100 pt-3">
                 {item.parts.length > 1 && (
@@ -845,6 +855,7 @@ export function QuoteBuilder(props: {
                 <PartForm spec={part.spec} onChange={(s) => setPart(i, j, s)} o={o} missing={showMissing ? new Map(partMissing[i][j].map((f) => [f.key, f.reason ?? ""])) : null} />
                 <div className="mt-3 flex items-start gap-4">
                   <button type="button" disabled={pending} className="rounded-md border px-3 py-1.5 text-sm" onClick={() => preview(i, j)}>Calculate price</button>
+                  {stale && <p role="status" className="py-1.5 text-sm text-amber-700">Something changed. Press Calculate price to update.</p>}
                   {typeof q === "string" && <p role="alert" className="text-sm text-red-700">{q}</p>}
                   {q && typeof q !== "string" && (
                     <table className="text-sm">
