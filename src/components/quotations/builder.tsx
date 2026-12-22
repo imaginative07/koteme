@@ -678,6 +678,7 @@ export function QuoteBuilder(props: {
   );
   const setRow = (k: number, patch: Partial<{ description: string; quantity: string; amount: string }>) => setExtraRows(extraRows.map((r, i) => (i === k ? { ...r, ...patch } : r)));
   const extraTotal = extraRows.reduce((a, r) => a + (Number(r.amount) || 0), 0);
+  /** Calculated prices by "item.part" position (cleared when an item or part is removed). */
   const [quotes, setQuotes] = useState<Record<string, ItemQuote | string>>({});
   const [message, setMessage] = useState<{ kind: "error" | "ok" | "warn"; text: string } | null>(null);
   const draftCtx = useDraftState();
@@ -735,11 +736,13 @@ export function QuoteBuilder(props: {
     return t;
   }, [quotes]);
 
-  function preview(i: number, j: number) {
+  /** Prices every part of every item; a part that cannot be priced shows its own message. */
+  function previewAll() {
     setChecked(true);
     start(async () => {
-      const r = await previewPartAction(items[i].parts[j].spec);
-      setQuotes((q) => ({ ...q, [`${i}.${j}`]: r.ok ? r.data! : r.error }));
+      const parts = items.flatMap((it, i) => it.parts.map((p, j) => ({ key: `${i}.${j}`, spec: p.spec })));
+      const results = await Promise.all(parts.map((p) => previewPartAction(p.spec)));
+      setQuotes(Object.fromEntries(results.map((r, k) => [parts[k].key, r.ok ? r.data! : r.error])));
     });
   }
   function save() {
@@ -822,7 +825,7 @@ export function QuoteBuilder(props: {
                 {o.products.filter((p) => !p.upcoming).map((p) => <option key={p.name} value={p.name} />)}
               </datalist>
             </label>
-            {items.length > 1 && <button type="button" className="ml-auto pb-2 text-sm text-red-700 underline" onClick={() => setItems(items.filter((_, a) => a !== i))}>Remove item</button>}
+            {items.length > 1 && <button type="button" className="ml-auto pb-2 text-sm text-red-700 underline" onClick={() => { setQuotes({}); setItems(items.filter((_, a) => a !== i)); }}>Remove item</button>}
           </div>
           {item.parts.length > 1 && (
             <p className="mb-3 rounded-md bg-neutral-50 px-3 py-2 text-xs text-neutral-600">
@@ -830,7 +833,6 @@ export function QuoteBuilder(props: {
             </p>
           )}
           {item.parts.map((part, j) => {
-            const q = quotes[`${i}.${j}`];
             return (
               <div key={j} className="mb-4 border-t border-neutral-100 pt-3">
                 {item.parts.length > 1 && (
@@ -839,24 +841,10 @@ export function QuoteBuilder(props: {
                       <span className="font-semibold">Part {j + 1}:</span>
                       <input className="rounded-md border border-neutral-300 px-2 py-1 text-sm" maxLength={40} list="part-labels" value={part.label} onChange={(e) => setPartLabel(i, j, e.target.value)} aria-label={`Part ${j + 1} name`} />
                     </label>
-                    {j > 0 && <button type="button" className="text-sm text-red-700 underline" onClick={() => setItems(items.map((it, a) => (a === i ? { ...it, parts: it.parts.filter((_, b) => b !== j) } : it)))}>Remove part</button>}
+                    {j > 0 && <button type="button" className="text-sm text-red-700 underline" onClick={() => { setQuotes({}); setItems(items.map((it, a) => (a === i ? { ...it, parts: it.parts.filter((_, b) => b !== j) } : it))); }}>Remove part</button>}
                   </div>
                 )}
                 <PartForm spec={part.spec} onChange={(s) => setPart(i, j, s)} o={o} missing={showMissing ? new Map(partMissing[i][j].map((f) => [f.key, f.reason ?? ""])) : null} />
-                <div className="mt-3 flex items-start gap-4">
-                  <button type="button" disabled={pending} className="rounded-md border px-3 py-1.5 text-sm" onClick={() => preview(i, j)}>Calculate price</button>
-                  {typeof q === "string" && <p role="alert" className="text-sm text-red-700">{q}</p>}
-                  {q && typeof q !== "string" && (
-                    <table className="text-sm">
-                      <tbody>
-                        <tr><td className="pr-4 text-neutral-500">Sheets</td><td>{q.sheets.count} × {q.sheets.size}</td></tr>
-                        {q.lines.map((l) => <tr key={l.key}><td className="pr-4">{l.label}</td><td className="text-right">{money(l.amount)}</td></tr>)}
-                        {q.serviceCharge > 0 && <tr><td className="pr-4">Service charge</td><td className="text-right">{money(q.serviceCharge)}</td></tr>}
-                        <tr className="font-semibold"><td className="pr-4">Part total</td><td className="text-right">{money(q.totalRounded)}</td></tr>
-                      </tbody>
-                    </table>
-                  )}
-                </div>
               </div>
             );
           })}
@@ -898,15 +886,40 @@ export function QuoteBuilder(props: {
       </section>
 
       <div className="grid gap-3 sm:grid-cols-4">
-        <div className="sm:col-span-3">
-          <L label="Notes on the quotation">
-            <textarea className={input} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
-          </L>
-        </div>
         <L label="GST % on the quotation (optional)">
           <input className={input} type="number" min={0} max={100} step="0.01" placeholder="e.g. 18" value={gst} onChange={(e) => setGst(e.target.value)} />
         </L>
       </div>
+      <div className="space-y-3">
+        <button type="button" disabled={pending} className="rounded-md border bg-white px-3 py-1.5 text-sm disabled:opacity-60" onClick={previewAll}>Calculate price</button>
+        {items.map((it, i) =>
+          it.parts.map((p, j) => {
+            const q = quotes[`${i}.${j}`];
+            if (!q) return null;
+            const name = `${it.title || `Item ${i + 1}`}${it.parts.length > 1 ? ` › ${p.label}` : ""}`;
+            return (
+              <div key={`${i}.${j}`} role="group" aria-label={`Price: ${name}`}>
+                {(items.length > 1 || it.parts.length > 1) && <p className="text-sm font-medium">{name}</p>}
+                {typeof q === "string" ? (
+                  <p role="alert" className="text-sm text-red-700">{q}</p>
+                ) : (
+                  <table className="text-sm">
+                    <tbody>
+                      <tr><td className="pr-4 text-neutral-500">Sheets</td><td>{q.sheets.count} × {q.sheets.size}</td></tr>
+                      {q.lines.map((l) => <tr key={l.key}><td className="pr-4">{l.label}</td><td className="text-right">{money(l.amount)}</td></tr>)}
+                      {q.serviceCharge > 0 && <tr><td className="pr-4">Service charge</td><td className="text-right">{money(q.serviceCharge)}</td></tr>}
+                      <tr className="font-semibold"><td className="pr-4">{it.parts.length > 1 ? "Part total" : "Item total"}</td><td className="text-right">{money(q.totalRounded)}</td></tr>
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            );
+          }),
+        )}
+      </div>
+      <L label="Notes on the quotation">
+        <textarea className={input} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </L>
       <div className="sticky bottom-0 flex items-center justify-between border-t border-neutral-200 bg-white py-3">
         <span className="text-sm text-neutral-600">
           Calculated so far: <strong>{money(total + extraTotal)}</strong> (the server re-prices everything on save)
