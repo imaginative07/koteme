@@ -83,7 +83,7 @@ type Snapshot = {
   items: { title: string; parts: { label: string; spec: Record<string, unknown> }[] }[];
   notes: string;
   gst: string;
-  extraRows: { description: string; quantity: string; amount: string }[];
+  extraRows: { description: string; quantity: string; price: string; keptAmount?: number }[];
 };
 
 /** Lists what differs between the saved draft and the form, e.g. "Item 1 › Main: Quantity". */

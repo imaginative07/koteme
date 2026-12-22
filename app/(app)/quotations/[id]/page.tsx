@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth/session";
 import { listsForOrg } from "@/modules/pricing/lists";
 import { builderOptions } from "@/modules/quotations/options";
+import { unitPrice } from "@/modules/quotations/extra-rows";
 import { previewFinalise, type QuotationDoc } from "@/modules/quotations/service";
 import { QuoteBuilder } from "@/components/quotations/builder";
 import { cancelAction, deleteDraftAction, duplicateAction, emailQuotationAction, finaliseAction, reviseAction } from "../actions";
@@ -141,7 +142,7 @@ export default async function QuotationPage({ params, searchParams }: { params: 
                 <table className="mt-2 text-sm">
                   <tbody>
                     {doc.extraRows.map((r, k) => (
-                      <tr key={k}><td className="pr-6">{r.description}{r.quantity ? ` × ${r.quantity}` : ""}</td><td className="text-right">{money(r.amount)}</td></tr>
+                      <tr key={k}><td className="pr-6">{r.description}{r.quantity ? ` × ${r.quantity.toLocaleString("en-IN")} @ ₹${unitPrice(r).price.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}` : ""}</td><td className="text-right">{money(r.amount)}</td></tr>
                     ))}
                   </tbody>
                 </table>
