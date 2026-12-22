@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db/prisma";
 import { saveGlobal } from "@/modules/price-masters/service";
+import { previewFinalise, previewNewFinalise } from "@/modules/quotations/service";
 import { quotedTotal } from "@/modules/quotations/part-quotes";
 import { resetDb } from "../helpers";
 
@@ -9,7 +10,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth/session", () => ({
   requireTenant: async () => ({ user: { id: "u1" }, organization: { id: session.organizationId }, role: session.role, permissions: session.permissions }),
 }));
-import { finaliseAction, finaliseCostAction, saveQuotationAction } from "../../app/(app)/quotations/actions";
+import { finaliseAction, saveQuotationAction } from "../../app/(app)/quotations/actions";
 
 const SUPER = { userId: "s", platformRole: "SUPERADMIN" as const };
 const items = (quality = "Art paper") => [{ title: "Brochure", parts: [{ label: "Main", spec: {
@@ -38,22 +39,31 @@ beforeEach(async () => {
   Object.assign(session, { organizationId: orgId, role: "OWNER", permissions: null });
 });
 
-describe("Finalise from the form: save, show the cost, confirm", () => {
-  it("spends credits only on the confirmed finalise, and only once", async () => {
+describe("Finalise from the form: one click saves, then finalises at the cost shown", () => {
+  it("costs what the new-quotation form showed, once", async () => {
+    const shown = await previewNewFinalise({ organizationId: orgId });
+    expect([shown.cost, shown.balance]).toEqual([4, 20]);
     const d = await save();
     expect(d).toMatchObject({ total: 8727.28, unpriced: [] }); // (5096 + 2300) + 18%
-    const c = await finaliseCostAction(d.id);
-    if (!c.ok) throw new Error(c.error);
+    const saved = await previewFinalise({ userId: "u1", organizationId: orgId, role: "OWNER" }, d.id);
+    expect([saved.cost, saved.balance]).toEqual([shown.cost, shown.balance]);
     expect(await credits()).toBe(20);
     expect(await status(d.id)).toBe("DRAFT");
-    const confirm = { id: d.id, revision: d.revision, version: d.version, confirmedCost: c.data!.cost };
+    const confirm = { id: d.id, revision: d.revision, version: d.version, confirmedCost: shown.cost };
     expect(await finaliseAction(confirm)).toEqual({ ok: true });
     expect(await status(d.id)).toBe("FINALISED");
-    expect(await credits()).toBe(20 - c.data!.cost);
+    expect(await credits()).toBe(20 - shown.cost);
     expect((await finaliseAction(confirm)).ok).toBe(false);
-    expect(await credits()).toBe(20 - c.data!.cost);
+    expect(await credits()).toBe(20 - shown.cost);
   });
-  it("refuses a cost that was not confirmed, or a draft saved again since", async () => {
+  it("stays a draft when credits run out", async () => {
+    const d = await save();
+    await prisma.organization.update({ where: { id: orgId }, data: { monthlyCredits: 3 } });
+    const r = await finaliseAction({ id: d.id, revision: d.revision, version: d.version, confirmedCost: 4 });
+    expect(r).toMatchObject({ ok: false, error: expect.stringMatching(/Not enough credits/) });
+    expect([await status(d.id), await credits()]).toEqual(["DRAFT", 3]);
+  });
+  it("refuses a cost that was not shown, or a draft saved again since", async () => {
     const d = await save();
     const base = { id: d.id, revision: d.revision, version: d.version };
     expect((await finaliseAction({ ...base, confirmedCost: 0 })).ok).toBe(false);
@@ -69,7 +79,6 @@ describe("Finalise from the form: save, show the cost, confirm", () => {
     Object.assign(session, { role: "STAFF", permissions: ["quotations.view", "quotations.edit"] });
     expect((await finaliseAction(confirm)).ok).toBe(false);
     Object.assign(session, { organizationId: otherId, role: "OWNER", permissions: null });
-    expect((await finaliseCostAction(d.id)).ok).toBe(false);
     expect((await finaliseAction(confirm)).ok).toBe(false);
     expect([await status(d.id), await credits()]).toEqual(["DRAFT", 20]);
   });

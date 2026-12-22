@@ -12,7 +12,7 @@ import { quotationPdf } from "@/modules/quotations/document";
 import { sendEmail } from "@/lib/notify/email";
 import { EmailLimitError, checkAndLogQuotationEmail } from "@/modules/quotations/email-limits";
 import {
-  QuotationError, cancel, createDraft, deleteDraft, duplicate, finalise, previewFinalise, saveDraft, startRevision, type Actor, type QuotationDoc,
+  QuotationError, cancel, createDraft, deleteDraft, duplicate, finalise, saveDraft, startRevision, type Actor, type QuotationDoc,
 } from "@/modules/quotations/service";
 
 async function actor(): Promise<Actor> {
@@ -81,18 +81,7 @@ async function run(form: FormData, fn: (a: Actor, id: string, e: Lifecycle) => P
   redirect(`/quotations/${target}`);
 }
 
-/** What finalising would cost now (nothing is spent). */
-export async function finaliseCostAction(id: string): Promise<Result<{ cost: number; balance: number; why: string }>> {
-  const a = await actor();
-  try {
-    const p = await previewFinalise(a, z.string().min(1).parse(id));
-    return { ok: true, data: { cost: p.cost, balance: p.balance, why: p.why } };
-  } catch (e) {
-    return fail(e);
-  }
-}
-
-/** Finalises the saved draft the user just confirmed; refused if it changed or now costs more than `confirmedCost`. */
+/** Finalises the saved draft; refused if it changed since or costs more than `confirmedCost`, the cost shown in the form. */
 export async function finaliseAction(input: { id: string; revision: number; version: number; confirmedCost: number }): Promise<Result> {
   const a = await actor();
   try {

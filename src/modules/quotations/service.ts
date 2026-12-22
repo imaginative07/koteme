@@ -242,6 +242,14 @@ export function finaliseCost(q: Pick<LockedQuotation, "firstFinalisedAt" | "free
 export async function previewFinalise(actor: Actor, id: string) {
   const q = await prisma.quotation.findFirst({ where: { id, organizationId: actor.organizationId } });
   if (!q) throw new QuotationError("Quotation not found");
+  return { ...(await costAndBalance(actor, q)), expected: { revision: q.revision, version: q.version } };
+}
+
+/** The same for a quotation that is not saved yet. */
+export const previewNewFinalise = (actor: Pick<Actor, "organizationId">) =>
+  costAndBalance(actor, { firstFinalisedAt: null, freeRevisionsUsed: 0, legacyId: null, legacyFreeRevisionUsed: false, number: null });
+
+async function costAndBalance(actor: Pick<Actor, "organizationId">, q: Parameters<typeof finaliseCost>[0]) {
   const [s, org] = await Promise.all([
     getCreditSettings(),
     prisma.organization.findUniqueOrThrow({ where: { id: actor.organizationId }, include: { plan: true } }),
@@ -250,7 +258,7 @@ export async function previewFinalise(actor: Actor, id: string) {
   // Same rule as ensureCurrentPeriod: no period yet, or the period has ended → the plan allowance.
   const rolled = !!org.plan && (!org.currentPeriodStart || Date.now() - org.currentPeriodStart.getTime() >= PERIOD_DAYS * DAY);
   const monthly = rolled ? org.plan!.creditsPerMonth : org.monthlyCredits;
-  return { ...rule, balance: monthly + org.bonusCredits, expected: { revision: q.revision, version: q.version } };
+  return { ...rule, balance: monthly + org.bonusCredits };
 }
 
 /** `confirmedCost` = the cost the user saw; finalising is refused if the rule now charges more. */
