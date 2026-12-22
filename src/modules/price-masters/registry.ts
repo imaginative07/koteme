@@ -121,6 +121,7 @@ const TABLE_TITLE: Record<string, string> = {
   paper_gsm: "Regular paper thicknesses (GSM)",
   special_paper: "Special paper (price per sheet)",
   gsm_prices: "Regular paper price per kg",
+  pasting: "Envelope pasting",
 };
 
 const TABLE_INFO: Record<string, string> = {
