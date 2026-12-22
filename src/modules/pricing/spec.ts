@@ -43,7 +43,8 @@ export const itemSpecSchema = z
           .optional(),
       }),
     ]),
-    lamination: z.object({ type: z.string().trim().min(1), bothSides: z.boolean() }).optional(),
+    /** kind: quotations saved before Thermal existed have none, which means Normal. */
+    lamination: z.object({ type: z.string().trim().min(1), kind: z.enum(["Normal", "Thermal"]).default("Normal"), bothSides: z.boolean() }).optional(),
     binding: z.object({ type: z.string().trim().min(1), size: z.enum(["small", "medium", "large"]) }).optional(),
     coating: z.object({ type: z.string().trim().min(1), bothSides: z.boolean() }).optional(),
     specialEffect: z.object({ type: z.string().trim().min(1), bothSides: z.boolean() }).optional(),

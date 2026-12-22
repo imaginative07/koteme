@@ -27,6 +27,8 @@ export type BuilderOptions = {
   metpetSizes: string[];
   digital: { item: string; size: string; width: number; height: number }[];
   lamination: string[];
+  /** Types with their own thermal price; other types fall back to the normal price. */
+  thermalLamination: string[];
   binding: string[];
   coating: { type: string; size: string }[];
   specialEffects: { type: string; size: string }[];
@@ -85,6 +87,7 @@ export function builderOptions(lists: PriceLists): BuilderOptions {
       (x) => `${x.item}|${x.size}`,
     ),
     lamination: uniq(rows(lists, "lamination_prices").map((r) => str(r.lamination_type))),
+    thermalLamination: uniq(rows(lists, "thermal_lamination_prices").map((r) => str(r.lamination_type)), lc),
     binding: uniq(rows(lists, "binding").map((r) => str(r.binding))),
     coating: uniq(rows(lists, "coating_prices").map((r) => ({ type: str(r.coating_type), size: str(r.size) })), (x) => `${x.type}|${x.size}`),
     specialEffects: uniq(rows(lists, "specialeffect_prices").filter((r) => !FOIL_ROWS.has(lc(str(r.specialeffect_type)))).map((r) => ({ type: str(r.specialeffect_type), size: str(r.size) })), (x) => `${x.type}|${x.size}`),
