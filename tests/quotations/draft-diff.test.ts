@@ -6,7 +6,7 @@ const base = () => ({
   items: [{ title: "Flyer", parts: [{ label: "Main", spec: { product: "Flyer", quantity: 1000, lamination: { kind: "Gloss" } } as Record<string, unknown> }] }],
   notes: "",
   gst: "",
-  extraRows: [] as { description: string; quantity: string; amount: string }[],
+  extraRows: [] as { description: string; quantity: string; price: string }[],
 });
 
 describe("diffDraft", () => {

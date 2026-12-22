@@ -13,6 +13,7 @@ import type { ItemQuote } from "@/modules/pricing/compute";
 import { CustomerPicker } from "./customer-picker";
 import { partKey, quotedTotal, quoteOf, type PartQuotes } from "@/modules/quotations/part-quotes";
 import { diffDraft, useDraftState, useReportDraft } from "./draft-state";
+import { editRow, rowAmount, rowsAmount, toFormRow, toSavedRows, type ExtraRowForm } from "@/modules/quotations/extra-rows";
 import { missingFields } from "@/modules/pricing/missing";
 import { previewPartAction, quickAddCustomerAction, saveQuotationAction } from "../../../app/(app)/quotations/actions";
 
@@ -675,11 +676,9 @@ export function QuoteBuilder(props: {
   );
   const [notes, setNotes] = useState(props.initial?.notes ?? "");
   const [gst, setGst] = useState<string>(props.initial?.gstPercent ? String(props.initial.gstPercent) : "");
-  const [extraRows, setExtraRows] = useState<{ description: string; quantity: string; amount: string }[]>(
-    (props.initial?.extraRows ?? []).map((r) => ({ description: r.description, quantity: r.quantity ? String(r.quantity) : "", amount: String(r.amount) })),
-  );
-  const setRow = (k: number, patch: Partial<{ description: string; quantity: string; amount: string }>) => setExtraRows(extraRows.map((r, i) => (i === k ? { ...r, ...patch } : r)));
-  const extraTotal = extraRows.reduce((a, r) => a + (Number(r.amount) || 0), 0);
+  const [extraRows, setExtraRows] = useState<ExtraRowForm[]>(() => (props.initial?.extraRows ?? []).map(toFormRow));
+  const setRow = (k: number, patch: Parameters<typeof editRow>[1]) => setExtraRows(extraRows.map((r, i) => (i === k ? editRow(r, patch) : r)));
+  const extraTotal = rowsAmount(extraRows);
   const [quotes, setQuotes] = useState<PartQuotes>(() => {
     // A saved draft opens with its saved prices (not for a part that had to be reset above).
     const out: PartQuotes = {};
@@ -763,9 +762,7 @@ export function QuoteBuilder(props: {
         items,
         notes: notes || undefined,
         gstPercent: gst ? Number(gst) : undefined,
-        extraRows: extraRows
-          .filter((r) => r.description.trim() || r.amount)
-          .map((r) => ({ description: r.description.trim(), quantity: r.quantity ? Number(r.quantity) : undefined, amount: Number(r.amount) || 0 })),
+        extraRows: toSavedRows(extraRows),
       });
       if (!r.ok) return setMessage({ kind: "error", text: r.error });
       setSaved(sent);
@@ -887,19 +884,20 @@ export function QuoteBuilder(props: {
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-sm font-medium">Extra rows</h2>
-            <p className="text-xs text-neutral-500">Anything else to charge, e.g. delivery or plate making. Printed as its own row.</p>
+            <p className="text-xs text-neutral-500">Anything else to charge, e.g. delivery or plate making. Quantity × price; no quantity counts as 1. Printed as its own row.</p>
           </div>
           {extraRows.length < 20 && (
-            <button type="button" className="rounded-md border px-3 py-1.5 text-sm" onClick={() => setExtraRows([...extraRows, { description: "", quantity: "", amount: "" }])}>+ Add row</button>
+            <button type="button" className="rounded-md border px-3 py-1.5 text-sm" onClick={() => setExtraRows([...extraRows, { description: "", quantity: "", price: "" }])}>+ Add row</button>
           )}
         </div>
         {extraRows.length > 0 && (
           <div className="mt-3 space-y-2">
             {extraRows.map((r, k) => (
               <div key={k} className="grid grid-cols-12 gap-2">
-                <input className={`${input} col-span-12 sm:col-span-7`} placeholder="Description" maxLength={200} value={r.description} onChange={(e) => setRow(k, { description: e.target.value })} />
-                <input className={`${input} col-span-4 sm:col-span-2`} type="number" min={1} placeholder="Qty (optional)" value={r.quantity} onChange={(e) => setRow(k, { quantity: e.target.value })} />
-                <input className={`${input} col-span-6 sm:col-span-2`} type="number" min={0} step="0.01" placeholder="Amount ₹" value={r.amount} onChange={(e) => setRow(k, { amount: e.target.value })} />
+                <input className={`${input} col-span-12 sm:col-span-5`} placeholder="Description" aria-label={`Description, row ${k + 1}`} maxLength={200} value={r.description} onChange={(e) => setRow(k, { description: e.target.value })} />
+                <input className={`${input} col-span-3 sm:col-span-2`} type="number" min={1} placeholder="Qty (optional)" aria-label={`Quantity, row ${k + 1}`} value={r.quantity} onChange={(e) => setRow(k, { quantity: e.target.value })} />
+                <input className={`${input} col-span-4 sm:col-span-2`} type="number" min={0} step="any" placeholder="Price ₹" aria-label={`Price per unit, row ${k + 1}`} value={r.price} onChange={(e) => setRow(k, { price: e.target.value })} />
+                <span className="col-span-3 mt-1 self-center text-right text-sm font-medium tabular-nums sm:col-span-2">{money(rowAmount(r))}</span>
                 <button type="button" className="col-span-2 mt-1 text-sm text-red-700 sm:col-span-1" aria-label={`Remove row ${k + 1}`} onClick={() => setExtraRows(extraRows.filter((_, i) => i !== k))}>✕</button>
               </div>
             ))}
