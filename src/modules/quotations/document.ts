@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/db/prisma";
 import type { TenantDb } from "@/lib/tenancy/tenant-db";
 import { renderQuotationPdf, type PdfInput } from "./pdf";
 import { getLogo } from "@/modules/settings/logo";
@@ -9,6 +10,8 @@ export async function quotationPdf(db: TenantDb, organizationId: string, id: str
   if (!q) return null;
   const org = await db.organization.findFirst({ where: { id: organizationId }, include: { plan: true } });
   if (!org) return null;
+  // The user who created the quotation; only the name is read.
+  const author = q.createdById ? await prisma.user.findUnique({ where: { id: q.createdById }, select: { name: true } }) : null;
   const input: PdfInput = {
     unit: { name: org.name, address: org.address, city: org.city, state: org.state, gstin: org.gstin, phone: org.phone, altPhone: org.altPhone, termsText: org.termsText },
     showBranding: !!org.plan && !org.plan.isFree,
@@ -18,6 +21,7 @@ export async function quotationPdf(db: TenantDb, organizationId: string, id: str
       status: q.status,
       revision: q.revision,
       date: q.finalisedAt ?? q.createdAt,
+      preparedBy: author?.name,
       subtotal: Number(q.subtotal),
       tax: Number(q.taxAmount),
       total: Number(q.total),

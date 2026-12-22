@@ -3,7 +3,8 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { tenantDb } from "@/lib/tenancy/tenant-db";
 import { quotationPdf } from "@/modules/quotations/document";
-import { describeSpec, renderQuotationPdf, scriptRuns, specLines } from "@/modules/quotations/pdf";
+import { describeSpec, FONT_FILES, renderQuotationPdf, requireFontDir, scriptRuns, specLines, termLines } from "@/modules/quotations/pdf";
+import { amountInWords } from "@/modules/quotations/amount-in-words";
 import { roundUpRupee, totalsOf } from "@/modules/quotations/service";
 import { checkAndLogQuotationEmail, EMAIL_LIMITS } from "@/modules/quotations/email-limits";
 import { updateUnitProfile } from "@/modules/settings/unit-profile";
@@ -24,7 +25,8 @@ async function setup(planFree: boolean) {
   aId = (await prisma.organization.create({ data: { name: "Asha Offset", planId: plan.id, termsText: "TERMS-MARKER 50% advance" } })).id;
   bId = (await prisma.organization.create({ data: { name: "Other unit" } })).id;
   const c = await prisma.customer.create({ data: { organizationId: aId, companyName: "Sharma Traders" } });
-  qid = (await prisma.quotation.create({ data: { organizationId: aId, customerId: c.id, number: "Q-2026-00007", status: "FINALISED", finalisedAt: new Date(), subtotal: new Prisma.Decimal(7395.08), taxAmount: new Prisma.Decimal(0), total: new Prisma.Decimal(7395.08), itemsJson: doc } })).id;
+  const author = await prisma.user.create({ data: { name: "Ravi", email: "ravi@asha.test" } });
+  qid = (await prisma.quotation.create({ data: { organizationId: aId, createdById: author.id, customerId: c.id, number: "Q-2026-00007", status: "FINALISED", finalisedAt: new Date(), subtotal: new Prisma.Decimal(7395.08), taxAmount: new Prisma.Decimal(0), total: new Prisma.Decimal(7395.08), itemsJson: doc } })).id;
 }
 
 describe("quotation PDF", () => {
@@ -57,7 +59,10 @@ describe("plan branding", () => {
     expect(pro).toContain("TERMS-MARKER");
     expect(pro).not.toContain("Made with Koteme");
     expect(pro).toContain("Sharma Traders");
-    expect(pro).toContain("Quotation No.: Q-2026-00007");
+    expect(pro).toContain("Quotation no.: Q-2026-00007");
+    expect(pro).toContain("7,396.00"); // 7395.08 rounded up to the rupee
+    expect(pro).toContain("Rupees Seven Thousand Three Hundred Ninety-Six Only");
+    expect(pro).toContain("Prepared by: Ravi");
   });
 });
 
@@ -65,6 +70,16 @@ describe("unicode text and long quotations", () => {
   it("splits text into script runs (Devanagari, ₹, Latin)", () => {
     expect(scriptRuns("शर्मा प्रिंटर्स ₹500 Pune").map((r) => r.script)).toEqual(["dev", "latin"]);
     expect(scriptRuns("Café Ōsaka").map((r) => [r.script, r.text])).toEqual([["latin", "Café "], ["latinExt", "Ō"], ["latin", "saka"]]);
+  });
+  it("gives every character to a font file that has it (punctuation after Hindi or ₹ too)", async () => {
+    const fontkit = (await import("fontkit" as string)) as { openSync(f: string): { hasGlyphForCodePoint(c: number): boolean } };
+    const text = `Total (₹) शर्मा, "प्रिंटर्स" (पुणे). हिंदी: क/ख - १! Ōsaka, (Ō) · — 50% | #?`;
+    for (const w of [400, 700]) {
+      for (const r of scriptRuns(text)) {
+        const font = fontkit.openSync(`${requireFontDir()}/${FONT_FILES[r.script].replace("{w}", String(w))}`);
+        expect([...r.text].filter((c) => !font.hasGlyphForCodePoint(c.codePointAt(0)!)), `${r.script} "${r.text}"`).toEqual([]);
+      }
+    }
   });
   it("renders Devanagari, ₹ and many pages without error", async () => {
     const many = Array.from({ length: 80 }, (_, i) => ({ key: `l${i}`, label: `लाइन ${i} — line with a long description that may wrap`, amount: i * 10 }));
@@ -89,7 +104,44 @@ describe("unicode text and long quotations", () => {
   });
 });
 
-describe("legacy quotation layout", () => {
+describe("new layout", () => {
+  const render = async (doc: object, showBranding = true, termsText?: string) => {
+    const seen: string[] = [];
+    const pdf = await renderQuotationPdf({
+      unit: { name: "Asha Offset", termsText }, showBranding, customer: null,
+      quotation: { number: "Q-1", status: "FINALISED", revision: 2, date: new Date("2026-12-22T20:00:00Z"), subtotal: 0, tax: 0, total: 0, doc: { version: 1, items: [], ...doc } as never },
+    }, { onText: (t) => seen.push(t) });
+    return { seen, pages: (pdf.toString("latin1").match(/\/Type \/Page\b/g) ?? []).length };
+  };
+  it("totals the printed rows with GST, and prints the extra rows' typed price", async () => {
+    const { seen, pages } = await render({ gstPercent: 18, extraRows: [{ description: "Labels", quantity: 1000, amount: 125 }, { description: "Delivery", amount: 250 }] });
+    expect(seen).toEqual(expect.arrayContaining(["0.125", "125.00", "250.00", "375.00", "GST (18%)", "67.50", "442.50", "Quotation no.: Q-1 (revision 2)", "Date: 23 Dec 2026"]));
+    expect(pages).toBe(1);
+  });
+  it("puts the signatures under the totals instead of alone on a new page", async () => {
+    const { seen, pages } = await render({ gstPercent: 18, extraRows: Array.from({ length: 11 }, (_, i) => ({ description: `Row ${i}`, amount: 10 })) }, true, "a\nb\nc\nd\ne\nf");
+    expect(seen).toContain("Authorised signatory,");
+    expect(pages).toBe(1);
+  });
+  it("ends an item longer than a page, an unbroken word and long terms on more pages", async () => {
+    const part = { label: "Main", spec: {}, result: null, error: "x", price: null, legacyDescription: Array.from({ length: 150 }, (_, i) => `Line ${i}`) };
+    const { seen, pages } = await render({ items: [{ title: "W".repeat(120), total: null, parts: [part] }], notes: "N".repeat(2000) }, true, Array.from({ length: 90 }, (_, i) => `Term ${i}`).join("\n"));
+    expect(pages).toBeGreaterThan(3);
+    expect(seen).toContain(`Thank you for your business | Page ${pages} of ${pages}`);
+  });
+  it("numbers terms once, keeping amounts and percentages", () => {
+    expect(termLines("1. Valid 14 days\n\n2) 50% advance\n- Freight extra\n1.5% interest\n50 sheets free")).toEqual(["Valid 14 days", "50% advance", "Freight extra", "1.5% interest", "50 sheets free"]);
+  });
+  it("writes amounts in Indian words", () => {
+    expect(amountInWords(115463)).toBe("Rupees One Lakh Fifteen Thousand Four Hundred Sixty-Three Only");
+    expect(amountInWords(8727.28)).toBe("Rupees Eight Thousand Seven Hundred Twenty-Seven and Twenty-Eight Paise Only");
+    expect(amountInWords(1_250_00_00_019)).toBe("Rupees One Thousand Two Hundred Fifty Crore Nineteen Only");
+    expect(amountInWords(0)).toBe("Rupees Zero Only");
+    expect(amountInWords(0.999)).toBe("Rupees One Only");
+  });
+});
+
+describe("legacy quotation prices and descriptions", () => {
   it("prices round UP to the rupee per part (legacy ceil of the 2-decimal value); GST on the subtotal", () => {
     expect(roundUpRupee(10499.78)).toBe(10500);
     expect(roundUpRupee(10500)).toBe(10500);

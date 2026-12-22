@@ -1,18 +1,20 @@
 import PDFDocument from "pdfkit";
 import fs from "node:fs";
 import path from "node:path";
+import { amountInWords } from "./amount-in-words";
+import { unitPrice } from "./extra-rows";
 import type { QuotationDoc } from "./service";
 
 /**
  * Quotation PDF (pdfkit) with embedded Noto Sans fonts so user text in Hindi/Marathi (Devanagari),
- * extended Latin and ₹ renders correctly. Amounts the code prints still use "Rs." (owner decision).
+ * extended Latin and ₹ renders correctly. Layout: the owner's sample of 2026-12-22, which replaced the legacy one.
  * Plan rule (docs/architecture/08): Free → no logo / terms, "Made with Koteme" footer.
  */
 export type PdfInput = {
   unit: { name: string; address?: string | null; city?: string | null; state?: string | null; gstin?: string | null; phone?: string | null; altPhone?: string | null; termsText?: string | null };
   showBranding: boolean; // false on Free
   logo?: Buffer | null; // printed only when showBranding
-  quotation: { number: string | null; status: string; revision: number; date: Date; subtotal: number; tax: number; total: number; doc: QuotationDoc };
+  quotation: { number: string | null; status: string; revision: number; date: Date; preparedBy?: string | null; subtotal: number; tax: number; total: number; doc: QuotationDoc };
   customer: { companyName: string; contactPerson?: string | null; mobile?: string | null; email?: string | null; address?: string | null } | null;
 };
 
@@ -112,7 +114,6 @@ export const FONT_FILES = {
   dev: "noto-sans-devanagari/files/noto-sans-devanagari-devanagari-{w}-normal.woff",
 } as const;
 type Script = keyof typeof FONT_FILES;
-type Weight = 400 | 700;
 
 /** Which font subset covers a character (fontsource unicode-range subsets). */
 export function scriptOf(ch: string): Script {
@@ -122,11 +123,11 @@ export function scriptOf(ch: string): Script {
   return "latinExt";
 }
 
-/** Splits text into runs of one script; spaces/punctuation join the current run (keeps words shaped together). */
+/** Splits text into runs of one script; spaces join the current run. Punctuation does not: only the latin files have it. */
 export function scriptRuns(text: string): { script: Script; text: string }[] {
   const runs: { script: Script; text: string }[] = [];
   for (const ch of Array.from(text)) {
-    const neutral = /[\s.,:;!?()\-/'"]/.test(ch);
+    const neutral = /\s/.test(ch);
     const script = neutral && runs.length ? runs[runs.length - 1].script : scriptOf(ch);
     const last = runs[runs.length - 1];
     if (last && last.script === script) last.text += ch;
@@ -135,12 +136,28 @@ export function scriptRuns(text: string): { script: Script; text: string }[] {
   return runs;
 }
 
-type Opts = PDFKit.Mixins.TextOptions;
+type Opts = { compress?: boolean; onText?: (text: string) => void };
 
-/** `onText` receives every string written (tests check content; embedded fonts store glyph ids, not text). */
-export function renderQuotationPdf(input: PdfInput, opts: { compress?: boolean; onText?: (text: string) => void } = {}): Promise<Buffer> {
+const NAVY = "#103a75";
+const BLUE = "#2360c4";
+const INK = "#16181d";
+const GREY = "#5b616e";
+const RULE = "#d9dce2";
+
+const amountText = (n: number, maxDecimals = 2) => n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: maxDecimals });
+
+/** Terms typed one per line; numbers or bullets the unit typed itself are dropped because the PDF numbers them. */
+export const termLines = (terms: string) =>
+  terms.split(/\r?\n/).map((l) => l.replace(/^\s*(?:\d{1,2}[.)](?!\d)|[-•*])\s*/, "").trim()).filter(Boolean);
+
+/**
+ * A4 quotation: unit and title, customer and details boxes, items table, totals, terms, signatures.
+ * Every line is placed by hand (own wrapping and page breaks), so mixed scripts align and pdfkit never adds pages.
+ * `onText` receives every string written (tests check content; embedded fonts store glyph ids, not text).
+ */
+export function renderQuotationPdf(input: PdfInput, opts: Opts = {}): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: "A4", margin: 48, compress: opts.compress ?? true, info: { Title: `Quotation ${input.quotation.number ?? "draft"}`, Producer: "Koteme" } });
+    const doc = new PDFDocument({ size: "A4", margin: 0, bufferPages: true, compress: opts.compress ?? true, info: { Title: `Quotation ${input.quotation.number ?? "draft"}`, Producer: "Koteme" } });
     const chunks: Buffer[] = [];
     doc.on("data", (c: Buffer) => chunks.push(c));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
@@ -155,193 +172,310 @@ export function renderQuotationPdf(input: PdfInput, opts: { compress?: boolean; 
       reject(error);
       return;
     }
-    let weight: Weight = 400;
-    let size = 9;
-    const style = (w: Weight, s: number) => {
-      weight = w;
-      size = s;
+
+    type Style = { size: number; bold?: boolean; color?: string; spacing?: number };
+    const setFont = (script: Script, s: Style) => doc.font(`${script}-${s.bold ? 700 : 400}`).fontSize(s.size);
+    const widthOf = (text: string, s: Style) =>
+      scriptRuns(text).reduce((a, r) => a + setFont(r.script, s).widthOfString(r.text, { characterSpacing: s.spacing ?? 0 }), 0);
+    const leading = (s: Style) => s.size * 1.5;
+
+    const graphemes = new Intl.Segmenter("en", { granularity: "grapheme" });
+    const wrap = (text: string, w: number, s: Style): string[] => {
+      const out: string[] = [];
+      for (const paragraph of text.split(/\r?\n/)) {
+        let line = "";
+        for (const word of paragraph.split(/\s+/).filter(Boolean)) {
+          const next = line ? `${line} ${word}` : word;
+          if (widthOf(next, s) <= w) {
+            line = next;
+            continue;
+          }
+          if (line) out.push(line);
+          line = "";
+          // A word wider than the column is cut between characters.
+          for (const { segment } of graphemes.segment(word)) {
+            if (line && widthOf(line + segment, s) > w) {
+              out.push(line);
+              line = "";
+            }
+            line += segment;
+          }
+        }
+        out.push(line);
+      }
+      return out;
     };
-    /** Writes text with per-script fonts. x/y optional (continue at the cursor when omitted). */
-    const write = (text: string, x?: number, y?: number, o: Opts = {}) => {
+    /** One line with its top at y; `right` = the x it ends at. */
+    const drawLine = (text: string, at: { x: number } | { right: number }, y: number, s: Style) => {
+      let x = "x" in at ? at.x : at.right - widthOf(text, s);
+      for (const r of scriptRuns(text)) {
+        setFont(r.script, s).fillColor(s.color ?? INK);
+        const w = doc.widthOfString(r.text, { characterSpacing: s.spacing ?? 0 });
+        doc.text(r.text, x, y + s.size * 1.1, { lineBreak: false, baseline: "alphabetic", characterSpacing: s.spacing ?? 0 });
+        x += w;
+      }
+    };
+    const put = (text: string, at: { x: number } | { right: number }, y: number, s: Style) => {
       opts.onText?.(text);
-      const runs = scriptRuns(text || " ");
-      runs.forEach((r, i) => {
-        doc.font(`${r.script}-${weight}`).fontSize(size);
-        const more = i < runs.length - 1;
-        if (i === 0 && x !== undefined) doc.text(r.text, x, y, { ...o, continued: more });
-        else doc.text(r.text, { ...o, continued: more });
-      });
+      drawLine(text, at, y, s);
     };
+    const hline = (x1: number, x2: number, y: number, color = RULE, w = 0.75) => doc.moveTo(x1, y).lineTo(x2, y).lineWidth(w).strokeColor(color).stroke();
 
     const { unit, quotation: q, customer } = input;
-    const width = doc.page.width - 96;
-    const bottom = () => doc.page.height - 72;
-    /** A label + right-aligned amount on the same line; moves both to a new page together if needed. */
-    const lineWithAmount = (label: string, amount: string, x: number) => {
-      if (doc.y > bottom() - 14) doc.addPage();
-      const y = doc.y;
-      write(label, x, y, { width: width - (x - 48) - 110 });
-      const after = doc.y;
-      write(amount, 48, y, { width, align: "right" });
-      doc.y = Math.max(after, doc.y);
+    const left = 36;
+    const right = doc.page.width - 36;
+    const footerY = doc.page.height - 42;
+    const bottom = footerY - 10;
+    let y = 36;
+    const newPage = () => {
+      doc.addPage();
+      y = 36;
     };
+    /** Wrapped text from y down, moving to a new page when needed. */
+    const flow = (text: string, x: number, w: number, s: Style) => {
+      opts.onText?.(text);
+      for (const l of wrap(text, w, s)) {
+        if (y + leading(s) > bottom) newPage();
+        drawLine(l, { x }, y, s);
+        y += leading(s);
+      }
+    };
+    const body: Style = { size: 8.5, color: GREY };
+    const label: Style = { size: 8.5, bold: true, color: BLUE, spacing: 0.6 };
 
-    // Header like the old quotation: logo top-left, unit name + address + contacts beside it (logo on
-    // Pro/Max; an undecodable logo is skipped rather than failing the PDF). Title block on the right.
-    let textX = 48;
-    let logoBottom = 48;
+    // Unit (its logo on Pro/Max; an undecodable logo is skipped rather than failing the PDF).
+    const unitW = 280;
     if (input.showBranding && input.logo) {
       try {
-        doc.image(input.logo, 48, 48, { fit: [110, 60] });
-        textX = 168;
-        logoBottom = 108;
+        const img = (doc as unknown as { openImage(b: Buffer): { width: number; height: number } }).openImage(input.logo);
+        const scale = Math.min(170 / img.width, 48 / img.height);
+        doc.image(input.logo, left, y, { width: img.width * scale, height: img.height * scale });
+        y += img.height * scale + 6;
       } catch {
-        textX = 48;
+        // no logo
       }
     }
-    const textW = 48 + width - 190 - textX;
-    style(700, 15);
-    write(unit.name, textX, 48, { width: textW });
-    style(400, 9);
-    doc.fillColor("#444");
-    const addr = [unit.address, [unit.city, unit.state].filter(Boolean).join(", ")].filter(Boolean).join("\n");
-    if (addr) write(addr, textX, undefined, { width: textW });
+    flow(unit.name, left, unitW, { size: y > 36 ? 11 : 17, bold: true });
     const phones = [unit.phone, unit.altPhone].filter(Boolean).join(" / ");
-    if (phones) write(`Phone: ${phones}`, textX, undefined, { width: textW });
-    if (unit.gstin) write(`GSTIN: ${unit.gstin}`, textX, undefined, { width: textW });
-    const leftBottom = Math.max(doc.y, logoBottom);
-    doc.fillColor("#000");
-    style(700, 14);
-    write(q.status === "CANCELLED" ? "CANCELLED QUOTATION" : q.status === "FINALISED" ? "Quotation / Estimation" : "Draft Quotation / Estimation", 48, 48, { width, align: "right" });
-    style(400, 9);
-    if (q.number) write(`Quotation No.: ${q.number}${q.revision > 1 ? ` (revision ${q.revision})` : ""}`, 48, undefined, { width, align: "right" });
-    write(`Issue date: ${q.date.toLocaleDateString("en-IN")}`, 48, undefined, { width, align: "right" });
-    doc.y = Math.max(doc.y, leftBottom) + 8;
-    doc.moveDown(1);
+    const place = [unit.address, [unit.city, unit.state].filter(Boolean).join(", ")].filter(Boolean).join("\n");
+    if (place) flow(place, left, unitW, body);
+    if (phones) flow(`Phone: ${phones}`, left, unitW, body);
+    if (unit.gstin) flow(`GSTIN: ${unit.gstin}`, left, unitW, body);
 
-    // Customer
-    if (customer) {
-      style(700, 10);
-      write("To", 48);
-      style(400, 10);
-      write(customer.companyName, 48);
-      const lines = [customer.contactPerson, customer.address, customer.mobile, customer.email].filter(Boolean) as string[];
-      if (lines.length) {
-        style(400, 9);
-        doc.fillColor("#444");
-        write(lines.join("\n"), 48);
-        doc.fillColor("#000");
-      }
-      doc.moveDown();
+    const title = q.status === "CANCELLED" ? "CANCELLED QUOTATION" : q.status === "FINALISED" ? "QUOTATION" : "DRAFT QUOTATION";
+    const titleStyle: Style = { size: q.status === "FINALISED" ? 28 : 17, bold: true, color: NAVY, spacing: 0.8 };
+    put(title, { right }, 34, titleStyle);
+    put("Printing and packaging estimate", { right }, 36 + leading(titleStyle), { size: 9.5, color: GREY });
+    y = Math.max(y, 96) + 10;
+    hline(left, right, y, BLUE, 2);
+    y += 16;
+
+    // Customer and quotation details, in two boxes of the same height.
+    const boxW = (right - left - 16) / 2;
+    const pad = 12;
+    const box2 = left + boxW + 16;
+    const inner = boxW - pad * 2;
+    const nameStyle: Style = { size: 11, bold: true };
+    const nameLines = wrap(customer?.companyName ?? "No customer chosen yet", inner, nameStyle);
+    const contact = customer
+      ? [customer.contactPerson && `Attn: ${customer.contactPerson}`, customer.address, [customer.mobile, customer.email].filter(Boolean).join(" | ")].filter(Boolean).join("\n")
+      : "";
+    const contactLines = contact ? wrap(contact, inner, body) : [];
+    const details: [string, string][] = [
+      ["Quotation no.", q.number ? `${q.number}${q.revision > 1 ? ` (revision ${q.revision})` : ""}` : "Draft"],
+      ["Date", q.date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })],
+    ];
+    if (q.preparedBy) details.push(["Prepared by", q.preparedBy]);
+    const strong: Style = { size: 9, bold: true };
+    const detailRows = details.map(([k, v]) => ({ k, v, lines: wrap(v, inner - 90, strong) }));
+    const detailH = detailRows.reduce((a, r) => a + r.lines.length * leading(strong) + 4, 0);
+    const boxH = pad * 2 + 16 + Math.max(nameLines.length * leading(nameStyle) + contactLines.length * leading(body), detailH);
+    for (const x of [left, box2]) doc.roundedRect(x, y, boxW, boxH, 5).lineWidth(0.75).strokeColor(RULE).stroke();
+    put("QUOTATION FOR", { x: left + pad }, y + pad, label);
+    put("QUOTATION DETAILS", { x: box2 + pad }, y + pad, label);
+    let cy = y + pad + 16;
+    opts.onText?.([customer?.companyName, contact].filter(Boolean).join("\n"));
+    for (const l of nameLines) {
+      drawLine(l, { x: left + pad }, cy, nameStyle);
+      cy += leading(nameStyle);
     }
+    for (const l of contactLines) {
+      drawLine(l, { x: left + pad }, cy, body);
+      cy += leading(body);
+    }
+    cy = y + pad + 16;
+    for (const r of detailRows) {
+      opts.onText?.(`${r.k}: ${r.v}`);
+      drawLine(r.k, { x: box2 + pad }, cy, { ...strong, bold: false, color: GREY });
+      for (const l of r.lines) {
+        drawLine(l, { right: box2 + boxW - pad }, cy, strong);
+        cy += leading(strong);
+      }
+      cy += 4;
+    }
+    y += boxH + 16;
 
-    // Items — legacy Invoice.php layout: Description | Quantity | Unit cost | Price (price rounded up to
-    // the rupee per part). The customer sees what is made and the price, not the internal cost lines.
-    const col = { desc: 48, qty: 48 + width - 230, unit: 48 + width - 160, price: 48 + width - 80 };
-    const descW = col.qty - col.desc - 10;
+    // Items. The customer sees what is made and the price, not the internal cost lines.
+    const col = { no: left + 12, item: left + 37, qty: left + 338, rate: left + 411, amount: right - 8 };
+    const itemW = col.qty - 62 - col.item;
     const header = () => {
-      style(700, 9);
-      doc.rect(48, doc.y - 3, width, 18).fill("#f1f1f1");
-      doc.fillColor("#000");
-      const y = doc.y;
-      write("Description", col.desc + 4, y);
-      write("Quantity", col.qty, y, { width: 60, align: "right" });
-      write("Unit cost", col.unit, y, { width: 70, align: "right" });
-      write("Price", col.price, y, { width: 76, align: "right" });
-      doc.y = y + 18;
+      doc.rect(left, y, right - left, 26).fill(NAVY);
+      const h: Style = { size: 8.5, bold: true, color: "#ffffff" };
+      put("#", { x: col.no }, y + 7, h);
+      put("Item and specification", { x: col.item }, y + 7, h);
+      put("Quantity", { right: col.qty }, y + 7, h);
+      put("Rate (₹)", { right: col.rate }, y + 7, h);
+      put("Amount (₹)", { right: col.amount }, y + 7, h);
+      y += 26;
     };
+    const cell: Style = { size: 9 };
+    const spec: Style = { size: 8, color: GREY };
+    type Row = { no: string; title: string; lines: string[]; error?: string; quantity?: string; rate?: string; amount: number | null };
+    const row = (r: Row) => {
+      const texts = [
+        ...wrap(r.title, itemW, strong).map((t) => ({ t, s: strong })),
+        ...r.lines.flatMap((l) => wrap(l, itemW, spec)).map((t) => ({ t, s: spec })),
+        ...(r.error ? wrap(r.error, itemW, spec).map((t) => ({ t, s: { ...spec, color: "#b00000" } })) : []),
+      ];
+      const height = 16 + texts.reduce((a, l) => a + leading(l.s), 0);
+      if (y + height > bottom) {
+        newPage();
+        header();
+      }
+      opts.onText?.([r.title, ...r.lines, r.error].filter(Boolean).join("\n"));
+      const top = y + 8;
+      if (r.no) put(r.no, { x: col.no }, top, { ...cell, color: GREY });
+      if (r.quantity) put(r.quantity, { right: col.qty }, top, cell);
+      if (r.rate) put(r.rate, { right: col.rate }, top, cell);
+      if (r.amount !== null) put(amountText(r.amount), { right: col.amount }, top, strong);
+      y = top;
+      for (const l of texts) {
+        // Only an item longer than a whole page gets here with no room left.
+        if (y + leading(l.s) > bottom) {
+          newPage();
+          header();
+          y += 8;
+        }
+        drawLine(l.t, { x: col.item }, y, l.s);
+        y += leading(l.s);
+      }
+      y += 8;
+      hline(left, right, y);
+    };
+
     header();
     let shown = 0; // sum of the prices printed, so the total always matches the rows (older quotations stored unrounded totals)
     q.doc.items.forEach((item, i) => {
       item.parts.forEach((part, j) => {
-        const lines = part.legacyDescription?.length ? part.legacyDescription : specLines(part.spec);
         const qty = Number((part.spec as SpecLike)?.quantity) || 0;
         const price = part.price ?? (part.result ? roundUp(part.result.total) : null);
-        const needed = 16 + lines.length * 11;
-        if (doc.y + needed > bottom()) {
-          doc.addPage();
-          header();
-        }
-        const top = doc.y + 4;
-        style(700, 9);
-        const title = j === 0 ? `${i + 1}. ${item.title}` : "";
-        write(`${title}${item.parts.length > 1 ? `${title ? " — " : ""}${part.label}` : ""}`, col.desc + 4, top, { width: descW });
-        style(400, 8.5);
-        doc.fillColor("#333");
-        for (const l of lines) write(l, col.desc + 4, undefined, { width: descW });
-        if (!part.result) {
-          doc.fillColor("#b00");
-          write(`Not priced: ${part.error ?? "missing price"}`, col.desc + 4, undefined, { width: descW });
-        }
-        doc.fillColor("#000");
-        const after = doc.y;
-        style(400, 9);
-        if (price !== null) {
-          shown += price;
-          write(qty ? qty.toLocaleString("en-IN") : "", col.qty, top, { width: 60, align: "right" });
-          write(qty ? (price / qty).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "", col.unit, top, { width: 70, align: "right" });
-          write(rs(price), col.price, top, { width: 76, align: "right" });
-        }
-        doc.y = Math.max(after, top + 12) + 4;
-        doc.moveTo(48, doc.y).lineTo(48 + width, doc.y).strokeColor("#ddd").stroke();
+        if (price !== null) shown += price;
+        row({
+          no: j === 0 ? String(i + 1) : "",
+          title: item.parts.length > 1 ? (j === 0 ? `${item.title} — ${part.label}` : part.label) : item.title,
+          lines: part.legacyDescription?.length ? part.legacyDescription : specLines(part.spec),
+          error: part.result ? undefined : `Not priced: ${part.error ?? "missing price"}`,
+          quantity: price !== null && qty ? `${qty.toLocaleString("en-IN")} pcs` : undefined,
+          rate: price !== null && qty ? amountText(price / qty) : undefined,
+          amount: price,
+        });
       });
     });
-
     // Extra rows typed on the quotation (legacy "Add Row").
-    for (const row of q.doc.extraRows ?? []) {
-      if (doc.y + 18 > bottom()) {
-        doc.addPage();
-        header();
-      }
-      const top = doc.y + 4;
-      style(400, 9);
-      write(row.description, col.desc + 4, top, { width: descW });
-      const after = doc.y;
-      if (row.quantity) {
-        write(row.quantity.toLocaleString("en-IN"), col.qty, top, { width: 60, align: "right" });
-        write((row.amount / row.quantity).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), col.unit, top, { width: 70, align: "right" });
-      }
-      write(rs(row.amount), col.price, top, { width: 76, align: "right" });
-      shown += row.amount;
-      doc.y = Math.max(after, top + 12) + 4;
-      doc.moveTo(48, doc.y).lineTo(48 + width, doc.y).strokeColor("#ddd").stroke();
-    }
+    (q.doc.extraRows ?? []).forEach((r, k) => {
+      shown += r.amount;
+      row({
+        no: String(q.doc.items.length + k + 1),
+        title: r.description,
+        lines: [],
+        quantity: r.quantity ? r.quantity.toLocaleString("en-IN") : undefined,
+        rate: r.quantity ? amountText(unitPrice(r).price, 4) : undefined,
+        amount: r.amount,
+      });
+    });
     shown = Math.round(shown * 100) / 100;
 
-    doc.moveDown(0.5);
-    if (doc.y > bottom() - 60) doc.addPage();
+    // Totals on the right; amount in words, notes and terms on the left.
     const gst = q.doc.gstPercent ?? 0;
     const tax = gst ? Math.round(shown * gst) / 100 : 0;
     const total = Math.round((shown + tax) * 100) / 100;
-    style(400, 9);
+    const boxX = right - 218;
+    const leftW = boxX - 24 - left;
+    const words = amountInWords(total);
+    const wordStyle: Style = { size: 9.5, bold: true };
+    const totalsH = (gst > 0 ? 50 : 0) + 25;
+    y += 14;
+    if (y + Math.max(totalsH, 15 + wrap(words, leftW, wordStyle).length * leading(wordStyle)) > bottom) newPage();
+    let ty = y;
     if (gst > 0) {
-      lineWithAmount("Subtotal", rs(shown), col.unit - 60);
-      lineWithAmount(`GST ${gst}%`, rs(tax), col.unit - 60);
+      for (const [k, v] of [["Subtotal", shown], [`GST (${gst}%)`, tax]] as const) {
+        put(k, { x: boxX + 8 }, ty + 6, cell);
+        put(amountText(v), { right: right - 8 }, ty + 6, cell);
+        ty += 25;
+        hline(boxX, right, ty);
+      }
     }
-    doc.moveTo(col.unit - 60, doc.y).lineTo(48 + width, doc.y).strokeColor("#999").stroke();
-    doc.moveDown(0.3);
-    style(700, 11);
-    lineWithAmount("Total Amount", rs(total), col.unit - 60);
-    style(400, 9);
+    doc.rect(boxX, ty, right - boxX, 25).fill(NAVY);
+    const totalStyle: Style = { size: 9.5, bold: true, color: "#ffffff" };
+    put("Total (₹)", { x: boxX + 8 }, ty + 5.5, totalStyle);
+    put(amountText(total), { right: right - 8 }, ty + 5.5, totalStyle);
+    ty += 25;
 
+    const totalsPage = doc.bufferedPageRange().count;
+    const heading = (text: string) => {
+      if (y + 30 > bottom) newPage(); // never a heading alone at the foot of a page
+      put(text, { x: left }, y, label);
+      y += 15;
+    };
+    heading("AMOUNT IN WORDS");
+    flow(words, left, leftW, wordStyle);
     if (q.doc.notes) {
-      doc.moveDown();
-      style(700, 9);
-      write("Notes", 48);
-      style(400, 9);
-      write(q.doc.notes, 48, undefined, { width });
+      y += 8;
+      heading("NOTES");
+      flow(q.doc.notes, left, leftW, body);
     }
-    if (input.showBranding && unit.termsText) {
-      doc.moveDown();
-      style(700, 9);
-      write("Terms & conditions", 48);
-      style(400, 9);
-      write(unit.termsText, 48, undefined, { width });
+    const terms = input.showBranding && unit.termsText ? termLines(unit.termsText) : [];
+    if (terms.length) {
+      y += 8;
+      heading("TERMS AND CONDITIONS");
+      terms.forEach((t, i) => {
+        if (y + leading(body) > bottom) newPage();
+        put(`${i + 1}.`, { right: left + 14 }, y, body);
+        flow(t, left + 18, leftW - 18, body);
+      });
     }
-    if (!input.showBranding) {
-      style(400, 8);
-      doc.fillColor("#888");
-      write("Made with Koteme", 48, doc.page.height - 60, { width, align: "center" });
+
+    // Signatures
+    const samePage = doc.bufferedPageRange().count === totalsPage;
+    if (samePage) y = Math.max(y, ty);
+    let signW = 140;
+    let signLines = wrap(unit.name, signW, body);
+    const signH = () => 57 + (signLines.length + 1) * leading(body);
+    if (y + signH() > bottom) {
+      // No room below the terms: use the free space under the totals rather than a page with signatures only.
+      signW = 99;
+      signLines = wrap(unit.name, signW, body);
+      if (samePage && ty + signH() <= bottom) y = ty;
+      else newPage();
+    }
+    y += 52;
+    hline(right - signW * 2 - 20, right - signW - 20, y, INK);
+    hline(right - signW, right, y, INK);
+    y += 5;
+    put("Customer acceptance", { x: right - signW * 2 - 20 }, y, body);
+    put("Authorised signatory,", { x: right - signW }, y, body);
+    for (const l of signLines) {
+      y += leading(body);
+      drawLine(l, { x: right - signW }, y, body);
+    }
+
+    // Footer on every page
+    const pages = doc.bufferedPageRange().count;
+    for (let i = 0; i < pages; i++) {
+      doc.switchToPage(i);
+      hline(left, right, footerY);
+      const text = ["Thank you for your business", !input.showBranding && "Made with Koteme", pages > 1 && `Page ${i + 1} of ${pages}`].filter(Boolean).join(" | ");
+      put(text, { x: (left + right - widthOf(text, body)) / 2 }, footerY + 9, body);
     }
     doc.end();
   });
