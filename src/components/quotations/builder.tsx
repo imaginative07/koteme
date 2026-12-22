@@ -964,7 +964,13 @@ export function QuoteBuilder(props: {
       </div>
       <div className="sticky bottom-0 flex items-center justify-between gap-4 rounded-t-lg border border-neutral-200 bg-white px-4 py-3">
         <span className="text-sm text-neutral-600">
-          Total: <strong>{money(grandTotal)}</strong>
+          <span className="block">Total: <strong>{money(grandTotal)}</strong></span>
+          {/* The PDF is made from the saved draft, so a quotation never saved has none. */}
+          {stored.id && (
+            <a href={`/quotations/${stored.id}/pdf`} target="_blank" rel="noopener" className="my-1.5 inline-block rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm font-medium text-neutral-900 hover:bg-neutral-50">
+              {changes.length > 0 ? "Open PDF (last saved)" : "Open PDF"}
+            </a>
+          )}
           {/* For the printer only: the builder is never part of the PDF or the customer share link. */}
           <span className="mt-0.5 block text-xs text-neutral-500">Koteme can make mistakes. Please double-check important details before sending.</span>
         </span>

@@ -47,10 +47,13 @@ export default async function QuotationPage({ params, searchParams }: { params: 
       </div>
       {error && <p role="alert" className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {sent && <p role="status" className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">Quotation emailed.</p>}
-      <p className="mt-3 text-sm">
-        {/* PDF route handler: plain link (new tab, no client navigation) is intended */}
-        <a href={`/quotations/${q.id}/pdf`} target="_blank" rel="noopener" className="underline">Open PDF</a>
-      </p>
+      {/* While editing a draft, the form's bottom bar has this link under the total. */}
+      {(q.status !== "DRAFT" || !canEdit) && (
+        <p className="mt-3 text-sm">
+          {/* PDF route handler: plain link (new tab, no client navigation) is intended */}
+          <a href={`/quotations/${q.id}/pdf`} target="_blank" rel="noopener" className="underline">Open PDF</a>
+        </p>
+      )}
 
       {q.status === "FINALISED" && q.number && canSend && (
         <SendPanel
