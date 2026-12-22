@@ -83,6 +83,7 @@ export default async function QuotationPage({ params, searchParams }: { params: 
               initial={{
                 customerId: q.customerId,
                 items: doc.items.map((i) => ({ title: i.title, parts: i.parts.map((p) => ({ label: p.label, spec: p.spec as Record<string, unknown> })) })),
+                quotes: doc.items.map((i) => i.parts.map((p) => p.result ?? null)),
                 notes: doc.notes,
                 gstPercent: doc.gstPercent,
                 extraRows: doc.extraRows,
