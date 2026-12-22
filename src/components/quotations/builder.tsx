@@ -12,10 +12,12 @@ import { SearchSelect } from "@/components/ui/search-select";
 import type { ItemQuote } from "@/modules/pricing/compute";
 import { CustomerPicker } from "./customer-picker";
 import { partKey, quotedTotal, quoteOf, type PartQuotes } from "@/modules/quotations/part-quotes";
-import { diffDraft, useDraftState, useReportDraft } from "./draft-state";
+import { diffDraft } from "./draft-state";
+import { FinaliseDialog, type FinaliseAsk } from "./finalise-dialog";
 import { editRow, rowAmount, rowsAmount, toFormRow, toSavedRows, type ExtraRowForm } from "@/modules/quotations/extra-rows";
+import { totalsOf } from "@/modules/quotations/totals";
 import { missingFields } from "@/modules/pricing/missing";
-import { previewPartAction, quickAddCustomerAction, saveQuotationAction } from "../../../app/(app)/quotations/actions";
+import { finaliseAction, finaliseCostAction, previewPartAction, quickAddCustomerAction, saveQuotationAction } from "../../../app/(app)/quotations/actions";
 
 type Spec = Record<string, unknown> & {
   product?: string;
@@ -659,6 +661,10 @@ export function QuoteBuilder(props: {
   customerLocked: boolean;
   /** Staff without customers.edit cannot add customers from here. */
   canAddCustomer?: boolean;
+  /** Without it the bar offers "Save draft" only. */
+  canFinalise: boolean;
+  /** Open with the missing fields outlined (after Finalise saved an incomplete new quotation). */
+  showMissing?: boolean;
   /** Pre-selected customer for a new quotation (e.g. started from the customer's page). */
   defaultCustomerId?: string;
   /** quotes: the saved price of each part ([item][part]; null when it has none). */
@@ -690,11 +696,15 @@ export function QuoteBuilder(props: {
     );
     return out;
   });
-  const [message, setMessage] = useState<{ kind: "error" | "ok" | "warn"; text: string } | null>(null);
-  const draftCtx = useDraftState();
+  const [message, setMessage] = useState<{ kind: "error" | "ok" | "warn"; text: string } | null>(
+    props.showMissing ? { kind: "warn", text: "Saved as draft. Fill the required fields before finalising." } : null,
+  );
+  /** The stored draft this form saves to; a new quotation gets one on its first save. */
+  const [stored, setStored] = useState({ id: props.id, revision: props.revision, version: props.version });
+  const [ask, setAsk] = useState<FinaliseAsk | null>(null);
   /** Outline missing fields once the user has tried to price, save or finalise (not while they are still typing a new form). */
-  const [checked, setChecked] = useState(false);
-  const showMissing = checked || !!draftCtx?.reveal;
+  const [checked, setChecked] = useState(!!props.showMissing);
+  const showMissing = checked;
   const partMissing = useMemo(() => items.map((it) => it.parts.map((p) => missingFields(p.spec))), [items]);
   const missingList = useMemo(() => {
     const out: string[] = customerId ? [] : ["Customer (needed to finalise)"];
@@ -713,7 +723,7 @@ export function QuoteBuilder(props: {
   /** What the user has changed since the page loaded (a saved draft only; a new quotation has nothing saved). */
   // Taken from the raw saved items, so a part the builder had to reset (old-app item) counts as changed.
   const [saved, setSaved] = useState(() => ({ ...snapshot, items: props.initial?.items ?? items }));
-  const changes = useMemo(() => (props.id ? diffDraft(saved, { customerId, items, notes, gst, extraRows }) : []), [props.id, saved, customerId, items, notes, gst, extraRows]);
+  const changes = useMemo(() => (stored.id ? diffDraft(saved, { customerId, items, notes, gst, extraRows }) : []), [stored.id, saved, customerId, items, notes, gst, extraRows]);
 
   /** The item name follows the main part's product until the user types their own name. */
   const autoTitle = (title: string, it: Item) => /^Item \d+$/.test(title.trim()) || title.trim() === "" || title === it.parts[0]?.spec.product;
@@ -742,6 +752,8 @@ export function QuoteBuilder(props: {
     );
 
   const total = useMemo(() => quotedTotal(quotes, items), [quotes, items]);
+  /** Same sum as the saved quotation and the PDF: parts + extra rows + GST. */
+  const grandTotal = totalsOf(Math.round((total + extraTotal) * 100) / 100, Number(gst) || 0).total;
 
   function preview(i: number, j: number) {
     setChecked(true);
@@ -751,13 +763,14 @@ export function QuoteBuilder(props: {
       setQuotes((q) => ({ ...q, [partKey(i, j)]: { spec, quote: r.ok ? r.data! : r.error } }));
     });
   }
-  function save() {
+  /** Saves the form; with `finalise`, then asks to confirm the credit cost. Nothing is spent before that confirmation. */
+  function save(finalise: boolean) {
     setMessage(null);
     setChecked(true);
     const sent = snapshot;
     const stillMissing = missingList;
     start(async () => {
-      const r = await saveQuotationAction(props.id, { revision: props.revision, version: props.version }, {
+      const r = await saveQuotationAction(stored.id, { revision: stored.revision, version: stored.version }, {
         customerId,
         items,
         notes: notes || undefined,
@@ -765,13 +778,46 @@ export function QuoteBuilder(props: {
         extraRows: toSavedRows(extraRows),
       });
       if (!r.ok) return setMessage({ kind: "error", text: r.error });
+      const { id, revision, version, total: savedTotal, unpriced } = r.data!;
+      setStored({ id, revision, version });
       setSaved(sent);
-      setMessage(stillMissing.length ? { kind: "warn", text: `Saved as draft. Fill the required fields before finalising (${stillMissing.length} to go).` } : { kind: "ok", text: "Saved" });
-      router.push(`/quotations/${r.data!.id}`);
+      if (stillMissing.length) {
+        setMessage({ kind: "warn", text: `Saved as draft. Fill the required fields before finalising (${stillMissing.length} to go).` });
+        if (props.id) {
+          router.refresh();
+          setTimeout(() => document.querySelector("#missing-fields")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+        } else router.push(`/quotations/${id}?check=1`);
+        return;
+      }
+      if (!finalise) {
+        setMessage({ kind: "ok", text: "Saved" });
+        router.push(`/quotations/${id}`);
+        router.refresh();
+        return;
+      }
+      if (props.id) router.refresh(); // the page's other forms (Delete draft) need the new version
+      if (unpriced.length) return setMessage({ kind: "error", text: `Saved as draft, but it cannot be finalised yet. ${unpriced.slice(0, 3).join("; ")}` });
+      const c = await finaliseCostAction(id);
+      if (!c.ok) return setMessage({ kind: "error", text: `Saved as draft. ${c.error}` });
+      setAsk({ id, revision, version, total: savedTotal, ...c.data! });
+    });
+  }
+  function confirmFinalise() {
+    if (!ask) return;
+    start(async () => {
+      const r = await finaliseAction({ id: ask.id, revision: ask.revision, version: ask.version, confirmedCost: ask.cost });
+      setAsk(null);
+      if (!r.ok) return setMessage({ kind: "error", text: r.error });
+      router.push(`/quotations/${ask.id}`);
       router.refresh();
     });
   }
-  useReportDraft(changes, missingList, save);
+  function cancelFinalise() {
+    setAsk(null);
+    setMessage({ kind: "ok", text: "Saved as draft" });
+    // A new quotation is a saved draft by now: continue on its own page.
+    if (!props.id && stored.id) router.push(`/quotations/${stored.id}`);
+  }
   function addCustomer() {
     if (!newCustomer) return;
     start(async () => {
@@ -916,17 +962,26 @@ export function QuoteBuilder(props: {
           <input className={input} type="number" min={0} max={100} step="0.01" placeholder="e.g. 18" value={gst} onChange={(e) => setGst(e.target.value)} />
         </L>
       </div>
-      <div className="sticky bottom-0 flex items-center justify-between border-t border-neutral-200 bg-white py-3">
+      <div className="sticky bottom-0 flex items-center justify-between gap-4 rounded-t-lg border border-neutral-200 bg-white px-4 py-3">
         <span className="text-sm text-neutral-600">
-          Calculated so far: <strong>{money(total + extraTotal)}</strong> (the server re-prices everything on save)
+          Total: <strong>{money(grandTotal)}</strong>
           {/* For the printer only: the builder is never part of the PDF or the customer share link. */}
           <span className="mt-0.5 block text-xs text-neutral-500">Koteme can make mistakes. Please double-check important details before sending.</span>
         </span>
         <div className="flex items-center gap-3">
-          {message && <span role={message.kind === "error" ? "alert" : "status"} className={message.kind === "error" ? "text-sm text-red-700" : message.kind === "warn" ? "text-sm text-amber-700" : "text-sm text-green-700"}>{message.text}</span>}
-          <button type="button" disabled={pending} onClick={save} className="rounded-md bg-neutral-900 px-4 py-2 text-white disabled:opacity-60">{pending ? "Saving…" : "Save draft"}</button>
+          {message ? (
+            <span role={message.kind === "error" ? "alert" : "status"} className={message.kind === "error" ? "text-sm text-red-700" : message.kind === "warn" ? "text-sm text-amber-700" : "text-sm text-green-700"}>{message.text}</span>
+          ) : (
+            changes.length > 0 && <span className="text-xs font-medium text-amber-700" title={changes.join("\n")}>Unsaved changes</span>
+          )}
+          {props.canFinalise ? (
+            <button type="button" disabled={pending} onClick={() => save(true)} className="rounded-md bg-green-700 px-4 py-2 text-white disabled:opacity-60">{pending ? "Saving…" : "Finalise"}</button>
+          ) : (
+            <button type="button" disabled={pending} onClick={() => save(false)} className="whitespace-nowrap rounded-md bg-neutral-900 px-4 py-2 text-white disabled:opacity-60">{pending ? "Saving…" : "Save draft"}</button>
+          )}
         </div>
       </div>
+      {ask && <FinaliseDialog ask={ask} pending={pending} onConfirm={confirmFinalise} onCancel={cancelFinalise} />}
     </div>
   );
 }

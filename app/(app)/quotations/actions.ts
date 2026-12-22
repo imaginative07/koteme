@@ -12,7 +12,7 @@ import { quotationPdf } from "@/modules/quotations/document";
 import { sendEmail } from "@/lib/notify/email";
 import { EmailLimitError, checkAndLogQuotationEmail } from "@/modules/quotations/email-limits";
 import {
-  QuotationError, cancel, createDraft, deleteDraft, duplicate, finalise, saveDraft, startRevision, type Actor,
+  QuotationError, cancel, createDraft, deleteDraft, duplicate, finalise, previewFinalise, saveDraft, startRevision, type Actor, type QuotationDoc,
 } from "@/modules/quotations/service";
 
 async function actor(): Promise<Actor> {
@@ -40,13 +40,17 @@ export async function previewPartAction(spec: unknown): Promise<Result<ItemQuote
   }
 }
 
-export async function saveQuotationAction(id: string | null, expected: { revision: number; version: number }, input: unknown): Promise<Result<{ id: string }>> {
+/** What the form needs after a save: the new version to work on, the saved total and any part the server could not price. */
+type SavedDraft = { id: string; revision: number; version: number; total: number; unpriced: string[] };
+
+export async function saveQuotationAction(id: string | null, expected: { revision: number; version: number }, input: unknown): Promise<Result<SavedDraft>> {
   const a = await actor();
   try {
     const exp = z.object({ revision: z.number().int().min(1), version: z.number().int().min(1) }).parse(expected);
     const q = id ? await saveDraft(a, id, exp, input) : await createDraft(a, input);
     revalidatePath("/quotations");
-    return { ok: true, data: { id: q.id } };
+    const unpriced = (q.itemsJson as unknown as QuotationDoc).items.flatMap((i) => i.parts.filter((p) => p.error).map((p) => `${i.title} › ${p.label}: ${p.error}`));
+    return { ok: true, data: { id: q.id, revision: q.revision, version: q.version, total: Number(q.total), unpriced } };
   } catch (e) {
     return fail(e);
   }
@@ -77,8 +81,29 @@ async function run(form: FormData, fn: (a: Actor, id: string, e: Lifecycle) => P
   redirect(`/quotations/${target}`);
 }
 
-export async function finaliseAction(form: FormData) {
-  await run(form, finalise);
+/** What finalising would cost now (nothing is spent). */
+export async function finaliseCostAction(id: string): Promise<Result<{ cost: number; balance: number; why: string }>> {
+  const a = await actor();
+  try {
+    const p = await previewFinalise(a, z.string().min(1).parse(id));
+    return { ok: true, data: { cost: p.cost, balance: p.balance, why: p.why } };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Finalises the saved draft the user just confirmed; refused if it changed or now costs more than `confirmedCost`. */
+export async function finaliseAction(input: { id: string; revision: number; version: number; confirmedCost: number }): Promise<Result> {
+  const a = await actor();
+  try {
+    // confirmedCost has no default here: a missing value must not pass as "confirmed free".
+    const p = lifecycle.extend({ confirmedCost: z.number().int().min(0) }).parse(input);
+    await finalise(a, p.id, p);
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath("/quotations");
+  return { ok: true };
 }
 export async function reviseAction(form: FormData) {
   await run(form, startRevision);

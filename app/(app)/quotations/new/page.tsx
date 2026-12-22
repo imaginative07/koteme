@@ -15,7 +15,7 @@ export default async function NewQuotationPage({ searchParams }: { searchParams:
     <main>
       <Link href="/quotations" className="text-sm underline">← Quotations</Link>
       <h1 className="mt-2 mb-6 text-2xl font-semibold">New quotation</h1>
-      <QuoteBuilder id={null} revision={1} version={1} options={builderOptions(lists)} customers={customers} customerLocked={false} canAddCustomer={can("customers.edit")} defaultCustomerId={customers.some((c) => c.id === customerId) ? customerId : undefined} />
+      <QuoteBuilder id={null} revision={1} version={1} options={builderOptions(lists)} customers={customers} customerLocked={false} canAddCustomer={can("customers.edit")} canFinalise={can("quotations.finalise")} defaultCustomerId={customers.some((c) => c.id === customerId) ? customerId : undefined} />
     </main>
   );
 }

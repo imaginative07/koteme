@@ -1,3 +1,4 @@
+import { roundUpRupee, totalsOf } from "./totals";
 import { Prisma } from "@prisma/client";
 import { can, type Permission } from "@/lib/auth/permissions";
 import { z } from "zod";
@@ -67,14 +68,7 @@ export type QuotationDoc = { version: 1; items: PricedItem[]; notes?: string; gs
 /** Sum of the extra rows, in rupees to the paisa. */
 export const extraRowsTotal = (rows?: ExtraRow[]) => Math.round((rows ?? []).reduce((a, r) => a + r.amount, 0) * 100) / 100;
 
-/** Legacy Invoice.php: ceil(bcdiv(price, 1, 2)) per part. */
-export const roundUpRupee = (n: number) => Math.ceil(Math.trunc(Math.round(n * 1000) / 10) / 100);
-
-/** Subtotal (sum of rounded part prices) → GST → total, all in paise-exact rupees. */
-export function totalsOf(subtotal: number, gstPercent?: number) {
-  const tax = gstPercent ? Math.round(subtotal * gstPercent) / 100 : 0;
-  return { subtotal, tax, total: Math.round((subtotal + tax) * 100) / 100 };
-}
+export { roundUpRupee, totalsOf };
 
 /** Prices every part on the server. A part that fails keeps its spec + the error (draft only). */
 export function priceItems(lists: PriceLists, items: DraftInput["items"]): { doc: QuotationDoc; subtotal: number; complete: boolean } {
