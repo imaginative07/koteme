@@ -181,6 +181,10 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
   const lamThermal = opt("lamination")?.kind === "Thermal";
   const hasType = (list: string[], type: string) => list.some((t) => lc(t) === lc(type));
   const thermalTypes = [...o.lamination, ...o.thermalLamination.filter((t) => !hasType(o.lamination, t))];
+  const foilType = String(opt("goldFoil")?.type ?? "Regular");
+  const foilSize = String((pr.kind === "digital" ? pr.sheetSize : pr.pressSize) ?? "");
+  const pricedAt = (list: { type: string; size: string }[], type: string) => list.some((x) => lc(x.type) === lc(type) && lc(x.size) === lc(foilSize));
+  const foilUsesSpotUv = !!opt("goldFoil") && !pricedAt(o.foiling, foilType) && pricedAt(o.specialEffects, "Spot UV");
   const prod = productOf(o, spec.product);
   const bc = isBusinessCard(spec.product);
   const basics: ItemBasics = { product: spec.product, quantity: spec.quantity, pagesInItem: spec.pagesInItem, itemSize: size as ItemBasics["itemSize"] };
@@ -507,6 +511,7 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
               <option value="Regular">Regular</option><option value="Digital">Digital</option>
             </select>
             <Sides value={!!opt("goldFoil")?.bothSides} onChange={(b) => set({ goldFoil: { ...opt("goldFoil"), bothSides: b } })} />
+            {foilUsesSpotUv && <p className="col-span-2 text-xs text-amber-700">No {foilType} foiling price is set for {foilSize}, so the Spot UV price is used.</p>}
           </Toggle>
           <Toggle label="Punching / half cut" field="punching" on={!!opt("punching")} onToggle={() => toggle("punching", { size: "Small", halfCut: false })}>
             <Pick value={String(opt("punching")?.size)} options={["Small", "Medium", "Large"]} onChange={(v) => set({ punching: { ...opt("punching"), size: v } })} />
