@@ -3,13 +3,12 @@ import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth/session";
 import { listsForOrg } from "@/modules/pricing/lists";
 import { builderOptions } from "@/modules/quotations/options";
-import { previewFinalise, type QuotationDoc } from "@/modules/quotations/service";
+import { unitPrice } from "@/modules/quotations/extra-rows";
+import type { QuotationDoc } from "@/modules/quotations/service";
 import { QuoteBuilder } from "@/components/quotations/builder";
-import { cancelAction, deleteDraftAction, duplicateAction, emailQuotationAction, finaliseAction, reviseAction } from "../actions";
+import { cancelAction, deleteDraftAction, duplicateAction, emailQuotationAction, reviseAction } from "../actions";
 import { autoSendAction, prepareWhatsAppAction, revokeShareAction } from "../share-actions";
 import { SendPanel } from "@/components/quotations/send-panel";
-import { DraftStateProvider } from "@/components/quotations/draft-state";
-import { FinaliseForm } from "@/components/quotations/finalise-form";
 import { listShareLinks } from "@/modules/quotations/share";
 import { toE164, ultraMsgFromEnv } from "@/lib/notify/whatsapp";
 
@@ -20,10 +19,10 @@ function withinCancelWindow(finalisedAt: Date | null): boolean {
 
 const money = (n: number) => `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-export default async function QuotationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; sent?: string }> }) {
+export default async function QuotationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; sent?: string; check?: string }> }) {
   const { id } = await params;
-  const { error, sent } = await searchParams;
-  const { db, organization, role, user, permissions, can } = await requirePermission("quotations.view");
+  const { error, sent, check } = await searchParams;
+  const { db, organization, user, can } = await requirePermission("quotations.view");
   const q = await db.quotation.findFirst({ where: { id }, include: { customer: { select: { companyName: true, email: true, contactPerson: true, whatsapp: true, mobile: true } } } });
   if (!q) notFound();
   const doc = q.itemsJson as unknown as QuotationDoc;
@@ -48,10 +47,13 @@ export default async function QuotationPage({ params, searchParams }: { params: 
       </div>
       {error && <p role="alert" className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {sent && <p role="status" className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">Quotation emailed.</p>}
-      <p className="mt-3 text-sm">
-        {/* PDF route handler: plain link (new tab, no client navigation) is intended */}
-        <a href={`/quotations/${q.id}/pdf`} target="_blank" rel="noopener" className="underline">Open PDF</a>
-      </p>
+      {/* While editing a draft, the form's bottom bar has this link under the total. */}
+      {(q.status !== "DRAFT" || !canEdit) && (
+        <p className="mt-3 text-sm">
+          {/* PDF route handler: plain link (new tab, no client navigation) is intended */}
+          <a href={`/quotations/${q.id}/pdf`} target="_blank" rel="noopener" className="underline">Open PDF</a>
+        </p>
+      )}
 
       {q.status === "FINALISED" && q.number && canSend && (
         <SendPanel
@@ -69,8 +71,7 @@ export default async function QuotationPage({ params, searchParams }: { params: 
       {q.status === "DRAFT" && !canEdit ? (
         <p className="mt-6 rounded-md bg-neutral-100 px-3 py-2 text-sm text-neutral-700">This quotation is a draft. You do not have permission to edit quotations.</p>
       ) : q.status === "DRAFT" ? (
-        <DraftStateProvider>
-          {can("quotations.finalise") && <FinaliseBar id={q.id} revision={q.revision} version={q.version} actor={{ userId: user.id, organizationId: organization.id, role, permissions }} />}
+        <>
           <div className="mt-6">
             <QuoteBuilder
               id={q.id}
@@ -80,6 +81,8 @@ export default async function QuotationPage({ params, searchParams }: { params: 
               customers={await db.customer.findMany({ where: { deletedAt: null }, select: { id: true, companyName: true }, orderBy: { companyName: "asc" } })}
               customerLocked={!!q.firstFinalisedAt}
               canAddCustomer={can("customers.edit")}
+              canFinalise={can("quotations.finalise")}
+              showMissing={check === "1"}
               initial={{
                 customerId: q.customerId,
                 items: doc.items.map((i) => ({ title: i.title, parts: i.parts.map((p) => ({ label: p.label, spec: p.spec as Record<string, unknown> })) })),
@@ -93,7 +96,7 @@ export default async function QuotationPage({ params, searchParams }: { params: 
           {!q.firstFinalisedAt && canEdit && (
             <form action={deleteDraftAction} className="mt-6">{hidden}<button className="text-sm text-red-700 underline">Delete draft</button></form>
           )}
-        </DraftStateProvider>
+        </>
       ) : (
         <>
           <div className="mt-4 flex flex-wrap gap-3">
@@ -141,7 +144,7 @@ export default async function QuotationPage({ params, searchParams }: { params: 
                 <table className="mt-2 text-sm">
                   <tbody>
                     {doc.extraRows.map((r, k) => (
-                      <tr key={k}><td className="pr-6">{r.description}{r.quantity ? ` × ${r.quantity}` : ""}</td><td className="text-right">{money(r.amount)}</td></tr>
+                      <tr key={k}><td className="pr-6">{r.description}{r.quantity ? ` × ${r.quantity.toLocaleString("en-IN")} @ ₹${unitPrice(r).price.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 4 })}` : ""}</td><td className="text-right">{money(r.amount)}</td></tr>
                     ))}
                   </tbody>
                 </table>
@@ -159,11 +162,6 @@ export default async function QuotationPage({ params, searchParams }: { params: 
       )}
     </main>
   );
-}
-
-async function FinaliseBar({ id, revision, version, actor }: { id: string; revision: number; version: number; actor: { userId: string; organizationId: string; role: "OWNER" | "STAFF"; permissions?: unknown } }) {
-  const p = await previewFinalise(actor, id);
-  return <FinaliseForm action={finaliseAction} id={id} revision={revision} version={version} cost={p.cost} balance={p.balance} why={p.why} />;
 }
 
 /** Links sent for this quotation, with views and a switch-off button. */
