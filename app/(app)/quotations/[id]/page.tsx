@@ -4,7 +4,7 @@ import { requirePermission } from "@/lib/auth/session";
 import { listsForOrg } from "@/modules/pricing/lists";
 import { builderOptions } from "@/modules/quotations/options";
 import { unitPrice } from "@/modules/quotations/extra-rows";
-import type { QuotationDoc } from "@/modules/quotations/service";
+import { previewFinalise, type QuotationDoc } from "@/modules/quotations/service";
 import { QuoteBuilder } from "@/components/quotations/builder";
 import { cancelAction, deleteDraftAction, duplicateAction, emailQuotationAction, reviseAction } from "../actions";
 import { autoSendAction, prepareWhatsAppAction, revokeShareAction } from "../share-actions";
@@ -22,7 +22,7 @@ const money = (n: number) => `₹${n.toLocaleString("en-IN", { minimumFractionDi
 export default async function QuotationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; sent?: string; check?: string }> }) {
   const { id } = await params;
   const { error, sent, check } = await searchParams;
-  const { db, organization, user, can } = await requirePermission("quotations.view");
+  const { db, organization, role, user, permissions, can } = await requirePermission("quotations.view");
   const q = await db.quotation.findFirst({ where: { id }, include: { customer: { select: { companyName: true, email: true, contactPerson: true, whatsapp: true, mobile: true } } } });
   if (!q) notFound();
   const doc = q.itemsJson as unknown as QuotationDoc;
@@ -36,6 +36,7 @@ export default async function QuotationPage({ params, searchParams }: { params: 
   const canCancel = q.status === "FINALISED" && can("quotations.cancel") && withinCancelWindow(q.finalisedAt);
   const canEdit = can("quotations.edit");
   const canSend = can("quotations.send");
+  const showSend = q.status === "FINALISED" && !!q.number && canSend;
 
   return (
     <main>
@@ -47,18 +48,18 @@ export default async function QuotationPage({ params, searchParams }: { params: 
       </div>
       {error && <p role="alert" className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {sent && <p role="status" className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">Quotation emailed.</p>}
-      {/* While editing a draft, the form's bottom bar has this link under the total. */}
-      {(q.status !== "DRAFT" || !canEdit) && (
-        <p className="mt-3 text-sm">
+      {/* The send panel has its own Open PDF button; a draft being edited has none. */}
+      {!showSend && (q.status !== "DRAFT" || !canEdit) && (
+        <p className="mt-3">
           {/* PDF route handler: plain link (new tab, no client navigation) is intended */}
-          <a href={`/quotations/${q.id}/pdf`} target="_blank" rel="noopener" className="underline">Open PDF</a>
+          <a href={`/quotations/${q.id}/pdf`} target="_blank" rel="noopener" className="inline-block rounded-md border bg-white px-4 py-2 text-sm font-medium">Open PDF</a>
         </p>
       )}
 
-      {q.status === "FINALISED" && q.number && canSend && (
+      {showSend && (
         <SendPanel
           quotationId={q.id}
-          number={q.number}
+          number={q.number!}
           customer={q.customer?.contactPerson || q.customer?.companyName || null}
           hasNumber={!!(toE164(q.customer?.whatsapp) ?? toE164(q.customer?.mobile))}
           autoAvailable={ultraMsgFromEnv().configured()}
@@ -81,7 +82,7 @@ export default async function QuotationPage({ params, searchParams }: { params: 
               customers={await db.customer.findMany({ where: { deletedAt: null }, select: { id: true, companyName: true }, orderBy: { companyName: "asc" } })}
               customerLocked={!!q.firstFinalisedAt}
               canAddCustomer={can("customers.edit")}
-              canFinalise={can("quotations.finalise")}
+              finaliseCost={can("quotations.finalise") ? await previewFinalise({ userId: user.id, organizationId: organization.id, role, permissions }, q.id) : null}
               showMissing={check === "1"}
               initial={{
                 customerId: q.customerId,
