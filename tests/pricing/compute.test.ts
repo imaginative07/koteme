@@ -132,6 +132,21 @@ describe("owner changes 2026-12-01", () => {
     expect(priced([row("Gold Foil", 111), row("digital foil", 222), row("Regular Foil", 333)], "Regular")).toBe(333);
   });
 
+  it("thermal lamination uses its own list, else the normal price; old specs without a kind stay normal", () => {
+    const row = (type: string, min: string) => ({ source: "unit" as const, order: 0, data: { lamination_type: type, min_price: min, price_per_inch: "0" } });
+    const withLam = { ...lists, lamination_prices: [row("Matt", "300"), row("Gloss", "310")], thermal_lamination_prices: [row("matt", "700"), row("Velvet", "900")] };
+    const digital = { ...base, printing: { kind: "digital", sheetSize: "13X40", item: "Card", sides: "one" } };
+    for (const spec of [base, digital]) {
+      const lam = (type: string, kind?: string) => computeItem(withLam, { ...spec, lamination: { type, kind, bothSides: true } }).lines.find((l) => l.key === "lamination");
+      expect(lam("Matt")).toMatchObject({ amount: 300, label: "Lamination (Matt, Normal)" });
+      expect(lam("Matt", "Normal")?.amount).toBe(300);
+      expect(lam("Matt", "Thermal")).toMatchObject({ amount: 700, label: "Lamination (Matt, Thermal)" });
+      expect(lam("Gloss", "Thermal")?.amount).toBe(310); // no thermal row: normal price
+      expect(lam("Velvet", "Thermal")?.amount).toBe(900); // thermal-only type
+      expect(() => lam("Velvet", "Normal")).toThrow(/lamination "Velvet"/);
+    }
+  });
+
   it("paper bag pasting uses its own list like envelope pasting; rope is per bag with a minimum", () => {
     const unit = (data: Record<string, string>) => ({ source: "unit" as const, order: 0, data });
     const bagLists = {

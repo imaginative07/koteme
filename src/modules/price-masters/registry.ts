@@ -40,10 +40,11 @@ export type PriceTableDef = {
 const pastingFields = LEGACY_PRICE_TABLES.pasting.fields;
 
 /**
- * Price lists added in the new app (owner 2026-12-19). Not in the legacy schema, so the legacy import
+ * Price lists added in the new app (owner 2026-12-19, thermal lamination 2026-12-22). Not in the legacy schema, so the legacy import
  * and comparison scripts use LEGACY_PRICE_TABLE_KEYS and skip these.
  */
 const NEW_PRICE_TABLES = {
+  thermal_lamination_prices: { title: "Thermal lamination", category: "Finishing", keyFields: ["lamination_type"], fields: LEGACY_PRICE_TABLES.lamination_prices.fields },
   paper_bag_pasting: { title: "Paper bag pasting", category: "Finishing", keyFields: ["card_quality"], fields: pastingFields },
   paper_bag_rope: {
     title: "Paper bag rope",
@@ -130,7 +131,9 @@ const TABLE_INFO: Record<string, string> = {
   offsetprices: "Offset printing price for a press sheet size and number of colours, for the first slab of impressions; “price difference” is added for each further slab.",
   offset_metpet: "Offset printing price on metpet, by press sheet size.",
   digital_printing: "Digital printing price per sheet, for small runs (min qty) and bulk, one side or both sides.",
-  lamination_prices: "Lamination price per square inch of sheet, with a minimum charge.",
+  lamination_prices: "Normal lamination price per square inch of sheet, with a minimum charge. Thermal lamination has its own list.",
+  thermal_lamination_prices:
+    "Thermal lamination price per square inch of sheet, with a minimum charge. Use the same type name as in the Lamination list (e.g. Matt Lamination). A type with no thermal price here is charged at its normal lamination price.",
   coating_prices: "Coating price per square inch, with a minimum charge, by size.",
   specialeffect_prices:
     "Special effects (spot UV, sand UV…) price per square inch, with a minimum charge. Foiling uses rows typed exactly “Regular Foil” or “Digital Foil” (else “Gold Foil”, else Spot UV); these do not show under Special effect in the quotation form.",

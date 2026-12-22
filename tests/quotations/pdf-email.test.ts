@@ -111,6 +111,7 @@ describe("legacy quotation layout", () => {
       "Binding: Centre pin (small)",
       "Creasing / half cutting: 2 line(s)",
     ]);
+    expect(specLines({ lamination: { type: "Matt Lamination", kind: "Thermal", bothSides: false } })).toContain("Lamination: Matt Lamination, Thermal, one side");
   });
 });
 

@@ -177,6 +177,10 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
   const size = spec.itemSize!;
   const toggle = (key: string, value: unknown) => set({ [key]: spec[key] ? undefined : value });
   const opt = (key: string) => spec[key] as Record<string, unknown> | undefined;
+  const lamType = String(opt("lamination")?.type ?? "");
+  const lamThermal = opt("lamination")?.kind === "Thermal";
+  const hasType = (list: string[], type: string) => list.some((t) => lc(t) === lc(type));
+  const thermalTypes = [...o.lamination, ...o.thermalLamination.filter((t) => !hasType(o.lamination, t))];
   const prod = productOf(o, spec.product);
   const bc = isBusinessCard(spec.product);
   const basics: ItemBasics = { product: spec.product, quantity: spec.quantity, pagesInItem: spec.pagesInItem, itemSize: size as ItemBasics["itemSize"] };
@@ -460,9 +464,25 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
       <fieldset className="rounded-md border border-neutral-200 p-3">
         <legend className="px-1 text-sm font-medium">Finishing</legend>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Toggle label="Lamination" field="lamination" on={!!opt("lamination")} onToggle={() => toggle("lamination", { type: o.lamination[0], bothSides: false })}>
-            <Pick value={String(opt("lamination")?.type)} options={o.lamination} onChange={(v) => set({ lamination: { ...opt("lamination"), type: v } })} />
+          <Toggle label="Lamination" field="lamination" on={!!opt("lamination")} onToggle={() => toggle("lamination", { type: o.lamination[0], kind: "Normal", bothSides: false })}>
+            <Pick value={String(opt("lamination")?.type)} options={lamThermal ? thermalTypes : o.lamination} onChange={(v) => set({ lamination: { ...opt("lamination"), type: v } })} />
+            <select
+              className={input}
+              aria-label="Normal or thermal lamination"
+              value={lamThermal ? "Thermal" : "Normal"}
+              onChange={(e) => {
+                const kind = e.target.value;
+                // A type priced only as thermal cannot stay selected for normal lamination.
+                const type = kind === "Normal" && !hasType(o.lamination, lamType) && hasType(o.thermalLamination, lamType) ? o.lamination[0] : opt("lamination")?.type;
+                set({ lamination: { ...opt("lamination"), kind, type } });
+              }}
+            >
+              <option value="Normal">Normal</option><option value="Thermal">Thermal</option>
+            </select>
             <Sides value={!!opt("lamination")?.bothSides} onChange={(b) => set({ lamination: { ...opt("lamination"), bothSides: b } })} />
+            {lamThermal && lamType && !hasType(o.thermalLamination, lamType) && (
+              <p className="col-span-2 text-xs text-amber-700">No thermal price is set for {lamType}, so its normal price is used.</p>
+            )}
           </Toggle>
           <Toggle
             label="Binding"
