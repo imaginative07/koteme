@@ -169,6 +169,24 @@ describe("owner changes 2026-12-01", () => {
     expect(() => computeItem({ ...lists, specialeffect_prices: [] }, { ...base, goldFoil: { type: "Digital", bothSides: false } })).toThrow('No price found for foiling "Digital" on 18X23');
   });
 
+  it("plotter cutting is priced like digital printing: sheets needed × small-run or bulk rate, by size and material", () => {
+    const cut = (material: string, small: string, bulk: string) => ({ source: "unit" as const, order: 0, data: { size: "13X19", material, sheet_width: "12.5", sheet_height: "18.5", sheet_qty: 100, small_price: small, bulk_price: bulk } });
+    const plotterLists = { ...lists, plotter_cutting: [cut("Card", "10", "8.50"), cut("Sticker", "20", "15")] };
+    const digital = { ...base, itemSize: { kind: "custom", width: 3.62205, height: 2.12598, unit: "inch" }, printing: { kind: "digital", sheetSize: "13X19", item: "Card", sides: "one" } };
+    const quote = (quantity: number, material: string, spec: object = digital) => computeItem(plotterLists, { ...spec, quantity, plotter: { size: "13x19", material } });
+    // Same usable size as the digital sheet: same sheet count, at the small-run and the bulk rate.
+    for (const quantity of [1000, 5000]) {
+      const q = quote(quantity, "Card");
+      expect(q.sheets.count > 100).toBe(quantity === 5000);
+      expect(line(q, "plotter")).toBe(q.sheets.count * (quantity === 5000 ? 8.5 : 10));
+      expect(line(quote(quantity, "sticker"), "plotter")).toBe(q.sheets.count * (quantity === 5000 ? 15 : 20));
+    }
+    expect(quote(1000, "Sticker").lines.find((l) => l.key === "plotter")?.label).toMatch(/^Plotter \/ shape cutting \(Sticker, \d+ × 13x19\)$/);
+    expect(line(quote(1000, "Card", base), "plotter")).toBeGreaterThan(0); // offset jobs too
+    expect(() => quote(1000, "Foam")).toThrow('No price found for plotter / shape cutting "Foam" on 13x19');
+    expect(line(computeItem(plotterLists, digital), "plotter")).toBeUndefined();
+  });
+
   it("thermal lamination uses its own list, else the normal price; old specs without a kind stay normal", () => {
     const row = (type: string, min: string) => ({ source: "unit" as const, order: 0, data: { lamination_type: type, min_price: min, price_per_inch: "0" } });
     const withLam = { ...lists, lamination_prices: [row("Matt", "300"), row("Gloss", "310")], thermal_lamination_prices: [row("matt", "700"), row("Velvet", "900")] };

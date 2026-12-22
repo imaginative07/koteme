@@ -1,5 +1,5 @@
 import { binding } from "./binding";
-import { digitalPrinting } from "./digital";
+import { digitalPrinting, plotterCutting } from "./digital";
 import { coating, creasing, embossing, goldFoil, grinding, paperBagRope, pasting, pouch, punching, specialEffect, type PrintedOn } from "./finishing";
 import { customSheetInches, customSheetLabel, parseSize, sheetsForItem } from "./imposition";
 import { lamination } from "./lamination";
@@ -157,6 +157,10 @@ export function computeItem(lists: PriceLists, input: unknown): ItemQuote {
   if (spec.specialEffect) add("special-effect", `Special effect (${spec.specialEffect.type})`, specialEffect(lists, { ...spec.specialEffect, on }).price);
   if (spec.goldFoil) add("gold-foil", `Foiling (${spec.goldFoil.type})`, goldFoil(lists, { type: spec.goldFoil.type, bothSides: spec.goldFoil.bothSides, on }).price);
   if (spec.creasingLines) add("creasing", `Creasing / half cutting (${spec.creasingLines} line(s))`, creasing(lists, { lines: spec.creasingLines, quantity: qty }).price);
+  if (spec.plotter) {
+    const cut = plotterCutting(lists, { ...spec.plotter, sheetsOn: (w, h) => sheetsFor(spec, w, h) });
+    add("plotter", `Plotter / shape cutting (${spec.plotter.material}, ${cut.sheets} × ${spec.plotter.size})`, cut.price);
+  }
   if (spec.punching) {
     add("punching", `${spec.punching.halfCut ? "Half cutting" : "Punching"} (${spec.punching.size}${spec.punching.dieCharges ? `, incl. die ₹${spec.punching.dieCharges}` : ""})`,
       punching(lists, { size: spec.punching.size, halfCut: spec.punching.halfCut, quantity: spec.punching.quantity ?? qty, dieCharges: spec.punching.dieCharges }).price);

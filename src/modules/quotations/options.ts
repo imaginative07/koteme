@@ -27,6 +27,8 @@ export type BuilderOptions = {
   pressSizes: { size: string; colors: number[] }[];
   metpetSizes: string[];
   digital: { item: string; size: string; width: number; height: number }[];
+  /** Plotter / shape cutting: priced size + material rows with the usable sheet size. */
+  plotter: { size: string; material: string; width: number; height: number }[];
   lamination: string[];
   /** Types with their own thermal price; other types fall back to the normal price. */
   thermalLamination: string[];
@@ -88,6 +90,10 @@ export function builderOptions(lists: PriceLists): BuilderOptions {
     digital: uniq(
       rows(lists, "digital_printing").map((r) => ({ item: str(r.printing_item), size: str(r.size), width: n(r.sheet_width), height: n(r.sheet_height) })),
       (x) => `${x.item}|${x.size}`,
+    ),
+    plotter: uniq(
+      rows(lists, "plotter_cutting").map((r) => ({ size: str(r.size), material: str(r.material), width: n(r.sheet_width), height: n(r.sheet_height) })),
+      (x) => lc(`${x.size}|${x.material}`),
     ),
     lamination: uniq(rows(lists, "lamination_prices").map((r) => str(r.lamination_type))),
     thermalLamination: uniq(rows(lists, "thermal_lamination_prices").map((r) => str(r.lamination_type)), lc),
