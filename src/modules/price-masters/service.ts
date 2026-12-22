@@ -129,6 +129,18 @@ export async function countByTable(organizationId: string | null) {
   return out;
 }
 
+/** Rows a unit sees per table (as in listEffective): an override shares its global row's key, so the two count once. */
+export async function countEffectiveByTable(organizationId: string): Promise<Record<string, number>> {
+  if (!organizationId) throw new PriceError("No printing unit selected.");
+  const keys = await prisma.priceItem.groupBy({
+    by: ["table", "naturalKey"],
+    where: { OR: [{ organizationId: null }, { organizationId }] },
+  });
+  const out: Record<string, number> = {};
+  for (const k of keys) out[k.table] = (out[k.table] ?? 0) + 1;
+  return out;
+}
+
 // ---------------------------------------------------------------------------
 // Superadmin: global rows
 // ---------------------------------------------------------------------------
