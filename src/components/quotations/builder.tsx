@@ -266,6 +266,14 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
             }}
           />
         </L>
+        {prod?.hasPages !== false && (
+          <L label="Pages per item" field="pagesInItem" required>
+            <input className={input} type="number" min={1} value={spec.pagesInItem ?? 1} onChange={(e) => set({ pagesInItem: num(e.target.value) })} />
+          </L>
+        )}
+        <L label="Quantity" field="quantity" required>
+          <input className={input} type="number" min={1} value={spec.quantity ?? ""} onChange={(e) => set({ quantity: num(e.target.value) })} />
+        </L>
         <L label="Item size" field="itemSize" required>
           <SearchSelect
             className={input}
@@ -283,14 +291,6 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
               });
             }}
           />
-        </L>
-        {prod?.hasPages !== false && (
-          <L label="Pages per item" field="pagesInItem" required>
-            <input className={input} type="number" min={1} value={spec.pagesInItem ?? 1} onChange={(e) => set({ pagesInItem: num(e.target.value) })} />
-          </L>
-        )}
-        <L label="Quantity" field="quantity" required>
-          <input className={input} type="number" min={1} value={spec.quantity ?? ""} onChange={(e) => set({ quantity: num(e.target.value) })} />
         </L>
       </div>
       {size.kind === "custom" && !(bc && isBcStandard(size)) && (
