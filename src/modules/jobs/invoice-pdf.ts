@@ -1,6 +1,6 @@
 import PDFDocument from "pdfkit";
-import path from "node:path";
-import { FONT_FILES, requireFontDir, rs, scriptRuns } from "@/modules/quotations/pdf";
+import { registerFonts } from "@/modules/pdf/fonts";
+import { rs, scriptRuns } from "@/modules/quotations/pdf";
 
 /**
  * Invoice PDF for a job work (A4, same fonts, header and look as the quotation PDF). Nothing is stored:
@@ -30,15 +30,7 @@ export function renderInvoicePdf(input: InvoiceInput, opts: { compress?: boolean
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
 
-    try {
-      const fontRoot = requireFontDir();
-      for (const [script, file] of Object.entries(FONT_FILES)) {
-        for (const w of [400, 700]) doc.registerFont(`${script}-${w}`, path.join(fontRoot, file.replace("{w}", String(w))));
-      }
-    } catch (error) {
-      reject(error);
-      return;
-    }
+    registerFonts(doc);
     let weight: 400 | 700 = 400;
     let size = 9;
     const style = (w: 400 | 700, s: number) => {
