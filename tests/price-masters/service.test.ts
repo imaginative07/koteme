@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db/prisma";
 import { LEGACY_PRICE_TABLE_KEYS, naturalKeyOf, parsePriceData, PRICE_TABLE_KEYS } from "@/modules/price-masters/registry";
 import {
+  countEffectiveByTable,
   deleteGlobal,
   deleteUnitRow,
   listEffective,
@@ -64,6 +65,17 @@ describe("registry", () => {
 });
 
 describe("ownership rules", () => {
+  it("counts the rows a unit sees: an override counts once, other units' rows never", async () => {
+    await saveGlobal(SUPER, "paper_gsm", paper("2"));
+    await saveGlobal(SUPER, "paper_gsm", paper("3", "Art paper"));
+    await saveUnitRow(A, "paper_gsm", paper("5")); // override
+    await saveUnitRow(A, "paper_gsm", paper("6", "Kraft")); // private
+    for (const [unit, n] of [[A, 3], [B, 2]] as const) {
+      expect((await countEffectiveByTable(unit.organizationId)).paper_gsm).toBe(n);
+      expect(await listEffective(unit.organizationId, "paper_gsm")).toHaveLength(n);
+    }
+  });
+
   it("thermal lamination: superadmin sets the global price, a unit's edit stays private", async () => {
     const row = (price: string) => ({ lamination_type: "Matt Lamination", min_price: "500", price_per_inch: price });
     await expect(saveGlobal({ userId: "x", platformRole: "ADMIN" }, "thermal_lamination_prices", row("0.90"))).rejects.toBeInstanceOf(PriceError);
