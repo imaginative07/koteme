@@ -35,10 +35,10 @@ beforeEach(async () => {
 });
 
 describe("registry", () => {
-  it("has all 24 legacy tables plus the 2 paper bag lists; scripts read only the legacy ones", () => {
+  it("has all 24 legacy tables plus thermal lamination and the 2 paper bag lists; scripts read only the legacy ones", () => {
     expect(LEGACY_PRICE_TABLE_KEYS).toHaveLength(24);
-    expect(PRICE_TABLE_KEYS).toHaveLength(26);
-    expect(PRICE_TABLE_KEYS.filter((t) => !LEGACY_PRICE_TABLE_KEYS.includes(t))).toEqual(["paper_bag_pasting", "paper_bag_rope"]);
+    expect(PRICE_TABLE_KEYS).toHaveLength(27);
+    expect(PRICE_TABLE_KEYS.filter((t) => !LEGACY_PRICE_TABLE_KEYS.includes(t))).toEqual(["thermal_lamination_prices", "paper_bag_pasting", "paper_bag_rope"]);
   });
 
   it("validates paper bag rope rows", () => {
@@ -64,6 +64,16 @@ describe("registry", () => {
 });
 
 describe("ownership rules", () => {
+  it("thermal lamination: superadmin sets the global price, a unit's edit stays private", async () => {
+    const row = (price: string) => ({ lamination_type: "Matt Lamination", min_price: "500", price_per_inch: price });
+    await expect(saveGlobal({ userId: "x", platformRole: "ADMIN" }, "thermal_lamination_prices", row("0.90"))).rejects.toBeInstanceOf(PriceError);
+    await saveGlobal(SUPER, "thermal_lamination_prices", row("0.90"));
+    await saveUnitRow(A, "thermal_lamination_prices", row("1.20"));
+    const price = async (org: string) => (await listEffective(org, "thermal_lamination_prices")).map((r) => [r.source, r.data.price_per_inch]);
+    expect(await price(A.organizationId)).toEqual([["override", "1.20"]]);
+    expect(await price(B.organizationId)).toEqual([["global", "0.90"]]);
+  });
+
   it("1. only the superadmin writes global rows", async () => {
     await expect(saveGlobal({ userId: "x", platformRole: "ADMIN" }, "paper_gsm", paper("2"))).rejects.toBeInstanceOf(PriceError);
     await expect(saveGlobal({ userId: "x", platformRole: "NONE" }, "paper_gsm", paper("2"))).rejects.toBeInstanceOf(PriceError);

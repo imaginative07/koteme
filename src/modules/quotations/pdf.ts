@@ -28,7 +28,7 @@ type SpecLike = {
 
 const roundUp = (n: number) => Math.ceil(Math.trunc(Math.round(n * 1000) / 10) / 100);
 
-type Extra = { type?: string; bothSides?: boolean; size?: string; table?: string; cardQuality?: string; rope?: string; halfCut?: boolean; dyeCharges?: number };
+type Extra = { type?: string; kind?: string; bothSides?: boolean; size?: string; table?: string; cardQuality?: string; rope?: string; halfCut?: boolean; dyeCharges?: number };
 const sides = (b?: boolean) => (b ? "both sides" : "one side");
 
 /**
@@ -45,7 +45,7 @@ export function specLines(spec: unknown): string[] {
   if (p.kind === "digital") out.push(`Printing: digital on ${p.item ?? ""}, ${p.sides === "both" ? "both sides" : "one side"}`);
   else if (p.kind) out.push(`Printing: ${p.metpet ? "metpet offset" : `offset, ${p.colors ?? ""} colour`}, ${p.sides === "both" ? "back to back" : "one side"}${p.samePrinting === false ? ", different printing" : ""}`);
   const x = (k: string) => s[k] as Extra | undefined;
-  if (x("lamination")) out.push(`Lamination: ${x("lamination")!.type}, ${sides(x("lamination")!.bothSides)}`);
+  if (x("lamination")) out.push(`Lamination: ${x("lamination")!.type}${x("lamination")!.kind ? `, ${x("lamination")!.kind}` : ""}, ${sides(x("lamination")!.bothSides)}`);
   if (x("coating")) out.push(`Coating: ${x("coating")!.type}, ${sides(x("coating")!.bothSides)}`);
   if (x("specialEffect")) out.push(`Special effect: ${x("specialEffect")!.type}, ${sides(x("specialEffect")!.bothSides)}`);
   if (x("goldFoil")) out.push(`Foiling: ${x("goldFoil")!.type ?? "Regular"}, ${sides(x("goldFoil")!.bothSides)}`);

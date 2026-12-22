@@ -104,7 +104,7 @@ export function computeItem(lists: PriceLists, input: unknown): ItemQuote {
     on = { kind: "offset", parentSheetSize: sheetSize, parentSheets: count, pressSize: p.pressSize, itemSize: itemSizeForEngine(spec) };
 
     if (spec.lamination) {
-      add("lamination", `Lamination (${spec.lamination.type})`,
+      add("lamination", `Lamination (${spec.lamination.type}, ${spec.lamination.kind})`,
         lamination(lists, { ...spec.lamination, sheets: count, area: { sheetAreaMm2: floatval(sheetRow.sheet_area) } }).price);
     }
   } else {
@@ -133,7 +133,7 @@ export function computeItem(lists: PriceLists, input: unknown): ItemQuote {
     printedSheets = count;
     on = { kind: "digital", sheetSize: p.sheetSize, sheets: count };
     if (spec.lamination) {
-      add("lamination", `Lamination (${spec.lamination.type})`,
+      add("lamination", `Lamination (${spec.lamination.type}, ${spec.lamination.kind})`,
         lamination(lists, { ...spec.lamination, sheets: count, area: { digitalSheetSize: p.sheetSize } }).price);
     }
   }
