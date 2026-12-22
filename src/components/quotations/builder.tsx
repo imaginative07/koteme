@@ -537,9 +537,9 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
               <select className={input} aria-label="Rope" value={String(opt("pasting")?.rope ?? "")} onChange={(e) => set({ pasting: { ...opt("pasting"), rope: e.target.value || undefined } })}>
                 <option value="">No rope</option>
                 {o.bagRopes.map((r) => <option key={r} value={r}>Rope: {r}</option>)}
-                {/* A saved rope whose price row was removed stays visible (and can be changed) instead of silently failing. */}
+                {/* A saved rope that is no longer offered (list hidden or row removed) stays visible (and can be changed) instead of silently failing. */}
                 {!!opt("pasting")?.rope && !o.bagRopes.some((r) => r.toLowerCase() === String(opt("pasting")?.rope).toLowerCase()) && (
-                  <option value={String(opt("pasting")?.rope)}>Rope: {String(opt("pasting")?.rope)} (no price set)</option>
+                  <option value={String(opt("pasting")?.rope)}>Rope: {String(opt("pasting")?.rope)} (no longer offered)</option>
                 )}
               </select>
             )}

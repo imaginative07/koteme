@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireTenant } from "@/lib/auth/session";
-import { isPriceTable } from "@/modules/price-masters/registry";
+import { isVisiblePriceTable } from "@/modules/price-masters/registry";
 import { priceInputFromForm } from "@/modules/price-masters/form-data";
 import { deleteUnitRow, PriceError, saveUnitRow } from "@/modules/price-masters/service";
 import type { PriceFormState } from "@/components/prices/price-form";
@@ -16,7 +16,7 @@ async function actor() {
 
 export async function saveUnitPriceAction(_: PriceFormState, form: FormData): Promise<PriceFormState> {
   const table = String(form.get("table") ?? "");
-  if (!isPriceTable(table)) return { error: "Unknown price list." };
+  if (!isVisiblePriceTable(table)) return { error: "Unknown price list." };
   const id = String(form.get("id") ?? "") || undefined;
   try {
     await saveUnitRow(await actor(), table, priceInputFromForm(table, form), id);
@@ -31,7 +31,7 @@ export async function saveUnitPriceAction(_: PriceFormState, form: FormData): Pr
 /** In-place edit on the list: saves without leaving the page (the page data refreshes). */
 export async function saveUnitPriceInlineAction(form: FormData): Promise<InlineResult> {
   const table = String(form.get("table") ?? "");
-  if (!isPriceTable(table)) return { ok: false, error: "Unknown price list." };
+  if (!isVisiblePriceTable(table)) return { ok: false, error: "Unknown price list." };
   const id = String(form.get("id") ?? "") || undefined;
   try {
     await saveUnitRow(await actor(), table, priceInputFromForm(table, form), id);
@@ -46,7 +46,7 @@ export async function saveUnitPriceInlineAction(form: FormData): Promise<InlineR
 /** "Back to standard" (own price on a standard row) or Delete (row only this unit has). */
 export async function removeUnitPriceInlineAction(form: FormData): Promise<InlineResult> {
   const table = String(form.get("table") ?? "");
-  if (!isPriceTable(table)) return { ok: false, error: "Unknown price list." };
+  if (!isVisiblePriceTable(table)) return { ok: false, error: "Unknown price list." };
   try {
     await deleteUnitRow(await actor(), String(form.get("id") ?? ""));
   } catch (error) {

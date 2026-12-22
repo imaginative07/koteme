@@ -1,4 +1,5 @@
 import { FOIL_ROW_TYPES } from "@/modules/pricing/finishing";
+import { isVisiblePriceTable } from "@/modules/price-masters/registry";
 import type { PriceLists } from "@/modules/pricing/types";
 
 const FOIL_ROWS = new Set(FOIL_ROW_TYPES.map((t) => t.toLowerCase()));
@@ -34,7 +35,7 @@ export type BuilderOptions = {
   specialEffects: { type: string; size: string }[];
   pouches: string[];
   pasting: { table: "pasting" | "box_pasting" | "paper_bag_pasting"; quality: string }[];
-  /** Paper bag rope types (paper_bag_rope), offered when pasting is Paper bag. */
+  /** Paper bag rope types (paper_bag_rope), offered when pasting is Paper bag. Empty while that list is hidden. */
   bagRopes: string[];
 };
 
@@ -97,6 +98,6 @@ export function builderOptions(lists: PriceLists): BuilderOptions {
       ...rows(lists, "box_pasting").map((r) => ({ table: "box_pasting" as const, quality: str(r.card_quality) })),
       ...rows(lists, "paper_bag_pasting").map((r) => ({ table: "paper_bag_pasting" as const, quality: str(r.card_quality) })),
     ],
-    bagRopes: uniq(rows(lists, "paper_bag_rope").map((r) => str(r.rope_type)), lc),
+    bagRopes: isVisiblePriceTable("paper_bag_rope") ? uniq(rows(lists, "paper_bag_rope").map((r) => str(r.rope_type)), lc) : [],
   };
 }

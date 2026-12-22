@@ -70,6 +70,19 @@ export function isPriceTable(value: string): value is PriceTableKey {
 }
 
 /**
+ * Lists switched off for now (owner 2026-12-22: paper bag rope). Hidden from the superadmin and unit price
+ * screens and not offered on new quotations; rows stay in the database and saved quotations still price.
+ * Remove a key here to bring its list back.
+ */
+const HIDDEN_PRICE_TABLES: readonly PriceTableKey[] = ["paper_bag_rope"];
+export const VISIBLE_PRICE_TABLE_KEYS = PRICE_TABLE_KEYS.filter((t) => !HIDDEN_PRICE_TABLES.includes(t));
+
+/** A known list that the price screens may open and save. */
+export function isVisiblePriceTable(value: string): value is PriceTableKey {
+  return isPriceTable(value) && !HIDDEN_PRICE_TABLES.includes(value);
+}
+
+/**
  * Plain-language meaning of the legacy code (flag) columns, traced in the old code
  * (finalise_script.php SelectPaperType, Estimate.php, product dropdown). Kept here because
  * registry.generated.ts is generated from the legacy schema.

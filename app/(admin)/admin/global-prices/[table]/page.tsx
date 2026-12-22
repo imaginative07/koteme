@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSuperadmin } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
-import { displayValue, getTable, isPriceTable, type PriceData } from "@/modules/price-masters/registry";
+import { displayValue, getTable, isVisiblePriceTable, type PriceData } from "@/modules/price-masters/registry";
 import { listGlobal } from "@/modules/price-masters/service";
 import { PriceEditor, type EditorRow } from "@/components/prices/price-editor";
 import { deleteGlobalPriceInlineAction, saveGlobalPriceInlineAction } from "../actions";
@@ -13,7 +13,7 @@ export default async function GlobalPriceTablePage({ params, searchParams }: Pro
   await requireSuperadmin();
   const { table } = await params;
   const flash = await searchParams;
-  if (!isPriceTable(table)) notFound();
+  if (!isVisiblePriceTable(table)) notFound();
   const def = getTable(table);
   const rows = await listGlobal(table);
   // How many units hold their own price for each row (shown before a delete).
