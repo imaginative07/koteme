@@ -13,11 +13,10 @@ import type { ItemQuote } from "@/modules/pricing/compute";
 import { CustomerPicker } from "./customer-picker";
 import { partKey, quotedTotal, quoteOf, type PartQuotes } from "@/modules/quotations/part-quotes";
 import { diffDraft } from "./draft-state";
-import { FinaliseDialog, type FinaliseAsk } from "./finalise-dialog";
 import { editRow, rowAmount, rowsAmount, toFormRow, toSavedRows, type ExtraRowForm } from "@/modules/quotations/extra-rows";
 import { totalsOf } from "@/modules/quotations/totals";
 import { missingFields } from "@/modules/pricing/missing";
-import { finaliseAction, finaliseCostAction, previewPartAction, quickAddCustomerAction, saveQuotationAction } from "../../../app/(app)/quotations/actions";
+import { finaliseAction, previewPartAction, quickAddCustomerAction, saveQuotationAction } from "../../../app/(app)/quotations/actions";
 
 type Spec = Record<string, unknown> & {
   product?: string;
@@ -661,9 +660,9 @@ export function QuoteBuilder(props: {
   customerLocked: boolean;
   /** Staff without customers.edit cannot add customers from here. */
   canAddCustomer?: boolean;
-  /** Without it the bar offers "Save draft" only. */
-  canFinalise: boolean;
-  /** Open with the missing fields outlined (after Finalise saved an incomplete new quotation). */
+  /** What finalising costs, shown in the bar; null = this user cannot finalise, so the bar offers "Save draft". */
+  finaliseCost: { cost: number; balance: number } | null;
+  /** Open with the missing fields outlined (after "Save draft" stored an incomplete new quotation). */
   showMissing?: boolean;
   /** Pre-selected customer for a new quotation (e.g. started from the customer's page). */
   defaultCustomerId?: string;
@@ -701,7 +700,8 @@ export function QuoteBuilder(props: {
   );
   /** The stored draft this form saves to; a new quotation gets one on its first save. */
   const [stored, setStored] = useState({ id: props.id, revision: props.revision, version: props.version });
-  const [ask, setAsk] = useState<FinaliseAsk | null>(null);
+  /** Finalised, and the page is on its way to the finalised view. */
+  const [done, setDone] = useState(false);
   /** Outline missing fields once the user has tried to price, save or finalise (not while they are still typing a new form). */
   const [checked, setChecked] = useState(!!props.showMissing);
   const showMissing = checked;
@@ -763,12 +763,22 @@ export function QuoteBuilder(props: {
       setQuotes((q) => ({ ...q, [partKey(i, j)]: { spec, quote: r.ok ? r.data! : r.error } }));
     });
   }
-  /** Saves the form; with `finalise`, then asks to confirm the credit cost. Nothing is spent before that confirmation. */
-  function save(finalise: boolean) {
+  /**
+   * Finalise: one click (owner decision 2026-12-23). With fields missing nothing is saved; otherwise the form is
+   * stored, because the server finalises the stored quotation. Staff who cannot finalise only save the draft.
+   */
+  function save() {
+    const shown = props.finaliseCost;
     setMessage(null);
     setChecked(true);
     const sent = snapshot;
     const stillMissing = missingList;
+    const showFields = () => setTimeout(() => document.querySelector("#missing-fields")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+    if (shown && stillMissing.length) {
+      setMessage({ kind: "warn", text: `Fill the required fields to finalise (${stillMissing.length} to go).` });
+      showFields();
+      return;
+    }
     start(async () => {
       const r = await saveQuotationAction(stored.id, { revision: stored.revision, version: stored.version }, {
         customerId,
@@ -778,45 +788,35 @@ export function QuoteBuilder(props: {
         extraRows: toSavedRows(extraRows),
       });
       if (!r.ok) return setMessage({ kind: "error", text: r.error });
-      const { id, revision, version, total: savedTotal, unpriced } = r.data!;
+      const { id, revision, version, unpriced } = r.data!;
       setStored({ id, revision, version });
       setSaved(sent);
       if (stillMissing.length) {
         setMessage({ kind: "warn", text: `Saved as draft. Fill the required fields before finalising (${stillMissing.length} to go).` });
         if (props.id) {
           router.refresh();
-          setTimeout(() => document.querySelector("#missing-fields")?.scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+          showFields();
         } else router.push(`/quotations/${id}?check=1`);
         return;
       }
-      if (!finalise) {
+      if (!shown) {
         setMessage({ kind: "ok", text: "Saved" });
         router.push(`/quotations/${id}`);
         router.refresh();
         return;
       }
       if (props.id) router.refresh(); // the page's other forms (Delete draft) need the new version
-      if (unpriced.length) return setMessage({ kind: "error", text: `Saved as draft, but it cannot be finalised yet. ${unpriced.slice(0, 3).join("; ")}` });
-      const c = await finaliseCostAction(id);
-      if (!c.ok) return setMessage({ kind: "error", text: `Saved as draft. ${c.error}` });
-      setAsk({ id, revision, version, total: savedTotal, ...c.data! });
-    });
-  }
-  function confirmFinalise() {
-    if (!ask) return;
-    start(async () => {
-      const r = await finaliseAction({ id: ask.id, revision: ask.revision, version: ask.version, confirmedCost: ask.cost });
-      setAsk(null);
-      if (!r.ok) return setMessage({ kind: "error", text: r.error });
-      router.push(`/quotations/${ask.id}`);
+      if (unpriced.length) return setMessage({ kind: "error", text: `Not finalised. ${unpriced.slice(0, 3).join("; ")}` });
+      // The server refuses if it now costs more than the bar showed.
+      const f = await finaliseAction({ id, revision, version, confirmedCost: shown.cost });
+      if (!f.ok) {
+        router.refresh(); // show today's cost and balance
+        return setMessage({ kind: "error", text: `Not finalised. ${f.error}` });
+      }
+      setDone(true);
+      router.push(`/quotations/${id}`);
       router.refresh();
     });
-  }
-  function cancelFinalise() {
-    setAsk(null);
-    setMessage({ kind: "ok", text: "Saved as draft" });
-    // A new quotation is a saved draft by now: continue on its own page.
-    if (!props.id && stored.id) router.push(`/quotations/${stored.id}`);
   }
   function addCustomer() {
     if (!newCustomer) return;
@@ -964,13 +964,7 @@ export function QuoteBuilder(props: {
       </div>
       <div className="sticky bottom-0 flex items-center justify-between gap-4 rounded-t-lg border border-neutral-200 bg-white px-4 py-3">
         <span className="text-sm text-neutral-600">
-          <span className="block">Total: <strong>{money(grandTotal)}</strong></span>
-          {/* The PDF is made from the saved draft, so a quotation never saved has none. */}
-          {stored.id && (
-            <a href={`/quotations/${stored.id}/pdf`} target="_blank" rel="noopener" className="my-1.5 inline-block rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm font-medium text-neutral-900 hover:bg-neutral-50">
-              {changes.length > 0 ? "Open PDF (last saved)" : "Open PDF"}
-            </a>
-          )}
+          Total: <strong>{money(grandTotal)}</strong>
           {/* For the printer only: the builder is never part of the PDF or the customer share link. */}
           <span className="mt-0.5 block text-xs text-neutral-500">Koteme can make mistakes. Please double-check important details before sending.</span>
         </span>
@@ -980,14 +974,18 @@ export function QuoteBuilder(props: {
           ) : (
             changes.length > 0 && <span className="text-xs font-medium text-amber-700" title={changes.join("\n")}>Unsaved changes</span>
           )}
-          {props.canFinalise ? (
-            <button type="button" disabled={pending} onClick={() => save(true)} className="rounded-md bg-green-700 px-4 py-2 text-white disabled:opacity-60">{pending ? "Saving…" : "Finalise"}</button>
+          {props.finaliseCost ? (
+            <div className="flex shrink-0 flex-col items-end gap-1">
+              <button type="button" disabled={pending || done} onClick={save} className="rounded-md bg-green-700 px-4 py-2 text-white disabled:opacity-60">{pending || done ? "Finalising…" : "Finalise"}</button>
+              <span className={`whitespace-nowrap text-xs ${props.finaliseCost.cost > props.finaliseCost.balance ? "text-red-700" : "text-neutral-500"}`}>
+                {props.finaliseCost.cost ? `Uses ${props.finaliseCost.cost} credit${props.finaliseCost.cost === 1 ? "" : "s"}` : "Free"} · you have {props.finaliseCost.balance}
+              </span>
+            </div>
           ) : (
-            <button type="button" disabled={pending} onClick={() => save(false)} className="whitespace-nowrap rounded-md bg-neutral-900 px-4 py-2 text-white disabled:opacity-60">{pending ? "Saving…" : "Save draft"}</button>
+            <button type="button" disabled={pending} onClick={save} className="whitespace-nowrap rounded-md bg-neutral-900 px-4 py-2 text-white disabled:opacity-60">{pending ? "Saving…" : "Save draft"}</button>
           )}
         </div>
       </div>
-      {ask && <FinaliseDialog ask={ask} pending={pending} onConfirm={confirmFinalise} onCancel={cancelFinalise} />}
     </div>
   );
 }

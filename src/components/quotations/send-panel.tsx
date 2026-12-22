@@ -28,12 +28,17 @@ export function SendPanel(props: { quotationId: string; number: string; customer
       setStatus(r.ok ? { kind: "ok", text: r.note } : { kind: "error", text: r.error });
     });
 
+  const openPdf = (
+    <a href={`/quotations/${props.quotationId}/pdf`} target="_blank" rel="noopener" className="rounded-md border border-green-700 bg-white px-4 py-2 text-sm font-medium text-green-800">Open PDF</a>
+  );
+
   return (
     <section id="send" className="mt-4 rounded-lg border border-green-200 bg-green-50/60 p-4">
       <h2 className="font-medium text-green-900">Quotation {props.number} is ready — send it to {props.customer ?? "the customer"}</h2>
       {message === null ? (
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" disabled={pending} onClick={prepare} className="rounded-md bg-green-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-60">{pending ? "Preparing…" : "Send on WhatsApp"}</button>
+          {openPdf}
           {props.autoAvailable && props.hasNumber && (
             <button type="button" disabled={pending} onClick={autoSend} className="rounded-md border border-green-700 bg-white px-4 py-2 text-sm text-green-800 disabled:opacity-60">Send automatically (PDF)</button>
           )}
@@ -46,6 +51,7 @@ export function SendPanel(props: { quotationId: string; number: string; customer
           </label>
           <div className="flex flex-wrap items-center gap-2">
             <a href={waLink(phone, message)} target="_blank" rel="noopener noreferrer" className="rounded-md bg-green-700 px-4 py-2 text-sm font-medium text-white">Open WhatsApp</a>
+            {openPdf}
             {props.autoAvailable && props.hasNumber && <button type="button" disabled={pending} onClick={autoSend} className="rounded-md border border-green-700 bg-white px-4 py-2 text-sm text-green-800 disabled:opacity-60">{pending ? "Sending…" : "Send automatically instead"}</button>}
             <button type="button" onClick={() => navigator.clipboard?.writeText(message)} className="text-sm underline">Copy message</button>
           </div>
