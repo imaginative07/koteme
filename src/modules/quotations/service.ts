@@ -33,7 +33,12 @@ export class QuotationError extends Error {
 const DAY = 24 * 60 * 60 * 1000;
 const CANCEL_WINDOW_MS = DAY;
 
-const partSchema = z.object({ label: z.string().trim().min(1).max(40), spec: z.unknown() });
+/** A real spec is under 2 KB; it is stored as sent (even when it cannot be priced), so its size must be limited. */
+const MAX_SPEC_CHARS = 20_000;
+const partSchema = z.object({
+  label: z.string().trim().min(1).max(40),
+  spec: z.unknown().refine((s) => (JSON.stringify(s) ?? "").length <= MAX_SPEC_CHARS, "This item has too much data"),
+});
 const itemSchema = z.object({ title: z.string().trim().min(1).max(120), parts: z.array(partSchema).min(1).max(3) });
 const draftInputSchema = z.object({
   customerId: z.string().min(1).nullable().optional(),

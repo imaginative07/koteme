@@ -25,7 +25,7 @@ async function setup(planFree: boolean) {
   const plan = planFree ? free : await prisma.plan.create({ data: { code: "pro", name: "Pro", priceInr: new Prisma.Decimal(1), periodDays: 365, creditsPerMonth: 150, maxStaff: 3 } });
   aId = (await prisma.organization.create({ data: { name: "Asha Offset", planId: plan.id, termsText: "TERMS-MARKER 50% advance" } })).id;
   bId = (await prisma.organization.create({ data: { name: "Other unit" } })).id;
-  const c = await prisma.customer.create({ data: { organizationId: aId, companyName: "Sharma Traders" } });
+  const c = await prisma.customer.create({ data: { organizationId: aId, companyName: "Sharma Traders", contactPerson: "Ayub", address: "Hyderabad", mobile: "+919812345678" } });
   const author = await prisma.user.create({ data: { name: "Ravi", email: "ravi@asha.test" } });
   qid = (await prisma.quotation.create({ data: { organizationId: aId, createdById: author.id, customerId: c.id, number: "Q-2026-00007", status: "FINALISED", finalisedAt: new Date(), subtotal: new Prisma.Decimal(7395.08), taxAmount: new Prisma.Decimal(0), total: new Prisma.Decimal(7395.08), itemsJson: doc } })).id;
 }
@@ -60,6 +60,9 @@ describe("plan branding", () => {
     expect(pro).toContain("TERMS-MARKER");
     expect(pro).not.toContain("Made with Koteme");
     expect(pro).toContain("Sharma Traders");
+    expect(pro).toContain("Hyderabad");
+    expect(pro).toContain("+919812345678");
+    expect(pro).not.toMatch(/Attn|Ayub/); // the contact person is not printed (owner rule)
     expect(pro).toContain("Quotation no.: Q-2026-00007");
     expect(pro).toContain("7,396.00"); // 7395.08 rounded up to the rupee
     expect(pro).toContain("Rupees Seven Thousand Three Hundred Ninety-Six Only");

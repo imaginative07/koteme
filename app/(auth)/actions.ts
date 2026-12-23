@@ -41,9 +41,7 @@ export async function signupAction(_: FormState, form: FormData): Promise<FormSt
 }
 
 export async function loginAction(_: FormState, form: FormData): Promise<FormState> {
-  if (!rateLimit(`login-ip:${await clientIp()}`, 30, 15 * 60 * 1000)) {
-    return { error: "Too many attempts. Try again in a few minutes." };
-  }
+  // Attempt limits are in the Credentials provider (login-limits.ts), so a direct post cannot skip them.
   try {
     await signIn("credentials", {
       email: field(form, "email"),

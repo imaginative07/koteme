@@ -67,6 +67,11 @@ describe("drafts", () => {
     expect((d.itemsJson as { extraRows: unknown[] }).extraRows).toHaveLength(2);
     await expect(createDraft(owner, { customerId, items: items(), extraRows: [{ description: " ", amount: 5 }] })).rejects.toThrow(/Describe/);
   });
+  it("refuses a part with an oversized spec (it would be stored as sent)", async () => {
+    const huge = [{ title: "Brochure", parts: [{ label: "Main", spec: { product: "x", junk: "y".repeat(25_000) } }] }];
+    await expect(createDraft(owner, { customerId, items: huge })).rejects.toThrow(/too much data/);
+    expect(await prisma.quotation.count()).toBe(0);
+  });
   it("keeps an unpriceable part as an error, and blocks finalising it", async () => {
     const bad = [{ title: "X", parts: [{ label: "Main", spec: { ...spec(), printing: { ...spec().printing, paper: { quality: "Nope", gsm: 300 } } } }] }];
     const q = await createDraft(owner, { customerId, items: bad });

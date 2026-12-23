@@ -1,5 +1,6 @@
 import { handleWebhook } from "@/modules/billing/service";
 import { razorpayFromEnv } from "@/modules/billing/razorpay";
+import { readCapped } from "@/lib/read-capped";
 
 /**
  * Razorpay webhook (events payment.captured / order.paid). The signature is checked over the RAW
@@ -9,10 +10,8 @@ import { razorpayFromEnv } from "@/modules/billing/razorpay";
 const MAX_BODY = 256 * 1024;
 
 export async function POST(request: Request) {
-  const len = Number(request.headers.get("content-length") ?? 0);
-  if (len > MAX_BODY) return new Response("Too large", { status: 413 });
-  const raw = await request.text();
-  if (raw.length > MAX_BODY) return new Response("Too large", { status: 413 });
+  const raw = await readCapped(request, MAX_BODY);
+  if (raw === null) return new Response("Too large", { status: 413 });
   const signature = request.headers.get("x-razorpay-signature") ?? "";
   try {
     const r = await handleWebhook(raw, signature, razorpayFromEnv());
