@@ -4,6 +4,7 @@ import { z } from "zod";
 import { prisma, type Tx } from "@/lib/db/prisma";
 import { normaliseEmail } from "@/lib/auth/email";
 import {
+  MAX_PASSWORD_LENGTH,
   MIN_PASSWORD_LENGTH,
   burnPasswordCheck,
   hashPassword,
@@ -26,7 +27,7 @@ export const signupSchema = z.object({
     .string()
     .trim()
     .regex(/^\+?[0-9 ]{8,16}$/, "Enter a valid phone number"),
-  password: z.string().min(MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters`).max(200),
+  password: z.string().min(MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters`).max(MAX_PASSWORD_LENGTH),
   unitName: z.string().trim().min(2, "Enter your business name").max(120),
   city: z.string().trim().max(60).optional().or(z.literal("")),
   state: z.string().trim().max(60).optional().or(z.literal("")),
@@ -243,6 +244,9 @@ export async function requestPasswordReset(emailInput: string): Promise<void> {
 export async function resetPassword(rawToken: string, newPassword: string): Promise<{ ok: boolean; error?: string }> {
   if (newPassword.length < MIN_PASSWORD_LENGTH) {
     return { ok: false, error: `Use at least ${MIN_PASSWORD_LENGTH} characters` };
+  }
+  if (newPassword.length > MAX_PASSWORD_LENGTH) {
+    return { ok: false, error: `Use at most ${MAX_PASSWORD_LENGTH} characters` };
   }
   const userId = await consumeToken("reset-password", rawToken);
   if (!userId) return { ok: false, error: "This link is invalid or has expired." };

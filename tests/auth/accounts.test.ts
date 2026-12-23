@@ -118,6 +118,8 @@ describe("password reset and session revocation", () => {
     await signUp(validSignup());
     const user = await prisma.user.findFirstOrThrow();
     const token = await createToken("reset-password", user.id);
+    // Too long (not checkable at login): refused, and the link still works.
+    expect((await resetPassword(token, "x".repeat(201))).ok).toBe(false);
     expect((await resetPassword(token, "brand new password")).ok).toBe(true);
     expect((await resetPassword(token, "another password1")).ok).toBe(false);
     const after = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });

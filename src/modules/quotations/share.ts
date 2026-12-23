@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "@/lib/db/prisma";
 import { tenantDb } from "@/lib/tenancy/tenant-db";
 import { toE164, type WhatsAppSender } from "@/lib/notify/whatsapp";
-import { WHATSAPP_DAILY_LIMIT } from "@/modules/jobs/notify";
+import { WHATSAPP_DAILY_LIMIT, platformDailyLimit } from "@/modules/jobs/notify";
 import { TX_OPTIONS } from "@/modules/billing/credits";
 import { quotationPdf } from "./document";
 import { MAX_MESSAGE } from "./wa-link";
@@ -29,7 +29,6 @@ export const SHARE_DAYS = 30;
 const MAX_ACTIVE_LINKS = 20;
 const PER_QUOTATION_DAILY = 3;
 const PER_RECIPIENT_DAILY = 5;
-const platformDailyLimit = () => Number(process.env.WHATSAPP_PLATFORM_DAILY_LIMIT ?? 1000);
 
 export class ShareError extends Error {
   constructor(message: string) {

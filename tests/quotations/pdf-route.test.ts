@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+import { HEAVY_LIMITS } from "@/lib/heavy-limits";
+import { resetRateLimits } from "@/lib/rate-limit";
 
 const state = { fail: null as Error | null };
-vi.mock("@/lib/auth/session", () => ({ requireTenantWith: async () => ({ db: {}, organization: { id: "org1" }, can: () => true }) }));
+vi.mock("@/lib/auth/session", () => ({ requireTenantWith: async () => ({ db: {}, organization: { id: "org1" }, user: { id: "u1" }, can: () => true }) }));
 vi.mock("@/modules/quotations/document", () => ({
   quotationPdf: async () => {
     if (state.fail) throw state.fail;
@@ -32,5 +34,13 @@ describe("GET /quotations/[id]/pdf", () => {
     expect(body).not.toContain("/home/u1");
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
+  });
+
+  it("limits how many PDFs one user can render", async () => {
+    state.fail = null;
+    resetRateLimits();
+    for (let i = 0; i < HEAVY_LIMITS.pdf; i++) expect((await call()).status).toBe(200);
+    expect((await call()).status).toBe(429);
+    resetRateLimits();
   });
 });

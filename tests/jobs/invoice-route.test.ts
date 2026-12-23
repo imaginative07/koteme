@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 const state = { can: { "jobs.view": true, "jobs.money": true } as Record<string, boolean>, result: "ok" as "ok" | "none" | "noamount" | "fail" };
-vi.mock("@/lib/auth/session", () => ({ requireTenantWith: async () => ({ db: {}, organization: { id: "org1" }, can: (k: string) => !!state.can[k] }) }));
+vi.mock("@/lib/auth/session", () => ({ requireTenantWith: async () => ({ db: {}, organization: { id: "org1" }, user: { id: "u1" }, can: (k: string) => !!state.can[k] }) }));
 vi.mock("@/modules/jobs/invoice", () => {
   class InvoiceError extends Error {}
   return {

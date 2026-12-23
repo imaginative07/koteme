@@ -4,6 +4,10 @@ import { toE164, type WhatsAppSender } from "@/lib/notify/whatsapp";
 
 /** Max WhatsApp messages a unit sends per day (protects the shared sending number from abuse). */
 export const WHATSAPP_DAILY_LIMIT = 300;
+/** Job-status messages to one number per day, counting every WhatsApp that number got from any unit. */
+export const STATUS_PER_RECIPIENT_DAILY = 10;
+/** Max automatic WhatsApp messages per day across ALL units. */
+export const platformDailyLimit = () => Number(process.env.WHATSAPP_PLATFORM_DAILY_LIMIT ?? 1000);
 
 const PHRASE: Record<WorkStatus, string> = {
   PENDING: "has been received and is pending",
@@ -38,9 +42,16 @@ export async function notifyJobStatus(sender: WhatsAppSender, p: { organizationI
   const to = toE164(job.customer.whatsapp) ?? toE164(job.customer.mobile);
   if (!to) return { sent: false, reason: "The customer has no valid WhatsApp or mobile number" };
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  if ((await prisma.messageLog.count({ where: { organizationId: p.organizationId, channel: "whatsapp", createdAt: { gt: since } } })) >= WHATSAPP_DAILY_LIMIT) {
-    return { sent: false, reason: "Daily WhatsApp limit reached" };
-  }
+  // Plain counts, no lock: messages sent at the same moment can pass a cap by a few.
+  const wa = { channel: "whatsapp", createdAt: { gt: since } };
+  const [perUnit, perRecipient, platform] = await Promise.all([
+    prisma.messageLog.count({ where: { ...wa, organizationId: p.organizationId } }),
+    prisma.messageLog.count({ where: { ...wa, recipient: to } }),
+    prisma.messageLog.count({ where: wa }),
+  ]);
+  if (perUnit >= WHATSAPP_DAILY_LIMIT) return { sent: false, reason: "Daily WhatsApp limit reached" };
+  if (perRecipient >= STATUS_PER_RECIPIENT_DAILY) return { sent: false, reason: "This number has received enough WhatsApp messages today" };
+  if (platform >= platformDailyLimit()) return { sent: false, reason: "Automatic WhatsApp is busy today" };
   const body = statusMessage({ name: job.customer.contactPerson || job.customer.companyName, job: job.title, unit: org.name, status: p.status, unitPhone: org.phone });
   const r = await sender.send(to, body);
   await prisma.messageLog.create({

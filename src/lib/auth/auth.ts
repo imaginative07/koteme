@@ -3,7 +3,8 @@ import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import { resolveGoogleSignIn } from "@/modules/accounts/google";
 import { authenticateWithPassword } from "@/modules/accounts/accounts";
-import { rateLimit } from "@/lib/rate-limit";
+import { ipFromHeaders } from "@/lib/client-ip";
+import { MAX_LOGIN_EMAIL, MAX_LOGIN_PASSWORD, loginAllowed } from "@/lib/auth/login-limits";
 import { normaliseEmail } from "@/lib/auth/email";
 import { LONG_SESSION_SECONDS, encodeSession, isRemembered, rememberFlag } from "@/lib/auth/session-length";
 
@@ -28,11 +29,12 @@ export const authConfig: NextAuthConfig = {
   providers: [
     Credentials({
       credentials: { email: {}, password: {}, remember: {} },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         const email = typeof credentials?.email === "string" ? credentials.email : "";
         const password = typeof credentials?.password === "string" ? credentials.password : "";
         if (!email || !password) return null;
-        if (!rateLimit(`login:${normaliseEmail(email)}`, 10, 15 * 60 * 1000)) throw new TooManyAttempts();
+        if (email.length > MAX_LOGIN_EMAIL || password.length > MAX_LOGIN_PASSWORD) return null;
+        if (!loginAllowed(normaliseEmail(email), ipFromHeaders(request?.headers ?? new Headers()))) throw new TooManyAttempts();
         const result = await authenticateWithPassword(email, password);
         if (!result.ok) {
           if (result.reason === "unverified") throw new UnverifiedEmail();

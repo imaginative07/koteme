@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireTenant, requireTenantWith } from "@/lib/auth/session";
+import { HEAVY_MESSAGE, allowHeavy } from "@/lib/heavy-limits";
 import { computeItem, type ItemQuote } from "@/modules/pricing/compute";
 import { listsForOrg } from "@/modules/pricing/lists";
 import { PricingError } from "@/modules/pricing/types";
@@ -32,6 +33,7 @@ function fail(error: unknown): { ok: false; error: string } {
 export async function previewPartAction(spec: unknown): Promise<Result<ItemQuote>> {
   const t = await requireTenantWith();
   if (!t.can("quotations.edit")) return { ok: false, error: "You do not have permission to create or edit quotations." };
+  if (!allowHeavy("preview", t.user.id)) return { ok: false, error: HEAVY_MESSAGE };
   const a = { organizationId: t.organization.id };
   try {
     return { ok: true, data: computeItem(await listsForOrg(a.organizationId), spec) };
@@ -45,6 +47,7 @@ type SavedDraft = { id: string; revision: number; version: number; total: number
 
 export async function saveQuotationAction(id: string | null, expected: { revision: number; version: number }, input: unknown): Promise<Result<SavedDraft>> {
   const a = await actor();
+  if (!allowHeavy("save", a.userId)) return { ok: false, error: HEAVY_MESSAGE };
   try {
     const exp = z.object({ revision: z.number().int().min(1), version: z.number().int().min(1) }).parse(expected);
     const q = id ? await saveDraft(a, id, exp, input) : await createDraft(a, input);
@@ -84,6 +87,7 @@ async function run(form: FormData, fn: (a: Actor, id: string, e: Lifecycle) => P
 /** Finalises the saved draft; refused if it changed since or costs more than `confirmedCost`, the cost shown in the form. */
 export async function finaliseAction(input: { id: string; revision: number; version: number; confirmedCost: number }): Promise<Result> {
   const a = await actor();
+  if (!allowHeavy("save", a.userId)) return { ok: false, error: HEAVY_MESSAGE };
   try {
     // confirmedCost has no default here: a missing value must not pass as "confirmed free".
     const p = lifecycle.extend({ confirmedCost: z.number().int().min(0) }).parse(input);
@@ -101,7 +105,10 @@ export async function cancelAction(form: FormData) {
   await run(form, cancel);
 }
 export async function duplicateAction(form: FormData) {
-  await run(form, (a, id) => duplicate(a, id));
+  await run(form, (a, id) => {
+    if (!allowHeavy("save", a.userId)) throw new QuotationError(HEAVY_MESSAGE);
+    return duplicate(a, id);
+  });
 }
 export async function deleteDraftAction(form: FormData) {
   const p = parseLifecycle(form);
@@ -144,6 +151,7 @@ export async function emailQuotationAction(form: FormData) {
   const p = sendSchema.safeParse({ id: form.get("id"), to: form.get("to") });
   const id = String(form.get("id") ?? "");
   if (!p.success) redirect(`/quotations/${id}?error=${encodeURIComponent(p.error.issues[0]?.message ?? "Invalid email")}`);
+  if (!allowHeavy("pdf", user.id)) redirect(`/quotations/${id}?error=${encodeURIComponent(HEAVY_MESSAGE)}`);
   const r = await quotationPdf(db, organization.id, p.data.id);
   if (!r) redirect("/quotations");
   if (r.quotation.status !== "FINALISED") redirect(`/quotations/${id}?error=${encodeURIComponent("Only a finalised quotation can be emailed.")}`);
