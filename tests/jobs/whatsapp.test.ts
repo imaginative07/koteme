@@ -1,10 +1,10 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db/prisma";
 import { tenantDb } from "@/lib/tenancy/tenant-db";
 import { toE164, type WhatsAppSender } from "@/lib/notify/whatsapp";
 import { createCustomer } from "@/modules/customers/service";
 import { createJob, setWorkStatus } from "@/modules/jobs/service";
-import { notifyJobStatus, statusMessage } from "@/modules/jobs/notify";
+import { STATUS_PER_RECIPIENT_DAILY, WHATSAPP_DAILY_LIMIT, notifyJobStatus, statusMessage } from "@/modules/jobs/notify";
 import { resetDb } from "../helpers";
 
 function fake(configured = true, fail = false) {
@@ -55,6 +55,25 @@ describe("WhatsApp on job status change", () => {
     await prisma.customer.updateMany({ data: { mobile: null } });
     expect(await notifyJobStatus(sender, { organizationId: orgId, jobId, status: "ONGOING" })).toMatchObject({ sent: false, reason: /no valid/ });
     expect(await notifyJobStatus(sender, { organizationId: "other", jobId, status: "ONGOING" })).toMatchObject({ sent: false, reason: /not found/ });
+  });
+  it("stops at the per-number, per-unit and platform daily caps, counting other units' messages to that number", async () => {
+    const { sender, sent } = fake();
+    const send = () => notifyJobStatus(sender, { organizationId: orgId, jobId, status: "ONGOING" });
+    const other = (await prisma.organization.create({ data: { name: "Other" } })).id;
+    const log = (organizationId: string, recipient: string, count: number) =>
+      prisma.messageLog.createMany({ data: Array.from({ length: count }, () => ({ organizationId, channel: "whatsapp", recipient, status: "SENT" })) });
+
+    await log(other, "+919876543210", STATUS_PER_RECIPIENT_DAILY);
+    expect(await send()).toMatchObject({ sent: false, reason: /enough/ });
+    await prisma.messageLog.deleteMany();
+    await log(orgId, "+919000000000", WHATSAPP_DAILY_LIMIT);
+    expect(await send()).toMatchObject({ sent: false, reason: /Daily/ });
+    await prisma.messageLog.deleteMany();
+    await log(other, "+919000000000", 5);
+    vi.stubEnv("WHATSAPP_PLATFORM_DAILY_LIMIT", "5");
+    expect(await send()).toMatchObject({ sent: false, reason: /busy/ });
+    vi.unstubAllEnvs();
+    expect(sent).toEqual([]);
   });
   it("only a real change counts as a change", async () => {
     const db = tenantDb(orgId);
