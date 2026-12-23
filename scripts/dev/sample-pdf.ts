@@ -13,7 +13,7 @@ async function main() {
     unit: { name: org.name, address: org.address, city: org.city, state: org.state, gstin: org.gstin, phone: org.phone, altPhone: org.altPhone, termsText: org.termsText },
     showBranding: true,
     logo: logo ? Buffer.from(logo.data) : null,
-    customer: { companyName: "Sample Customer", contactPerson: "Contact", mobile: "9000000000" },
+    customer: { companyName: "Sample Customer", mobile: "9000000000" },
     quotation: { number: "Q-2026-00001", status: "FINALISED", revision: 1, date: new Date(), subtotal: 10500, tax: 1890, total: 12390, doc: { version: 1, gstPercent: 18, items: [{ title: "Brochure", total: 10500, parts: [{ label: "Main", spec, result, error: null, price: 10500 }] }] } },
   });
   writeFileSync(process.argv[3], pdf);

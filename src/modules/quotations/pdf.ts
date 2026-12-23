@@ -14,7 +14,7 @@ export type PdfInput = {
   showBranding: boolean; // false on Free
   logo?: Buffer | null; // printed only when showBranding
   quotation: { number: string | null; status: string; revision: number; date: Date; preparedBy?: string | null; subtotal: number; tax: number; total: number; doc: QuotationDoc };
-  customer: { companyName: string; contactPerson?: string | null; mobile?: string | null; email?: string | null; address?: string | null } | null;
+  customer: { companyName: string; mobile?: string | null; email?: string | null; address?: string | null } | null;
 };
 
 export const rs = (n: number) => `Rs. ${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -234,7 +234,7 @@ export function renderQuotationPdf(input: PdfInput, opts: Opts = {}): Promise<Bu
     const nameStyle: Style = { size: 11, bold: true };
     const nameLines = wrap(customer?.companyName ?? "No customer chosen yet", inner, nameStyle);
     const contact = customer
-      ? [customer.contactPerson && `Attn: ${customer.contactPerson}`, customer.address, [customer.mobile, customer.email].filter(Boolean).join(" | ")].filter(Boolean).join("\n")
+      ? [customer.address, [customer.mobile, customer.email].filter(Boolean).join(" | ")].filter(Boolean).join("\n")
       : "";
     const contactLines = contact ? wrap(contact, inner, body) : [];
     const details: [string, string][] = [
