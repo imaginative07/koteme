@@ -511,7 +511,7 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
             <Pick value={String(opt("coating")?.type)} options={[...new Set(o.coating.map((c) => c.type))]} onChange={(v) => set({ coating: { ...opt("coating"), type: v } })} />
             <Sides value={!!opt("coating")?.bothSides} onChange={(b) => set({ coating: { ...opt("coating"), bothSides: b } })} />
           </Toggle>
-          <Toggle label="Special effect / UV" field="specialEffect" on={!!opt("specialEffect")} onToggle={() => toggle("specialEffect", { type: o.specialEffects[0]?.type, bothSides: false })}>
+          <Toggle label="UV print" field="specialEffect" on={!!opt("specialEffect")} onToggle={() => toggle("specialEffect", { type: o.specialEffects[0]?.type, bothSides: false })}>
             <Pick value={String(opt("specialEffect")?.type)} options={[...new Set(o.specialEffects.map((c) => c.type))]} onChange={(v) => set({ specialEffect: { ...opt("specialEffect"), type: v } })} />
             <Sides value={!!opt("specialEffect")?.bothSides} onChange={(b) => set({ specialEffect: { ...opt("specialEffect"), bothSides: b } })} />
           </Toggle>

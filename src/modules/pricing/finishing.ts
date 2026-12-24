@@ -105,7 +105,7 @@ function effectPrice(row: PriceRow, input: { bothSides: boolean; on: PrintedOn }
 export const FOIL_TYPES = ["Regular", "Digital"] as const;
 export type FoilType = (typeof FOIL_TYPES)[number];
 export const GOLD_FOIL = "Gold Foil";
-/** Special-effect row types that belong to Foiling, not to the "Special effect / UV" dropdown. */
+/** Special-effect row types that belong to Foiling, not to the "UV print" dropdown. */
 export const FOIL_ROW_TYPES = [GOLD_FOIL, ...FOIL_TYPES.map((t) => `${t} Foil`)];
 export function goldFoil(lists: PriceLists, input: { type?: FoilType; bothSides: boolean; on: PrintedOn }) {
   const size = printedSize(input.on);
