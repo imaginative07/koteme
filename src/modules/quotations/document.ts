@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db/prisma";
 import type { TenantDb } from "@/lib/tenancy/tenant-db";
 import { renderQuotationPdf, type PdfInput } from "./pdf";
 import { getLogo } from "@/modules/settings/logo";
+import { quotationFile } from "./name";
 import type { QuotationDoc } from "./service";
 
 /** Builds the PDF for one of the unit's quotations (tenant-scoped). Returns null if not found. */
@@ -30,6 +31,6 @@ export async function quotationPdf(db: TenantDb, organizationId: string, id: str
     customer: q.customer,
   };
   const pdf = await renderQuotationPdf(input, opts);
-  const file = `${(q.number ?? "draft-quotation").replace(/[^A-Za-z0-9-]/g, "")}.pdf`;
+  const file = quotationFile(q);
   return { pdf, file, quotation: q, unitName: org.name };
 }

@@ -22,9 +22,12 @@ trusted. `listsForOrg` = the unit's effective PriceItem rows converted to engine
 are saved as drafts with the error shown; a quotation can only be finalised when every part prices.
 
 ## Status machine
-`DRAFT(rev 1)` —finalise→ `FINALISED(rev 1)` —edit→ `DRAFT(rev 2)` —finalise→ `FINALISED(rev 2)` …
+`DRAFT(rev 1)` —finalise→ `FINALISED(rev 1)` —revise→ `FINALISED(rev 2)` —revise→ `FINALISED(rev 3)` …
 `FINALISED` —cancel (≤ 24 h after that revision's finalise)→ `CANCELLED` (refund of that revision's charge).
-- Editing a FINALISED quotation sets `status = DRAFT`, `revision + 1` (number kept).
+- Changed 2026-12-24 (owner): editing a FINALISED quotation stores nothing until Finalise; `revise()` then
+  prices, charges and replaces the content as `revision + 1` in one transaction (number kept, previous
+  content not kept). Needs `quotations.edit` and `quotations.finalise`. Revision drafts opened before this
+  change still finalise normally. Shown everywhere as `Q-2026-00001 Rev 2` (`quotationName`).
 - A revision cannot change the customer → "Duplicate as new" (new draft, new number on finalise).
 - Drafts are free to edit any number of times; deleting is only allowed for never-finalised drafts.
 
@@ -54,7 +57,7 @@ that takes the org id from the session.
 `/quotations` list (number, customer, total, status, revision, date); `/quotations/new` and
 `/quotations/<id>`: items → parts → spec form (product, qty, pages, size, printing, finishing, extras,
 service), live server price preview, "Save draft", "Finalise (costs N credit)" showing the exact
-cost and balance before confirming; "Edit (creates revision)", "Cancel", "Duplicate as new".
+cost and balance before confirming; "Edit", "Cancel", "Duplicate as new".
 
 ## Changes after design review (2026-11-30, all adopted)
 1. **CANCELLED is final.** No edit after cancel; only "Duplicate as new" (fresh draft, full charge).

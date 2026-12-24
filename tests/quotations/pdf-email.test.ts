@@ -119,7 +119,7 @@ describe("new layout", () => {
   };
   it("totals the printed rows with GST, and prints the extra rows' typed price", async () => {
     const { seen, pages } = await render({ gstPercent: 18, extraRows: [{ description: "Labels", quantity: 1000, amount: 125 }, { description: "Delivery", amount: 250 }] });
-    expect(seen).toEqual(expect.arrayContaining(["0.125", "125.00", "250.00", "375.00", "GST (18%)", "67.50", "442.50", "Quotation no.: Q-1 (revision 2)", "Date: 23 Dec 2026"]));
+    expect(seen).toEqual(expect.arrayContaining(["0.125", "125.00", "250.00", "375.00", "GST (18%)", "67.50", "442.50", "Quotation no.: Q-1 Rev 2", "Date: 23 Dec 2026"]));
     expect(pages).toBe(1);
   });
   it("puts the signatures under the totals instead of alone on a new page", async () => {

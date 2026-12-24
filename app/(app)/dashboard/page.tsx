@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireTenantWith } from "@/lib/auth/session";
 import { Suspense } from "react";
+import { quotationName } from "@/modules/quotations/name";
 import { InventoryPanel } from "./inventory-panel";
 
 const money = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
@@ -122,7 +123,7 @@ export default async function DashboardPage() {
                   <Link href={`/quotations/${q.id}`} className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-neutral-50">
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">{q.customer?.companyName ?? "No customer yet"}</span>
-                      <span className="text-xs text-neutral-500">{q.number ?? "Draft"} · {day(q.createdAt)}</span>
+                      <span className="text-xs text-neutral-500">{quotationName(q)} · {day(q.createdAt)}</span>
                     </span>
                     <span className="flex shrink-0 items-center gap-2">
                       <span className="text-sm tabular-nums">{money(num(q.total))}</span>

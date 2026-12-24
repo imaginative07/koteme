@@ -9,7 +9,7 @@
  */
 export const PERMISSIONS = {
   "quotations.view": "See quotations",
-  "quotations.edit": "Create and edit quotations (drafts, duplicate, revise)",
+  "quotations.edit": "Create and edit quotations (editing a finalised one also needs Finalise)",
   "quotations.finalise": "Finalise quotations (uses the unit's credits)",
   "quotations.cancel": "Cancel finalised quotations",
   "quotations.send": "Send quotations (email, WhatsApp, share links)",

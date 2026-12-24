@@ -5,6 +5,7 @@ import { toE164, type WhatsAppSender } from "@/lib/notify/whatsapp";
 import { WHATSAPP_DAILY_LIMIT, platformDailyLimit } from "@/modules/jobs/notify";
 import { TX_OPTIONS } from "@/modules/billing/credits";
 import { quotationPdf } from "./document";
+import { quotationName } from "./name";
 import { MAX_MESSAGE } from "./wa-link";
 
 export { MAX_MESSAGE, waLink } from "./wa-link";
@@ -19,7 +20,7 @@ export { MAX_MESSAGE, waLink } from "./wa-link";
  * - Random 32-byte token in the URL only; the database keeps its sha256. Looked up by hash ONLY, then
  *   everything is read through tenantDb(share.organizationId) — never an id from the URL.
  * - Valid while: not switched off, not expired (30 days), the unit is active (not suspended/spam), and the
- *   quotation is FINALISED at the SAME revision the link was made for. A revision in progress or a newer
+ *   quotation is FINALISED at the SAME revision the link was made for. An older draft revision or a newer
  *   finalised revision shows "updated — ask the unit" (never silently new prices).
  * - The shared number is protected: automatic sends only go to the customer's saved number, with DB-counted
  *   limits per quotation, per recipient, per unit and platform-wide.
@@ -83,7 +84,7 @@ export async function createShareLink(actor: ShareActor, quotationId: string, no
   }, TX_OPTIONS);
   const url = shareUrl(token);
   const phone = toE164(q.customer?.whatsapp) ?? toE164(q.customer?.mobile);
-  const message = defaultMessage({ customer: q.customer?.contactPerson || q.customer?.companyName || null, number: q.number!, unit: org.name, total: Number(q.total), url, unitPhone: org.phone });
+  const message = defaultMessage({ customer: q.customer?.contactPerson || q.customer?.companyName || null, number: quotationName(q), unit: org.name, total: Number(q.total), url, unitPhone: org.phone });
   return { token, url, message, phone };
 }
 
@@ -119,7 +120,7 @@ export async function resolveShare(token: string, now = new Date()) {
   if (!q) return { state: "not-found" as ShareState };
   if (q.status === "CANCELLED") return { state: "cancelled" as ShareState, unit };
   if (q.status !== "FINALISED" || q.revision !== share.revision) return { state: "updated" as ShareState, unit };
-  return { state: "ok" as ShareState, unit, share: { id: share.id, organizationId: share.organizationId, expiresAt: share.expiresAt }, quotation: { id: q.id, number: q.number!, total: Number(q.total), date: q.finalisedAt } };
+  return { state: "ok" as ShareState, unit, share: { id: share.id, organizationId: share.organizationId, expiresAt: share.expiresAt }, quotation: { id: q.id, number: quotationName(q), total: Number(q.total), date: q.finalisedAt } };
 }
 
 /** Link previews (WhatsApp/Facebook) and other bots do not count as views. */
@@ -197,7 +198,7 @@ export async function sendQuotationAutomatically(sender: WhatsAppSender, actor: 
   try {
     const draft = messageInput.trim();
     const url = (draft && (await reusableLink(actor, quotationId, q.revision, draft, now))) || (await createShareLink(actor, quotationId, now)).url;
-    const fallbackText = defaultMessage({ customer: q.customer?.contactPerson || q.customer?.companyName || null, number: q.number!, unit: org.name, total: Number(q.total), url, unitPhone: org.phone });
+    const fallbackText = defaultMessage({ customer: q.customer?.contactPerson || q.customer?.companyName || null, number: quotationName(q), unit: org.name, total: Number(q.total), url, unitPhone: org.phone });
     const text = withLink(draft || fallbackText, url);
 
     if (sender.sendDocument) {

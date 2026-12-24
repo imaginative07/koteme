@@ -5,8 +5,9 @@ import { listsForOrg } from "@/modules/pricing/lists";
 import { builderOptions } from "@/modules/quotations/options";
 import { unitPrice } from "@/modules/quotations/extra-rows";
 import { previewFinalise, type QuotationDoc } from "@/modules/quotations/service";
+import { quotationName } from "@/modules/quotations/name";
 import { QuoteBuilder } from "@/components/quotations/builder";
-import { cancelAction, deleteDraftAction, duplicateAction, emailQuotationAction, reviseAction } from "../actions";
+import { cancelAction, deleteDraftAction, duplicateAction, emailQuotationAction } from "../actions";
 import { autoSendAction, prepareWhatsAppAction, revokeShareAction } from "../share-actions";
 import { SendPanel } from "@/components/quotations/send-panel";
 import { listShareLinks } from "@/modules/quotations/share";
@@ -19,9 +20,9 @@ function withinCancelWindow(finalisedAt: Date | null): boolean {
 
 const money = (n: number) => `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-export default async function QuotationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; sent?: string; check?: string }> }) {
+export default async function QuotationPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; sent?: string; check?: string; edit?: string }> }) {
   const { id } = await params;
-  const { error, sent, check } = await searchParams;
+  const { error, sent, check, edit } = await searchParams;
   const { db, organization, role, user, permissions, can } = await requirePermission("quotations.view");
   const q = await db.quotation.findFirst({ where: { id }, include: { customer: { select: { companyName: true, email: true, contactPerson: true, whatsapp: true, mobile: true } } } });
   if (!q) notFound();
@@ -36,30 +37,40 @@ export default async function QuotationPage({ params, searchParams }: { params: 
   const canCancel = q.status === "FINALISED" && can("quotations.cancel") && withinCancelWindow(q.finalisedAt);
   const canEdit = can("quotations.edit");
   const canSend = can("quotations.send");
-  const showSend = q.status === "FINALISED" && !!q.number && canSend;
+  // Editing a finalised quotation: only the form knows about the changes until Finalise replaces this version.
+  const canRevise = q.status === "FINALISED" && canEdit && can("quotations.finalise");
+  const revising = canRevise && edit === "1";
+  const showSend = q.status === "FINALISED" && !!q.number && canSend && !revising;
 
   return (
     <main>
       <Link href="/quotations" className="text-sm underline">← Quotations</Link>
       <div className="mt-2 flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-semibold">{q.number ?? "Draft quotation"}</h1>
-        <span className="rounded bg-neutral-100 px-2 py-0.5 text-xs">{q.status.toLowerCase()} · revision {q.revision}</span>
+        <h1 className="text-2xl font-semibold">{q.number ? quotationName(q) : "Draft quotation"}</h1>
+        <span className="rounded bg-neutral-100 px-2 py-0.5 text-xs">{revising ? "editing" : q.status.toLowerCase()}</span>
         <span className="text-sm text-neutral-600">{q.customer?.companyName ?? "No customer yet"}</span>
       </div>
       {error && <p role="alert" className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {sent && <p role="status" className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">Quotation emailed.</p>}
       {/* The send panel has its own Open PDF button; a draft being edited has none. */}
-      {!showSend && (q.status !== "DRAFT" || !canEdit) && (
+      {!showSend && !revising && (q.status !== "DRAFT" || !canEdit) && (
         <p className="mt-3">
           {/* PDF route handler: plain link (new tab, no client navigation) is intended */}
           <a href={`/quotations/${q.id}/pdf`} target="_blank" rel="noopener" className="inline-block rounded-md border bg-white px-4 py-2 text-sm font-medium">Open PDF</a>
         </p>
       )}
 
+      {revising && (
+        <p className="mt-4 rounded-md bg-neutral-100 px-3 py-2 text-sm text-neutral-700">
+          Nothing changes until you press Finalise. It then replaces this version as Rev {q.revision + 1}, and links already sent stop showing the quotation, so send the new one.{" "}
+          <Link href={`/quotations/${q.id}`} className="underline">Stop editing</Link>
+        </p>
+      )}
+
       {showSend && (
         <SendPanel
           quotationId={q.id}
-          number={q.number!}
+          number={quotationName(q)}
           customer={q.customer?.contactPerson || q.customer?.companyName || null}
           hasNumber={!!(toE164(q.customer?.whatsapp) ?? toE164(q.customer?.mobile))}
           autoAvailable={ultraMsgFromEnv().configured()}
@@ -67,20 +78,21 @@ export default async function QuotationPage({ params, searchParams }: { params: 
           auto={autoSendAction}
         />
       )}
-      {q.status !== "DRAFT" && canSend && <ShareLinks quotationId={q.id} organizationId={organization.id} userId={user.id} />}
+      {q.status !== "DRAFT" && !revising && canSend && <ShareLinks quotationId={q.id} organizationId={organization.id} userId={user.id} />}
 
       {q.status === "DRAFT" && !canEdit ? (
         <p className="mt-6 rounded-md bg-neutral-100 px-3 py-2 text-sm text-neutral-700">This quotation is a draft. You do not have permission to edit quotations.</p>
-      ) : q.status === "DRAFT" ? (
+      ) : q.status === "DRAFT" || revising ? (
         <>
           <div className="mt-6">
             <QuoteBuilder
               id={q.id}
+              revising={revising}
               revision={q.revision}
               version={q.version}
               options={builderOptions(await listsForOrg(organization.id))}
               customers={await db.customer.findMany({ where: { deletedAt: null }, select: { id: true, companyName: true }, orderBy: { companyName: "asc" } })}
-              customerLocked={!!q.firstFinalisedAt}
+              customerLocked={revising || !!q.firstFinalisedAt}
               canAddCustomer={can("customers.edit")}
               finaliseCost={can("quotations.finalise") ? await previewFinalise({ userId: user.id, organizationId: organization.id, role, permissions }, q.id) : null}
               showMissing={check === "1"}
@@ -94,14 +106,14 @@ export default async function QuotationPage({ params, searchParams }: { params: 
               }}
             />
           </div>
-          {!q.firstFinalisedAt && canEdit && (
+          {!revising && !q.firstFinalisedAt && canEdit && (
             <form action={deleteDraftAction} className="mt-6">{hidden}<button className="text-sm text-red-700 underline">Delete draft</button></form>
           )}
         </>
       ) : (
         <>
           <div className="mt-4 flex flex-wrap gap-3">
-            {q.status === "FINALISED" && canEdit && <form action={reviseAction}>{hidden}<button className="rounded-md border px-3 py-1.5 text-sm">Edit (new revision)</button></form>}
+            {canRevise && <Link href={`/quotations/${q.id}?edit=1`} className="rounded-md border px-3 py-1.5 text-sm">Edit</Link>}
             {canEdit && <form action={duplicateAction}>{hidden}<button className="rounded-md border px-3 py-1.5 text-sm">Duplicate as new</button></form>}
             {q.status === "FINALISED" && can("jobs.edit") && <Link href={`/jobs/new?quotationId=${q.id}`} className="rounded-md border px-3 py-1.5 text-sm">Create job</Link>}
             {q.status === "FINALISED" && canSend && (
@@ -177,7 +189,7 @@ async function ShareLinks({ quotationId, organizationId, userId }: { quotationId
         {links.map((l) => (
           <li key={l.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
             <span>
-              Sent {d(l.createdAt)} · revision {l.revision} · {l.views} view{l.views === 1 ? "" : "s"}{l.lastViewedAt ? ` (last ${d(l.lastViewedAt)})` : ""} ·{" "}
+              Sent {d(l.createdAt)} · Rev {l.revision} · {l.views} view{l.views === 1 ? "" : "s"}{l.lastViewedAt ? ` (last ${d(l.lastViewedAt)})` : ""} ·{" "}
               {l.active ? <span className="text-green-700">works until {d(l.expiresAt)}</span> : <span className="text-neutral-500">off</span>}
             </span>
             {l.active && (
