@@ -27,7 +27,7 @@ const LABELS: Record<string, string> = {
   "printing.item": "Print on",
   "lamination.type": "Lamination type",
   "coating.type": "Coating type",
-  "specialEffect.type": "Special effect type",
+  "specialEffect.type": "UV print type",
   "binding.type": "Binding type",
   "binding.size": "Binding size",
   "pouch.type": "Pouch type",

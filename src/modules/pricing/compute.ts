@@ -154,7 +154,7 @@ export function computeItem(lists: PriceLists, input: unknown): ItemQuote {
       }).price);
   }
   if (spec.coating) add("coating", `Coating (${spec.coating.type})`, coating(lists, { ...spec.coating, on }).price);
-  if (spec.specialEffect) add("special-effect", `Special effect (${spec.specialEffect.type})`, specialEffect(lists, { ...spec.specialEffect, on }).price);
+  if (spec.specialEffect) add("special-effect", `UV print (${spec.specialEffect.type})`, specialEffect(lists, { ...spec.specialEffect, on }).price);
   if (spec.goldFoil) add("gold-foil", `Foiling (${spec.goldFoil.type})`, goldFoil(lists, { type: spec.goldFoil.type, bothSides: spec.goldFoil.bothSides, on }).price);
   if (spec.creasingLines) add("creasing", `Creasing / half cutting (${spec.creasingLines} line(s))`, creasing(lists, { lines: spec.creasingLines, quantity: qty }).price);
   if (spec.plotter) {

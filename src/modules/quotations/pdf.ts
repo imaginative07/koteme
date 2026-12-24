@@ -49,7 +49,7 @@ export function specLines(spec: unknown): string[] {
   const x = (k: string) => s[k] as Extra | undefined;
   if (x("lamination")) out.push(`Lamination: ${x("lamination")!.type}${x("lamination")!.kind ? `, ${x("lamination")!.kind}` : ""}, ${sides(x("lamination")!.bothSides)}`);
   if (x("coating")) out.push(`Coating: ${x("coating")!.type}, ${sides(x("coating")!.bothSides)}`);
-  if (x("specialEffect")) out.push(`Special effect: ${x("specialEffect")!.type}, ${sides(x("specialEffect")!.bothSides)}`);
+  if (x("specialEffect")) out.push(`UV print: ${x("specialEffect")!.type}, ${sides(x("specialEffect")!.bothSides)}`);
   if (x("goldFoil")) out.push(`Foiling: ${x("goldFoil")!.type ?? "Regular"}, ${sides(x("goldFoil")!.bothSides)}`);
   if (x("binding")) out.push(`Binding: ${x("binding")!.type} (${x("binding")!.size})`);
   if (x("punching")) out.push(`Punching: ${x("punching")!.size}${x("punching")!.halfCut ? ", half cut" : ""}`);
