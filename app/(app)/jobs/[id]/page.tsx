@@ -5,6 +5,7 @@ import { JobForm } from "@/components/customers/job-form";
 import { JobStatusSelect } from "@/components/customers/job-status-select";
 import { RecordPayment } from "@/components/customers/record-payment";
 import { PAYMENT_METHOD_LABEL } from "@/modules/jobs/service";
+import { quotationName } from "@/modules/quotations/name";
 import { deleteJobAction, saveJobAction } from "../actions";
 import { JobMaterials } from "./materials";
 
@@ -27,7 +28,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   const [customers, payments, quotation] = await Promise.all([
     db.customer.findMany({ where: { OR: [{ deletedAt: null }, { id: j.customerId }] }, select: { id: true, companyName: true }, orderBy: { companyName: "asc" } }),
     seeMoney ? db.jobPayment.findMany({ where: { jobId: j.id }, orderBy: { receivedAt: "desc" } }) : [],
-    j.quotationId && can("quotations.view") ? db.quotation.findFirst({ where: { id: j.quotationId }, select: { id: true, number: true, total: true } }) : null,
+    j.quotationId && can("quotations.view") ? db.quotation.findFirst({ where: { id: j.quotationId }, select: { id: true, number: true, revision: true, total: true } }) : null,
   ]);
   const amount = j.amount === null ? null : Number(j.amount);
   const paid = Number(j.paid ?? 0);
@@ -89,7 +90,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
             <div><dt className="text-neutral-500">Order date</dt><dd className="font-medium">{date(j.orderDate)}</dd></div>
             <div><dt className="text-neutral-500">Delivery</dt><dd className={`font-medium ${late ? "text-red-700" : ""}`}>{date(j.deliveryDate)}{late ? " · late" : ""}</dd></div>
             {quotation && (
-              <div className="col-span-2 sm:col-span-3"><dt className="text-neutral-500">From quotation</dt><dd><Link href={`/quotations/${quotation.id}`} className="font-medium hover:underline">{quotation.number ?? "Draft"}</Link>{seeMoney ? ` · ${money(Number(quotation.total))}` : ""}</dd></div>
+              <div className="col-span-2 sm:col-span-3"><dt className="text-neutral-500">From quotation</dt><dd><Link href={`/quotations/${quotation.id}`} className="font-medium hover:underline">{quotationName(quotation)}</Link>{seeMoney ? ` · ${money(Number(quotation.total))}` : ""}</dd></div>
             )}
           </dl>
           <h3 className="mt-5 text-sm text-neutral-500">Description</h3>

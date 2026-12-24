@@ -1,3 +1,4 @@
+import { quotationName } from "./name";
 import PDFDocument from "pdfkit";
 import { registerFonts, type Script } from "@/modules/pdf/fonts";
 import { amountInWords } from "./amount-in-words";
@@ -238,7 +239,7 @@ export function renderQuotationPdf(input: PdfInput, opts: Opts = {}): Promise<Bu
       : "";
     const contactLines = contact ? wrap(contact, inner, body) : [];
     const details: [string, string][] = [
-      ["Quotation no.", q.number ? `${q.number}${q.revision > 1 ? ` (revision ${q.revision})` : ""}` : "Draft"],
+      ["Quotation no.", quotationName(q)],
       ["Date", q.date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })],
     ];
     if (q.preparedBy) details.push(["Prepared by", q.preparedBy]);

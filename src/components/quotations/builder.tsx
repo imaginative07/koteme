@@ -16,7 +16,7 @@ import { diffDraft } from "./draft-state";
 import { editRow, rowAmount, rowsAmount, toFormRow, toSavedRows, type ExtraRowForm } from "@/modules/quotations/extra-rows";
 import { totalsOf } from "@/modules/quotations/totals";
 import { missingFields } from "@/modules/pricing/missing";
-import { finaliseAction, previewPartAction, quickAddCustomerAction, saveQuotationAction } from "../../../app/(app)/quotations/actions";
+import { finaliseAction, previewPartAction, quickAddCustomerAction, reviseAction, saveQuotationAction } from "../../../app/(app)/quotations/actions";
 
 type Spec = Record<string, unknown> & {
   product?: string;
@@ -653,6 +653,8 @@ function Sides({ value, onChange }: { value: boolean; onChange: (b: boolean) => 
 
 export function QuoteBuilder(props: {
   id: string | null;
+  /** Editing a finalised quotation: nothing is stored until Finalise replaces it as the next revision. */
+  revising?: boolean;
   revision: number;
   version: number;
   options: BuilderOptions;
@@ -779,14 +781,24 @@ export function QuoteBuilder(props: {
       showFields();
       return;
     }
-    start(async () => {
-      const r = await saveQuotationAction(stored.id, { revision: stored.revision, version: stored.version }, {
-        customerId,
-        items,
-        notes: notes || undefined,
-        gstPercent: gst ? Number(gst) : undefined,
-        extraRows: toSavedRows(extraRows),
+    const input = { customerId, items, notes: notes || undefined, gstPercent: gst ? Number(gst) : undefined, extraRows: toSavedRows(extraRows) };
+    if (props.revising && props.id && shown) {
+      // The version this form was opened with, not a refreshed one: someone else's newer edit must not be overwritten.
+      const target = { id: props.id, revision: stored.revision, version: stored.version, confirmedCost: shown.cost };
+      start(async () => {
+        const r = await reviseAction(target, input);
+        if (!r.ok) {
+          router.refresh(); // show today's cost and balance
+          return setMessage({ kind: "error", text: `Not finalised. ${r.error}` });
+        }
+        setDone(true);
+        router.push(`/quotations/${target.id}`);
+        router.refresh();
       });
+      return;
+    }
+    start(async () => {
+      const r = await saveQuotationAction(stored.id, { revision: stored.revision, version: stored.version }, input);
       if (!r.ok) return setMessage({ kind: "error", text: r.error });
       const { id, revision, version, unpriced } = r.data!;
       setStored({ id, revision, version });

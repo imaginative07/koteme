@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requirePermission } from "@/lib/auth/session";
 import { JobForm } from "@/components/customers/job-form";
 import { saveJobAction } from "../actions";
+import { quotationName } from "@/modules/quotations/name";
 
 /** ?customerId= pre-selects a customer; ?quotationId= links a finalised quotation and pre-fills the amount. */
 export default async function NewJobPage({ searchParams }: { searchParams: Promise<{ customerId?: string; quotationId?: string }> }) {
@@ -13,7 +14,7 @@ export default async function NewJobPage({ searchParams }: { searchParams: Promi
   return (
     <main className="max-w-2xl">
       <Link href="/jobs" className="text-sm underline">← Job works</Link>
-      <h1 className="mt-2 mb-6 text-2xl font-semibold">New job{q?.number ? ` from ${q.number}` : ""}</h1>
+      <h1 className="mt-2 mb-6 text-2xl font-semibold">New job{q?.number ? ` from ${quotationName(q)}` : ""}</h1>
       <div className="rounded-lg border border-neutral-200 bg-white p-6">
         <JobForm
           action={saveJobAction}

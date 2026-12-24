@@ -10,7 +10,9 @@ import { CreditError, PERIOD_DAYS, TX_OPTIONS, debit, ensureCurrentPeriod, getCr
 
 /**
  * Quotation lifecycle (docs/architecture/14-quotations-credits.md, design-reviewed):
- * DRAFT → finalise (charge) → FINALISED → edit → DRAFT(rev+1) → finalise (revision rule) → …
+ * DRAFT → finalise (charge) → FINALISED → revise (rev+1, revision rule) → FINALISED → …
+ * One row per quotation: a revision replaces the previous content. Nothing changes until it is finalised.
+ * (Drafts with a number exist: revisions opened before 2026-12-24. They finalise by the same rule.)
  * FINALISED → cancel (owner, ≤ 24 h, refund) → CANCELLED (final; only "duplicate as new").
  * Every write locks Organization (when credits move) then the Quotation row, and checks the status +
  * revision the user saw. Prices are always recomputed on the server.
@@ -266,73 +268,99 @@ async function costAndBalance(actor: Pick<Actor, "organizationId">, q: Parameter
   return { ...rule, balance: monthly + org.bonusCredits };
 }
 
-/** `confirmedCost` = the cost the user saw; finalising is refused if the rule now charges more. */
+/**
+ * The one place a quotation becomes FINALISED: prices `doc` with the current price lists (every part must
+ * price), charges the credit rule and stores the result as `revision`. The caller holds the Organization and
+ * Quotation locks and has checked the state. `confirmedCost` = the cost the user saw; refused if it is now more.
+ */
+async function completeFinalise(tx: Tx, actor: Actor, lockedOrg: Awaited<ReturnType<typeof lockOrganization>>, q: LockedQuotation, doc: QuotationDoc, lists: PriceLists, revision: number, confirmedCost: number) {
+  if (!q.customerId) throw new QuotationError("Choose a customer before finalising.");
+  await assertCustomer(tx, actor.organizationId, q.customerId);
+
+  const { doc: repriced, subtotal, complete } = priceItems(
+    lists,
+    doc.items.map((i) => ({ title: i.title, parts: i.parts.map((p) => ({ label: p.label, spec: p.spec })) })),
+  );
+  if (!complete) {
+    const bad = repriced.items.flatMap((i) => i.parts.filter((p) => p.error).map((p) => `${i.title} › ${p.label}: ${p.error}`));
+    throw new QuotationError(`Some items cannot be priced. Fix them before finalising. ${bad.slice(0, 3).join("; ")}`.trim());
+  }
+  if (doc.notes) repriced.notes = doc.notes;
+  if (doc.gstPercent) repriced.gstPercent = doc.gstPercent;
+  if (doc.legacyTotal) repriced.legacyTotal = doc.legacyTotal;
+  if (doc.extraRows?.length) repriced.extraRows = doc.extraRows;
+  const t = totalsOf(Math.round((subtotal + extraRowsTotal(repriced.extraRows)) * 100) / 100, repriced.gstPercent);
+
+  const org = await ensureCurrentPeriod(tx, lockedOrg);
+  const rule = finaliseCost(q, await getCreditSettings(tx));
+  if (rule.cost > confirmedCost) {
+    throw new QuotationError(`The cost changed to ${rule.cost} credit(s) (${rule.why}). Review and confirm again.`);
+  }
+  await debit(tx, org, { cost: rule.cost, reason: rule.reason, quotationId: q.id, revision, userId: actor.userId, note: rule.why });
+
+  const now = new Date();
+  let number = q.number;
+  if (!number) {
+    const seq = org.quotationSeq + 1;
+    await tx.organization.update({ where: { id: org.id }, data: { quotationSeq: seq } });
+    number = `Q-${now.getFullYear()}-${String(seq).padStart(5, "0")}`;
+  }
+  return tx.quotation.update({
+    where: { id: q.id },
+    data: {
+      status: "FINALISED",
+      number,
+      revision,
+      finalisedAt: now,
+      firstFinalisedAt: rule.legacyFree ? now : (q.firstFinalisedAt ?? now),
+      freeRevisionsUsed: rule.legacyFree ? 0 : rule.usesFreeRevision ? q.freeRevisionsUsed + 1 : q.freeRevisionsUsed,
+      legacyFreeRevisionUsed: rule.legacyFree ? true : undefined,
+      subtotal: decimal(t.subtotal),
+      taxAmount: decimal(t.tax),
+      total: decimal(t.total),
+      itemsJson: repriced as unknown as Prisma.InputJsonValue,
+      version: { increment: 1 },
+    },
+  });
+}
+
+/** Finalises a saved draft. */
 export async function finalise(actor: Actor, id: string, expected: Expected & { confirmedCost: number }) {
   needPerm(actor, "quotations.finalise", "You do not have permission to finalise quotations.");
   const lists = await listsForOrg(actor.organizationId);
   return prisma.$transaction(async (tx) => {
-    let org = await lockOrganization(tx, actor.organizationId);
+    const org = await lockOrganization(tx, actor.organizationId);
     const q = await lockQuotation(tx, actor, id);
     expectState(q, "DRAFT", expected);
-    if (!q.customerId) throw new QuotationError("Choose a customer before finalising.");
-    await assertCustomer(tx, actor.organizationId, q.customerId);
-
-    // Re-price at finalise time with the current price lists; every part must price.
-    const doc = q.itemsJson as QuotationDoc;
-    const { doc: repriced, subtotal, complete } = priceItems(
-      lists,
-      doc.items.map((i) => ({ title: i.title, parts: i.parts.map((p) => ({ label: p.label, spec: p.spec })) })),
-    );
-    if (!complete) {
-      const bad = repriced.items.flatMap((i) => i.parts.filter((p) => p.error).map((p) => `${i.title} › ${p.label}: ${p.error}`));
-      throw new QuotationError(`Some items cannot be priced. Fix them before finalising. ${bad.slice(0, 3).join("; ")}`.trim());
-    }
-    if (doc.notes) repriced.notes = doc.notes;
-    if (doc.gstPercent) repriced.gstPercent = doc.gstPercent;
-    if (doc.legacyTotal) repriced.legacyTotal = doc.legacyTotal;
-    if (doc.extraRows?.length) repriced.extraRows = doc.extraRows;
-    const t = totalsOf(Math.round((subtotal + extraRowsTotal(repriced.extraRows)) * 100) / 100, repriced.gstPercent);
-
-    org = await ensureCurrentPeriod(tx, org);
-    const rule = finaliseCost(q, await getCreditSettings(tx));
-    if (rule.cost > expected.confirmedCost) {
-      throw new QuotationError(`The cost changed to ${rule.cost} credit(s) (${rule.why}). Review and confirm again.`);
-    }
-    await debit(tx, org, { cost: rule.cost, reason: rule.reason, quotationId: q.id, revision: q.revision, userId: actor.userId, note: rule.why });
-
-    const now = new Date();
-    let number = q.number;
-    if (!number) {
-      const seq = org.quotationSeq + 1;
-      await tx.organization.update({ where: { id: org.id }, data: { quotationSeq: seq } });
-      number = `Q-${now.getFullYear()}-${String(seq).padStart(5, "0")}`;
-    }
-    return tx.quotation.update({
-      where: { id: q.id },
-      data: {
-        status: "FINALISED",
-        number,
-        finalisedAt: now,
-        firstFinalisedAt: rule.legacyFree ? now : (q.firstFinalisedAt ?? now),
-        freeRevisionsUsed: rule.legacyFree ? 0 : rule.usesFreeRevision ? q.freeRevisionsUsed + 1 : q.freeRevisionsUsed,
-        legacyFreeRevisionUsed: rule.legacyFree ? true : undefined,
-        subtotal: decimal(t.subtotal),
-        taxAmount: decimal(t.tax),
-        total: decimal(t.total),
-        itemsJson: repriced as unknown as Prisma.InputJsonValue,
-        version: { increment: 1 },
-      },
-    });
+    return completeFinalise(tx, actor, org, q, q.itemsJson as QuotationDoc, lists, q.revision, expected.confirmedCost);
   }, TX_OPTIONS);
 }
 
-/** Opens a new revision of a finalised quotation (free to edit; the revision rule applies on finalise). */
-export async function startRevision(actor: Actor, id: string, expected: Expected) {
+/**
+ * Replaces a FINALISED quotation with the edited form as the next revision, in one step: until this succeeds
+ * the finalised version (and the customer's link to it) stays as it was. Same number, same customer.
+ */
+export async function revise(actor: Actor, id: string, expected: Expected & { confirmedCost: number }, input: unknown) {
   needPerm(actor, "quotations.edit", "You do not have permission to create or edit quotations.");
+  needPerm(actor, "quotations.finalise", "You do not have permission to finalise quotations.");
+  const data = parseDraft(input);
+  const lists = await listsForOrg(actor.organizationId);
   return prisma.$transaction(async (tx) => {
+    const org = await lockOrganization(tx, actor.organizationId);
     const q = await lockQuotation(tx, actor, id);
     expectState(q, "FINALISED", expected);
-    return tx.quotation.update({ where: { id }, data: { status: "DRAFT", revision: q.revision + 1, version: { increment: 1 } } });
+    if ((data.customerId ?? null) !== q.customerId) {
+      throw new QuotationError("A finalised quotation's customer cannot change. Use “Duplicate as new”.");
+    }
+    const doc: QuotationDoc = {
+      version: 1,
+      items: data.items.map((i) => ({ title: i.title, total: null, parts: i.parts.map((p) => ({ label: p.label, spec: p.spec, result: null, error: null })) })),
+      notes: data.notes,
+      gstPercent: data.gstPercent,
+      extraRows: data.extraRows,
+      legacyTotal: (q.itemsJson as QuotationDoc | null)?.legacyTotal,
+    };
+    return completeFinalise(tx, actor, org, q, doc, lists, q.revision + 1, expected.confirmedCost);
   }, TX_OPTIONS);
 }
 

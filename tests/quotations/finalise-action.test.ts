@@ -10,7 +10,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth/session", () => ({
   requireTenant: async () => ({ user: { id: "u1" }, organization: { id: session.organizationId }, role: session.role, permissions: session.permissions }),
 }));
-import { finaliseAction, saveQuotationAction } from "../../app/(app)/quotations/actions";
+import { finaliseAction, reviseAction, saveQuotationAction } from "../../app/(app)/quotations/actions";
 
 const SUPER = { userId: "s", platformRole: "SUPERADMIN" as const };
 const items = (quality = "Art paper") => [{ title: "Brochure", parts: [{ label: "Main", spec: {
@@ -81,6 +81,17 @@ describe("Finalise from the form: one click saves, then finalises at the cost sh
     Object.assign(session, { organizationId: otherId, role: "OWNER", permissions: null });
     expect((await finaliseAction(confirm)).ok).toBe(false);
     expect([await status(d.id), await credits()]).toEqual(["DRAFT", 20]);
+  });
+  it("an edit replaces the finalised quotation in one call, only at the cost shown", async () => {
+    const d = await save();
+    await finaliseAction({ id: d.id, revision: d.revision, version: d.version, confirmedCost: 4 });
+    const seen = { id: d.id, revision: 1, version: d.version + 1 };
+    const input = { customerId, items: items() }; // GST removed
+    expect((await reviseAction(seen as never, input)).ok).toBe(false); // no confirmed cost
+    expect(await reviseAction({ ...seen, confirmedCost: 0 }, input)).toEqual({ ok: true });
+    const q = await prisma.quotation.findUniqueOrThrow({ where: { id: d.id } });
+    expect([q.status, q.revision, Number(q.total), await credits()]).toEqual(["FINALISED", 2, 7396, 16]);
+    expect((await reviseAction({ ...seen, confirmedCost: 9 }, input)).ok).toBe(false); // the same click twice
   });
   it("names the parts the server could not price", async () => {
     expect((await save("Nope")).unpriced[0]).toMatch(/^Brochure › Main: No price/);

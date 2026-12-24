@@ -8,6 +8,7 @@ import { adjustCreditsAction, grantPlanAction } from "../../billing/actions";
 import { ownerLinkAction, removeBusinessAction, restoreBusinessAction, updateBusinessAction, verifyUserAction } from "../actions";
 import { OwnerLinkButton, RemoveBusiness } from "@/components/admin/business-forms";
 import { isRemoved, removalPhrase } from "@/modules/admin/businesses";
+import { quotationName } from "@/modules/quotations/name";
 
 const money = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
 const date = (d: Date | null) => (d ? d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—");
@@ -30,7 +31,7 @@ export default async function AdminUnitPage({ params, searchParams }: { params: 
     prisma.job.count({ where: { organizationId: id, deletedAt: null, workStatus: { in: ["PENDING", "ONGOING"] } } }),
     prisma.job.aggregate({ where: { organizationId: id, deletedAt: null }, _sum: { paid: true, balance: true }, _count: true }),
     prisma.customer.count({ where: { organizationId: id, deletedAt: null } }),
-    prisma.quotation.findMany({ where: { organizationId: id }, orderBy: { createdAt: "desc" }, take: 5, select: { number: true, status: true, total: true, createdAt: true } }),
+    prisma.quotation.findMany({ where: { organizationId: id }, orderBy: { createdAt: "desc" }, take: 5, select: { number: true, revision: true, status: true, total: true, createdAt: true } }),
     prisma.plan.findMany({ where: { isFree: false, active: true }, orderBy: { sortOrder: "asc" }, select: { id: true, name: true, periodDays: true } }),
   ]);
   const removed = isRemoved(o);
@@ -126,7 +127,7 @@ export default async function AdminUnitPage({ params, searchParams }: { params: 
           <h2 className="font-medium">Latest quotations</h2>
           <ul className="mt-2 divide-y divide-neutral-100 text-sm">
             {recentQuotes.map((q, i) => (
-              <li key={i} className="flex justify-between gap-3 py-2"><span>{q.number ?? "Draft"} · {date(q.createdAt)}</span><span className="text-neutral-600">{money(Number(q.total))} · {q.status.toLowerCase()}</span></li>
+              <li key={i} className="flex justify-between gap-3 py-2"><span>{quotationName(q)} · {date(q.createdAt)}</span><span className="text-neutral-600">{money(Number(q.total))} · {q.status.toLowerCase()}</span></li>
             ))}
             {recentQuotes.length === 0 && <li className="py-2 text-neutral-500">None yet.</li>}
           </ul>
