@@ -9,9 +9,6 @@ const size3 = z.enum(["Small", "Medium", "Large"]);
 const customSheet = z.object({ width: z.number().positive().max(200), height: z.number().positive().max(200), unit: z.enum(["inch", "cm"]) });
 export type CustomSheet = z.infer<typeof customSheet>;
 
-/** Finishings priced by press / digital sheet size, so they cannot be used when the printing type is None. */
-export const NEEDS_PRINTING = ["binding", "coating", "specialEffect", "goldFoil"] as const;
-
 export const itemSpecSchema = z
   .object({
     product: z.string().trim().min(1),
@@ -45,7 +42,7 @@ export const itemSpecSchema = z
           .object({ sheetSize: z.string().trim().min(1), customSheet: customSheet.optional(), quality: z.string().trim().min(1), gsm: z.number().positive() })
           .optional(),
       }),
-      /** No printing (owner 2026-12-25): paper and finishing only, on a parent sheet like offset. */
+      /** No printing (owner 2026-12-25): paper and finishing only; finishing is priced on the whole parent sheet. */
       z.object({
         kind: z.literal("none"),
         sheetSize: z.string().trim().min(1),
@@ -84,9 +81,6 @@ export const itemSpecSchema = z
   .superRefine((v, ctx) => {
     if (v.printing.kind === "offset" && !v.printing.metpet && !v.printing.colors) {
       ctx.addIssue({ code: "custom", path: ["printing", "colors"], message: "Choose the number of printing colours" });
-    }
-    if (v.printing.kind === "none") {
-      for (const key of NEEDS_PRINTING) if (v[key]) ctx.addIssue({ code: "custom", path: [key], message: "needs a printing type" });
     }
   });
 

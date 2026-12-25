@@ -16,6 +16,8 @@ export type BindingInput = {
   /** Offset: total press sheets; digital: digital sheets. */
   printedSheets: number;
   offset?: { parentSheetSize: string; pressSize: string };
+  /** Printing type None: the uncut paper sheet, exact size in inches (the same numbers the sheet count uses). */
+  wholeSheet?: { width: number; height: number };
   itemSize: { standard: string } | { width: number; height: number; unit: "mm" | "inch" };
 };
 
@@ -34,7 +36,14 @@ export function binding(lists: PriceLists, input: BindingInput) {
 
   let piecesPerPrintedSheet = 1;
   let ups: number | null = null;
-  if (input.printing !== "digital" && input.offset) {
+  if (input.wholeSheet) {
+    if ("standard" in input.itemSize) piecesPerPrintedSheet = ups = standardUps(input.itemSize.standard);
+    else {
+      const { width, height, unit } = input.itemSize;
+      const perInch = unit === "mm" ? MM_PER_INCH : 1;
+      piecesPerPrintedSheet = piecesPerSheet(input.wholeSheet.width, input.wholeSheet.height, width / perInch, height / perInch);
+    }
+  } else if (input.printing !== "digital" && input.offset) {
     const [mw, mh] = parseSize(input.offset.parentSheetSize);
     const [ow, oh] = parseSize(input.offset.pressSize);
     const pressPerParent = piecesPerSheet(mw, mh, ow, oh, true);
