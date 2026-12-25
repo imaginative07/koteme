@@ -79,6 +79,8 @@ describe("Printing type None", () => {
   const offset = { ...base, printing: { kind: "offset", sheetSize: "23X36", paper, pressSize: "18X23", colors: 4, sides: "one", samePrinting: true } };
   const finishing = { lamination: { type: "Matt Lamination", bothSides: true }, creasingLines: 1, punching: { size: "Small" }, grinding: true };
 
+  const line = (q: ReturnType<typeof computeItem>, key: string) => q.lines.find((l) => l.key === key)?.amount;
+
   it("costs the same as offset without the printing line", () => {
     const n = computeItem(lists, { ...none, ...finishing });
     const o = computeItem(lists, { ...offset, ...finishing });
@@ -91,13 +93,47 @@ describe("Printing type None", () => {
     expect(computeItem(lists, { ...noPaper, creasingLines: 1 }).lines.map((l) => l.key)).toEqual(["creasing"]);
     expect(() => computeItem(lists, noPaper)).toThrow(/Nothing to price/);
   });
-  it.each([
-    ["coating", { type: "Texture Coating", bothSides: false }, "Coating"],
-    ["specialEffect", { type: "Spot UV", bothSides: false }, "UV print"],
-    ["goldFoil", { type: "Regular", bothSides: false }, "Foiling"],
-    ["binding", { type: "Center Pin", size: "small" }, "Binding"],
-  ])("refuses %s, which is priced by print size", (key, value, label) => {
-    expect(() => computeItem(lists, { ...none, [key]: value })).toThrow(`Fix: ${label} (needs a printing type)`);
+  it("prices binding, coating, UV print and foiling on the whole paper sheet", () => {
+    const finished = {
+      pagesInItem: 8,
+      coating: { type: "Aqua Varnish", bothSides: false },
+      specialEffect: { type: "Spot UV", bothSides: false },
+      goldFoil: { type: "Regular", bothSides: false },
+      binding: { type: "Perfect binding", size: "small" },
+    };
+    const amounts = (spec: object) => Object.fromEntries(computeItem(lists, { ...spec, ...finished }).lines.map((l) => [l.key, l.amount]));
+    expect(amounts(none)).toMatchObject({ binding: 4060, coating: 4500, "special-effect": 3000, "gold-foil": 3000 });
+    expect(amounts({ ...none, quantity: 20_000 })).toMatchObject({ binding: 71200, coating: 41400, "special-effect": 59616, "gold-foil": 59616 });
+    // Binding does not depend on the press size here, so it matches offset.
+    expect(amounts(none).binding).toBe(amounts(offset).binding);
+  });
+  it("prices binding on the exact typed sheet, not its rounded label", () => {
+    const bind = (customSheet: object, itemSize: object) =>
+      line(computeItem(lists, { ...base, pagesInItem: 16, itemSize, printing: { kind: "none", sheetSize: "custom", customSheet }, binding: { type: "Perfect binding", size: "small" } }), "binding");
+    const mm = (width: number, height: number) => ({ kind: "custom", width, height, unit: "mm" });
+    // 20x30 cm holds one 200x300 mm item: 16 pages = 8 forms; its label (7.87X11.81) would hold none.
+    expect(bind({ width: 20, height: 30, unit: "cm" }, mm(200, 300))).toBe(4480);
+    // 70x100 cm holds four 350x500 mm items: 2 forms (the label would hold two).
+    expect(bind({ width: 70, height: 100, unit: "cm" }, mm(350, 500))).toBe(4120);
+    // A long sheet is still one sheet: same price as 20x30 for a 1/8 item.
+    const eighth = { kind: "standard", value: "1/8" };
+    expect(bind({ width: 20, height: 40, unit: "inch" }, eighth)).toBe(4060);
+    expect(bind({ width: 20, height: 30, unit: "inch" }, eighth)).toBe(4060);
+  });
+  it("counts sheets, not pieces, for a custom item size, and doubles for both sides", () => {
+    const custom = { ...none, quantity: 20_000, itemSize: { kind: "custom", width: 100, height: 150, unit: "mm" } };
+    const coat = (bothSides: boolean) => computeItem(lists, { ...custom, coating: { type: "Aqua Varnish", bothSides } });
+    const one = coat(false);
+    const row = lists.coating_prices!.find((r) => r.data.coating_type === "Aqua Varnish" && r.data.size === "23X36")!.data;
+    const expected = (sides: number) => {
+      const impressions = one.sheets.count * sides;
+      return impressions <= 1000 ? Number(row.min_price) : Math.max(Number(row.min_price), Math.ceil((23 * 36 * Number(row.price_per_inch) * impressions) / 100));
+    };
+    expect(line(one, "coating")).toBe(expected(1));
+    expect(line(coat(true), "coating")).toBe(expected(2));
+  });
+  it("says so when the paper sheet has no price for a finishing", () => {
+    expect(() => computeItem(lists, { ...base, printing: { kind: "none", sheetSize: "22X28" }, coating: { type: "Aqua Varnish", bothSides: false } })).toThrow('No price found for coating "Aqua Varnish" on 22X28');
   });
 });
 

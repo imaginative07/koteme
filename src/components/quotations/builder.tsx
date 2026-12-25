@@ -16,7 +16,6 @@ import { diffDraft } from "./draft-state";
 import { editRow, rowAmount, rowsAmount, toFormRow, toSavedRows, type ExtraRowForm } from "@/modules/quotations/extra-rows";
 import { totalsOf } from "@/modules/quotations/totals";
 import { missingFields } from "@/modules/pricing/missing";
-import { NEEDS_PRINTING } from "@/modules/pricing/spec";
 import { finaliseAction, previewPartAction, quickAddCustomerAction, reviseAction, saveQuotationAction } from "../../../app/(app)/quotations/actions";
 
 type Spec = Record<string, unknown> & {
@@ -98,7 +97,7 @@ function withPaper(pr: Record<string, unknown>, p: Paper): Record<string, unknow
  * Keeps dependent fields valid after any change. Order (owner 2026-12-01): paper quality → GSM → sheet
  * size; each choice narrows the next. Pages only for products with pages (and "same / different
  * printing" only then); special-paper GSM and sheet must be priced; press size / digital item must
- * exist; binding needs more than one page; printing type None drops the finishings priced by print size.
+ * exist; binding needs more than one page.
  */
 function normalize(spec: Spec, o: BuilderOptions): Spec {
   const s: Spec = { ...spec };
@@ -140,9 +139,7 @@ function normalize(spec: Spec, o: BuilderOptions): Spec {
     if (dig.length && !dig.some((d) => d.size === pr.sheetSize)) pr.sheetSize = dig[0].size;
     const items = dig.find((d) => d.size === pr.sheetSize)?.items ?? [];
     if (items.length && !items.includes(String(pr.item))) pr.item = items[0];
-  } else if (pr.kind === "none") {
-    for (const key of NEEDS_PRINTING) s[key] = undefined;
-  } else {
+  } else if (pr.kind !== "none") {
     const presses = pr.metpet ? o.metpetSizes : o.pressSizes.map((p) => p.size);
     if (presses.length && !presses.includes(String(pr.pressSize))) pr.pressSize = presses[0];
     if (!pr.metpet && !PRINT_COLOURS.includes(Number(pr.colors))) pr.colors = 4;
@@ -190,7 +187,7 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
   const hasType = (list: string[], type: string) => list.some((t) => lc(t) === lc(type));
   const thermalTypes = [...o.lamination, ...o.thermalLamination.filter((t) => !hasType(o.lamination, t))];
   const foilType = String(opt("goldFoil")?.type ?? "Regular");
-  const foilSize = String((pr.kind === "digital" ? pr.sheetSize : pr.pressSize) ?? "");
+  const foilSize = String((pr.kind === "digital" || pr.kind === "none" ? pr.sheetSize : pr.pressSize) ?? "");
   const pricedAt = (list: { type: string; size: string }[], type: string) => list.some((x) => lc(x.type) === lc(type) && lc(x.size) === lc(foilSize));
   const foilUsesSpotUv = !!opt("goldFoil") && !pricedAt(o.foiling, foilType) && pricedAt(o.specialEffects, "Spot UV");
   const prod = productOf(o, spec.product);
@@ -215,7 +212,6 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
   const estimate = sheet && view.quality ? paperEstimate(o, sheet.size, special, view.quality, view.gsm, sheet.sheets, custom ? customSheetInches(custom) : undefined) : null;
   const digital = pr.kind === "digital";
   const noPrinting = pr.kind === "none";
-  const needsPrinting = noPrinting ? { disabled: true, hint: "Choose a printing type first." } : {};
   const dig = digitalChoices(o, basics);
   const plotter = opt("plotter") as { size?: string; material?: string } | undefined;
   const cuts = plotterChoices(o, basics);
@@ -507,22 +503,22 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
           <Toggle
             label="Binding"
             on={!!opt("binding")}
-            disabled={(spec.pagesInItem ?? 1) <= 1 || noPrinting}
-            hint={(spec.pagesInItem ?? 1) <= 1 ? (prod?.hasPages === false ? "Not available for this product." : "Enter the number of pages first.") : needsPrinting.hint}
+            disabled={(spec.pagesInItem ?? 1) <= 1}
+            hint={(spec.pagesInItem ?? 1) <= 1 ? (prod?.hasPages === false ? "Not available for this product." : "Enter the number of pages first.") : undefined}
             onToggle={() => toggle("binding", { type: o.binding[0], size: "small" })}
           >
             <Pick value={String(opt("binding")?.type)} options={o.binding} onChange={(v) => set({ binding: { ...opt("binding"), type: v } })} />
             <Pick value={String(opt("binding")?.size)} options={["small", "medium", "large"]} onChange={(v) => set({ binding: { ...opt("binding"), size: v } })} />
           </Toggle>
-          <Toggle label="Coating" field="coating" {...needsPrinting} on={!!opt("coating")} onToggle={() => toggle("coating", { type: o.coating[0]?.type, bothSides: false })}>
+          <Toggle label="Coating" field="coating" on={!!opt("coating")} onToggle={() => toggle("coating", { type: o.coating[0]?.type, bothSides: false })}>
             <Pick value={String(opt("coating")?.type)} options={[...new Set(o.coating.map((c) => c.type))]} onChange={(v) => set({ coating: { ...opt("coating"), type: v } })} />
             <Sides value={!!opt("coating")?.bothSides} onChange={(b) => set({ coating: { ...opt("coating"), bothSides: b } })} />
           </Toggle>
-          <Toggle label="UV print" field="specialEffect" {...needsPrinting} on={!!opt("specialEffect")} onToggle={() => toggle("specialEffect", { type: o.specialEffects[0]?.type, bothSides: false })}>
+          <Toggle label="UV print" field="specialEffect" on={!!opt("specialEffect")} onToggle={() => toggle("specialEffect", { type: o.specialEffects[0]?.type, bothSides: false })}>
             <Pick value={String(opt("specialEffect")?.type)} options={[...new Set(o.specialEffects.map((c) => c.type))]} onChange={(v) => set({ specialEffect: { ...opt("specialEffect"), type: v } })} />
             <Sides value={!!opt("specialEffect")?.bothSides} onChange={(b) => set({ specialEffect: { ...opt("specialEffect"), bothSides: b } })} />
           </Toggle>
-          <Toggle label="Foiling" field="goldFoil" {...needsPrinting} on={!!opt("goldFoil")} onToggle={() => toggle("goldFoil", { type: "Regular", bothSides: false })}>
+          <Toggle label="Foiling" field="goldFoil" on={!!opt("goldFoil")} onToggle={() => toggle("goldFoil", { type: "Regular", bothSides: false })}>
             <select className={input} aria-label="Foiling type" value={String(opt("goldFoil")?.type ?? "Regular")} onChange={(e) => set({ goldFoil: { ...opt("goldFoil"), type: e.target.value } })}>
               <option value="Regular">Regular</option><option value="Digital">Digital</option>
             </select>

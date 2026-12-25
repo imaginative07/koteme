@@ -26,11 +26,7 @@ const LABELS: Record<string, string> = {
   "printing.sheetSize": "Digital sheet",
   "printing.item": "Print on",
   "lamination.type": "Lamination type",
-  coating: "Coating",
   "coating.type": "Coating type",
-  specialEffect: "UV print",
-  goldFoil: "Foiling",
-  binding: "Binding",
   "specialEffect.type": "UV print type",
   "binding.type": "Binding type",
   "binding.size": "Binding size",
@@ -100,8 +96,7 @@ export function missingFields(spec: unknown): MissingField[] {
     const blank = issue.code !== "invalid_format" && issue.code !== "custom" && isBlank(valueAt(spec, issue.path));
     if (seen.has(key)) continue;
     const reason = blank ? undefined : issue.code === "custom" ? issue.message : why(issue as never);
-    // The colours rule means "not chosen yet", so it is only named; other rules say why.
-    seen.set(key, reason && key !== "printing.colors" ? { key, label: `${label} (${reason})`, reason } : { key, label });
+    seen.set(key, reason && issue.code !== "custom" ? { key, label: `${label} (${reason})`, reason } : { key, label });
   }
   return [...seen.values()];
 }
