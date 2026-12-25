@@ -17,7 +17,7 @@ export async function saveGlobalPriceAction(_: PriceFormState, form: FormData): 
   try {
     await saveGlobal({ userId: user.id, platformRole: user.platformRole }, table, priceInputFromForm(table, form), id);
   } catch (error) {
-    if (error instanceof PriceError) return { error: error.message };
+    if (error instanceof PriceError) return { error: error.message, fieldErrors: error.fieldErrors };
     throw error;
   }
   revalidatePath(`/admin/global-prices/${table}`);

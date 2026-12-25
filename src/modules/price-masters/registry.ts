@@ -268,11 +268,18 @@ export function tableSchema(table: PriceTableKey): z.ZodType<PriceData> {
   return schema;
 }
 
-export function parsePriceData(table: PriceTableKey, input: unknown): { ok: true; data: PriceData } | { ok: false; error: string } {
+/** Validation messages by field key, so a form can show each one next to its field. */
+export type PriceFieldErrors = Record<string, string>;
+
+export function parsePriceData(table: PriceTableKey, input: unknown): { ok: true; data: PriceData } | { ok: false; error: string; fieldErrors: PriceFieldErrors } {
   const result = tableSchema(table).safeParse(input);
   if (result.success) return { ok: true, data: result.data };
-  const issue = result.error.issues[0];
-  return { ok: false, error: issue?.message ?? "Invalid price data" };
+  const fieldErrors: PriceFieldErrors = {};
+  for (const issue of result.error.issues) {
+    const key = issue.path[0];
+    if (typeof key === "string") fieldErrors[key] ??= issue.message;
+  }
+  return { ok: false, error: result.error.issues[0]?.message ?? "Invalid price data", fieldErrors };
 }
 
 /** Normalised identity of a row: key field values, trimmed + lower-cased, joined by "|". "" for one-row tables. */
