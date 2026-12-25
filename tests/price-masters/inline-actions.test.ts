@@ -66,3 +66,31 @@ describe("inline price actions (superadmin)", () => {
     expect(await prisma.priceItem.count({ where: { table: "paper_gsm" } })).toBe(0);
   });
 });
+
+describe("add / edit page actions", () => {
+  // Digital size and a price left blank, one price not a number, the rest filled in.
+  const digital = {
+    digital_size: "", use_main_sheet: 0, size: "18X23", sheet_width: "12", sheet_height: "18", printing_item: "Art paper", sheet_qty: "100",
+    min_qty_oneside: "abc", min_qty_bothside: "", bulk_qty_oneside: "4", bulk_qty_bothside: "6",
+  };
+  const fieldErrors = {
+    digital_size: "Digital size is required",
+    min_qty_oneside: "Min qty oneside must be a number with at most 2 decimals",
+    min_qty_bothside: "Min qty bothside is required",
+  };
+
+  it("returns a message for every wrong field and saves nothing (unit and superadmin)", async () => {
+    const { saveUnitPriceAction } = await import("../../app/(app)/price-masters/actions");
+    const { saveGlobalPriceAction } = await import("../../app/(admin)/admin/global-prices/actions");
+    expect(await saveUnitPriceAction(undefined, form("digital_printing", digital))).toEqual({ error: "Digital size is required", fieldErrors });
+    expect(await saveGlobalPriceAction(undefined, form("digital_printing", digital))).toEqual({ error: "Digital size is required", fieldErrors });
+    expect(await prisma.priceItem.count()).toBe(0);
+  });
+
+  it("an error that belongs to no single field has no field messages", async () => {
+    const { saveGlobalPriceAction } = await import("../../app/(admin)/admin/global-prices/actions");
+    await saveGlobal(SUPER, "paper_gsm", paper("2.00"));
+    const state = await saveGlobalPriceAction(undefined, form("paper_gsm", paper("3.00")));
+    expect(state).toEqual({ error: "A row with these key values already exists in this list.", fieldErrors: undefined });
+  });
+});
