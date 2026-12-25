@@ -11,9 +11,10 @@ import { PricingError } from "@/modules/pricing/types";
 import { CreditError } from "@/modules/billing/credits";
 import { quotationPdf } from "@/modules/quotations/document";
 import { sendEmail } from "@/lib/notify/email";
+import { quotationName } from "@/modules/quotations/name";
 import { EmailLimitError, checkAndLogQuotationEmail } from "@/modules/quotations/email-limits";
 import {
-  QuotationError, cancel, createDraft, deleteDraft, duplicate, finalise, saveDraft, startRevision, type Actor, type QuotationDoc,
+  QuotationError, cancel, createDraft, deleteDraft, duplicate, finalise, revise, saveDraft, type Actor, type QuotationDoc,
 } from "@/modules/quotations/service";
 
 async function actor(): Promise<Actor> {
@@ -98,8 +99,19 @@ export async function finaliseAction(input: { id: string; revision: number; vers
   revalidatePath("/quotations");
   return { ok: true };
 }
-export async function reviseAction(form: FormData) {
-  await run(form, startRevision);
+
+/** Finalises an edit of a finalised quotation: the form replaces the stored version as the next revision. */
+export async function reviseAction(expected: { id: string; revision: number; version: number; confirmedCost: number }, input: unknown): Promise<Result> {
+  const a = await actor();
+  if (!allowHeavy("save", a.userId)) return { ok: false, error: HEAVY_MESSAGE };
+  try {
+    const p = lifecycle.extend({ confirmedCost: z.number().int().min(0) }).parse(expected);
+    await revise(a, p.id, p, input);
+  } catch (e) {
+    return fail(e);
+  }
+  revalidatePath("/quotations");
+  return { ok: true };
 }
 export async function cancelAction(form: FormData) {
   await run(form, cancel);
@@ -164,8 +176,8 @@ export async function emailQuotationAction(form: FormData) {
   await sendEmail({
     to: p.data.to,
     replyTo: user.email ?? undefined,
-    subject: `Quotation ${r.quotation.number} from ${r.unitName}`,
-    text: `Hello,\n\nPlease find attached quotation ${r.quotation.number} from ${r.unitName}.\nTotal: Rs. ${Number(r.quotation.total).toFixed(2)}\n\nThank you,\n${r.unitName}`,
+    subject: `Quotation ${quotationName(r.quotation)} from ${r.unitName}`,
+    text: `Hello,\n\nPlease find attached quotation ${quotationName(r.quotation)} from ${r.unitName}.\nTotal: Rs. ${Number(r.quotation.total).toFixed(2)}\n\nThank you,\n${r.unitName}`,
     attachments: [{ filename: r.file, content: r.pdf, contentType: "application/pdf" }],
   });
   redirect(`/quotations/${id}?sent=1`);

@@ -119,7 +119,7 @@ describe("new layout", () => {
   };
   it("totals the printed rows with GST, and prints the extra rows' typed price", async () => {
     const { seen, pages } = await render({ gstPercent: 18, extraRows: [{ description: "Labels", quantity: 1000, amount: 125 }, { description: "Delivery", amount: 250 }] });
-    expect(seen).toEqual(expect.arrayContaining(["0.125", "125.00", "250.00", "375.00", "GST (18%)", "67.50", "442.50", "Quotation no.: Q-1 (revision 2)", "Date: 23 Dec 2026"]));
+    expect(seen).toEqual(expect.arrayContaining(["0.125", "125.00", "250.00", "375.00", "GST (18%)", "67.50", "442.50", "Quotation no.: Q-1 Rev 2", "Date: 23 Dec 2026"]));
     expect(pages).toBe(1);
   });
   it("puts the signatures under the totals instead of alone on a new page", async () => {
@@ -167,6 +167,9 @@ describe("legacy quotation prices and descriptions", () => {
       "Binding: Centre pin (small)",
       "Creasing / half cutting: 2 line(s)",
     ]);
+    const unprinted = { product: "Flyers", quantity: 10, printing: { kind: "none", sheetSize: "23X36", paper: { quality: "Art paper", gsm: 130 } } };
+    expect(specLines(unprinted)).toEqual(["Flyers", "Paper: Art paper 130 GSM (23X36)"]);
+    expect(describeSpec(unprinted)).toBe("Flyers · 10 pcs · no printing, Art paper 130 GSM");
     expect(specLines({ plotter: { size: "13X19", material: "Sticker" } })).toContain("Plotter / Shape cutting: Sticker, 13X19");
     expect(specLines({ lamination: { type: "Matt Lamination", kind: "Thermal", bothSides: false } })).toContain("Lamination: Matt Lamination, Thermal, one side");
   });

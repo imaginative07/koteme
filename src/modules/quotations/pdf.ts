@@ -1,3 +1,4 @@
+import { quotationName } from "./name";
 import PDFDocument from "pdfkit";
 import { registerFonts, type Script } from "@/modules/pdf/fonts";
 import { amountInWords } from "./amount-in-words";
@@ -44,11 +45,11 @@ export function specLines(spec: unknown): string[] {
   const p = (s.printing ?? {}) as NonNullable<SpecLike["printing"]> & { sheetSize?: string; pressSize?: string; samePrinting?: boolean; paper?: { quality?: string; gsm?: number; sheetSize?: string } };
   if (p.paper?.quality) out.push(`Paper: ${p.paper.quality} ${p.paper.gsm ?? ""} GSM${p.paper.sheetSize ?? p.sheetSize ? ` (${p.paper.sheetSize ?? p.sheetSize})` : ""}`);
   if (p.kind === "digital") out.push(`Printing: digital on ${p.item ?? ""}, ${p.sides === "both" ? "both sides" : "one side"}`);
-  else if (p.kind) out.push(`Printing: ${p.metpet ? "metpet offset" : `offset, ${p.colors ?? ""} colour`}, ${p.sides === "both" ? "back to back" : "one side"}${p.samePrinting === false ? ", different printing" : ""}`);
+  else if (p.kind && p.kind !== "none") out.push(`Printing: ${p.metpet ? "metpet offset" : `offset, ${p.colors ?? ""} colour`}, ${p.sides === "both" ? "back to back" : "one side"}${p.samePrinting === false ? ", different printing" : ""}`);
   const x = (k: string) => s[k] as Extra | undefined;
   if (x("lamination")) out.push(`Lamination: ${x("lamination")!.type}${x("lamination")!.kind ? `, ${x("lamination")!.kind}` : ""}, ${sides(x("lamination")!.bothSides)}`);
   if (x("coating")) out.push(`Coating: ${x("coating")!.type}, ${sides(x("coating")!.bothSides)}`);
-  if (x("specialEffect")) out.push(`Special effect: ${x("specialEffect")!.type}, ${sides(x("specialEffect")!.bothSides)}`);
+  if (x("specialEffect")) out.push(`UV print: ${x("specialEffect")!.type}, ${sides(x("specialEffect")!.bothSides)}`);
   if (x("goldFoil")) out.push(`Foiling: ${x("goldFoil")!.type ?? "Regular"}, ${sides(x("goldFoil")!.bothSides)}`);
   if (x("binding")) out.push(`Binding: ${x("binding")!.type} (${x("binding")!.size})`);
   if (x("punching")) out.push(`Punching: ${x("punching")!.size}${x("punching")!.halfCut ? ", half cut" : ""}`);
@@ -71,7 +72,9 @@ export function describeSpec(spec: unknown): string {
   const size = s.itemSize?.kind === "standard" ? `${s.itemSize.value} sheet` : s.itemSize ? `${s.itemSize.width} x ${s.itemSize.height} ${s.itemSize.unit}` : "";
   const p = s.printing ?? {};
   const printing =
-    p.kind === "digital"
+    p.kind === "none"
+      ? "no printing"
+      : p.kind === "digital"
       ? `digital (${p.item}), ${p.sides === "both" ? "back to back" : "one side"}`
       : `${p.metpet ? "metpet offset" : `offset ${p.colors ?? ""} colour`}, ${p.sides === "both" ? "back to back" : "one side"}`;
   const paper = p.paper?.quality ? `, ${p.paper.quality} ${p.paper.gsm} GSM` : "";
@@ -238,7 +241,7 @@ export function renderQuotationPdf(input: PdfInput, opts: Opts = {}): Promise<Bu
       : "";
     const contactLines = contact ? wrap(contact, inner, body) : [];
     const details: [string, string][] = [
-      ["Quotation no.", q.number ? `${q.number}${q.revision > 1 ? ` (revision ${q.revision})` : ""}` : "Draft"],
+      ["Quotation no.", quotationName(q)],
       ["Date", q.date.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })],
     ];
     if (q.preparedBy) details.push(["Prepared by", q.preparedBy]);

@@ -70,11 +70,12 @@ export function computeItem(lists: PriceLists, input: unknown): ItemQuote {
   const lines: CostLine[] = [];
   const add = (key: string, label: string, amount: number, detail?: Record<string, unknown>) => lines.push({ key, label, amount, detail });
   const qty = spec.quantity;
-  let on: PrintedOn;
+  /** Unset when nothing is printed; the schema then refuses the finishings that need it (NEEDS_PRINTING). */
+  let on: PrintedOn | undefined;
   let sheetsInfo: { size: string; count: number };
-  let printedSheets: number;
+  let printedSheets = 0;
 
-  if (spec.printing.kind === "offset") {
+  if (spec.printing.kind !== "digital") {
     const p = spec.printing;
     const sheetRow = parentSheet(lists, spec.product, p.sheetSize, p.customSheet);
     const sheetSize = String(sheetRow.sheet_size);
@@ -88,20 +89,22 @@ export function computeItem(lists: PriceLists, input: unknown): ItemQuote {
       add("paper", `Paper (${p.paper.quality}, ${p.paper.gsm} GSM, ${count} × ${sheetSize})`, paper.price, { quality: p.paper.quality, gsm: p.paper.gsm, sheetSize, sheets: count });
     }
 
-    const off = offsetPrinting(lists, {
-      kind: p.metpet ? "metpet" : "regular",
-      parentSheetSize: sheetSize,
-      parentSheets: count,
-      pressSize: p.pressSize,
-      colors: p.colors,
-      sides: p.sides,
-      samePrinting: p.samePrinting,
-      pagesInItem: spec.pagesInItem,
-      itemSize: itemSizeForEngine(spec),
-    });
-    add("offset", `Offset printing (${p.pressSize}, ${off.sets} set(s))`, off.price, { sets: off.sets, eachSetImpressions: off.eachSetImpressions });
-    printedSheets = off.pressSheets;
-    on = { kind: "offset", parentSheetSize: sheetSize, parentSheets: count, pressSize: p.pressSize, itemSize: itemSizeForEngine(spec) };
+    if (p.kind === "offset") {
+      const off = offsetPrinting(lists, {
+        kind: p.metpet ? "metpet" : "regular",
+        parentSheetSize: sheetSize,
+        parentSheets: count,
+        pressSize: p.pressSize,
+        colors: p.colors,
+        sides: p.sides,
+        samePrinting: p.samePrinting,
+        pagesInItem: spec.pagesInItem,
+        itemSize: itemSizeForEngine(spec),
+      });
+      add("offset", `Offset printing (${p.pressSize}, ${off.sets} set(s))`, off.price, { sets: off.sets, eachSetImpressions: off.eachSetImpressions });
+      printedSheets = off.pressSheets;
+      on = { kind: "offset", parentSheetSize: sheetSize, parentSheets: count, pressSize: p.pressSize, itemSize: itemSizeForEngine(spec) };
+    }
 
     if (spec.lamination) {
       add("lamination", `Lamination (${spec.lamination.type}, ${spec.lamination.kind})`,
@@ -138,8 +141,8 @@ export function computeItem(lists: PriceLists, input: unknown): ItemQuote {
     }
   }
 
-  if (spec.binding) {
-    const p = spec.printing;
+  const p = spec.printing;
+  if (spec.binding && p.kind !== "none") {
     add("binding", `Binding (${spec.binding.type})`,
       binding(lists, {
         binding: spec.binding.type,
@@ -153,9 +156,9 @@ export function computeItem(lists: PriceLists, input: unknown): ItemQuote {
         itemSize: itemSizeForEngine(spec),
       }).price);
   }
-  if (spec.coating) add("coating", `Coating (${spec.coating.type})`, coating(lists, { ...spec.coating, on }).price);
-  if (spec.specialEffect) add("special-effect", `Special effect (${spec.specialEffect.type})`, specialEffect(lists, { ...spec.specialEffect, on }).price);
-  if (spec.goldFoil) add("gold-foil", `Foiling (${spec.goldFoil.type})`, goldFoil(lists, { type: spec.goldFoil.type, bothSides: spec.goldFoil.bothSides, on }).price);
+  if (spec.coating && on) add("coating", `Coating (${spec.coating.type})`, coating(lists, { ...spec.coating, on }).price);
+  if (spec.specialEffect && on) add("special-effect", `UV print (${spec.specialEffect.type})`, specialEffect(lists, { ...spec.specialEffect, on }).price);
+  if (spec.goldFoil && on) add("gold-foil", `Foiling (${spec.goldFoil.type})`, goldFoil(lists, { type: spec.goldFoil.type, bothSides: spec.goldFoil.bothSides, on }).price);
   if (spec.creasingLines) add("creasing", `Creasing / half cutting (${spec.creasingLines} line(s))`, creasing(lists, { lines: spec.creasingLines, quantity: qty }).price);
   if (spec.plotter) {
     const cut = plotterCutting(lists, { ...spec.plotter, sheetsOn: (w, h) => sheetsFor(spec, w, h) });
@@ -177,6 +180,8 @@ export function computeItem(lists: PriceLists, input: unknown): ItemQuote {
   if (spec.extras.handling) add("handling", "Handling charges", spec.extras.handling);
   if (spec.extras.miscellaneous) add("misc", "Miscellaneous charges", spec.extras.miscellaneous);
 
+  // Without a printing line a part can end up empty: never let it be finalised at ₹0.
+  if (p.kind === "none" && lines.length === 0) throw new PricingError("Nothing to price: choose a printing type, paper, a finishing or an extra charge");
   for (const l of lines) if (!Number.isFinite(l.amount)) throw new PricingError(`${l.label}: price could not be calculated`);
   const t = totals(Object.fromEntries(lines.map((l) => [l.key, l.amount])), { service: spec.serviceCharge });
   return { sheets: sheetsInfo, lines, subtotal: t.subtotal, serviceCharge: t.service, total: t.total, totalRounded: phpRound(t.total, 2) };

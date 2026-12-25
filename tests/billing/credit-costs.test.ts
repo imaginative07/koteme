@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/db/prisma";
 import { creditsLeft, getCreditSettings } from "@/modules/billing/credits";
 import { saveGlobal } from "@/modules/price-masters/service";
-import { createDraft, finalise, previewFinalise, startRevision, type Actor } from "@/modules/quotations/service";
+import { createDraft, finalise, previewFinalise, revise, type Actor } from "@/modules/quotations/service";
 import { resetDb } from "../helpers";
 
 // The shipped defaults: no platform settings rows at all. A new quotation costs 4, a revision costs 2
@@ -20,6 +20,7 @@ const exp = async (id: string) => {
   return { revision: q.revision, version: q.version };
 };
 const fin = async (id: string) => finalise(owner, id, { ...(await exp(id)), confirmedCost: (await previewFinalise(owner, id)).cost });
+const rev = async (id: string) => revise(owner, id, { ...(await exp(id)), confirmedCost: (await previewFinalise(owner, id)).cost }, { customerId, items });
 const credits = async () => (await prisma.organization.findUniqueOrThrow({ where: { id: orgId } })).monthlyCredits;
 const newQuote = async () => (await createDraft(owner, { customerId, items })).id;
 
@@ -55,12 +56,10 @@ describe("credit costs: new defaults", () => {
     await fin(id);
     expect(await credits()).toBe(16);
     for (let i = 0; i < 2; i++) {
-      await startRevision(owner, id, await exp(id));
-      await fin(id);
+      await rev(id);
       expect(await credits()).toBe(16);
     }
-    await startRevision(owner, id, await exp(id));
-    await fin(id);
+    await rev(id);
     expect(await credits()).toBe(14);
   });
 

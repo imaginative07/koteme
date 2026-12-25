@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import type { WhatsAppSender } from "@/lib/notify/whatsapp";
 import { createShareLink, defaultMessage, isPreviewBot, listShareLinks, resolveShare, revokeShareLink, sendQuotationAutomatically, waLink } from "@/modules/quotations/share";
+import { quotationFile, quotationName } from "@/modules/quotations/name";
 import { resetDb } from "../helpers";
 
 const D = (v: Prisma.Decimal.Value) => new Prisma.Decimal(v);
@@ -66,6 +67,16 @@ describe("share links", () => {
     await prisma.quotation.update({ where: { id: qId }, data: { status: "CANCELLED" } });
     expect((await resolveShare(tokenOf(r3.url))).state).toBe("cancelled");
     expect((await resolveShare("not-a-token")).state).toBe("not-found");
+  });
+  it("a revised quotation is named with its revision in the message, public page and PDF file", async () => {
+    await prisma.quotation.update({ where: { id: qId }, data: { revision: 3 } });
+    const r = await createShareLink(A(), qId);
+    expect(r.message).toContain("your quotation Q-2026-0042 Rev 3 from");
+    expect((await resolveShare(tokenOf(r.url))).quotation?.number).toBe("Q-2026-0042 Rev 3");
+    const { s, sent } = fakeSender();
+    await sendQuotationAutomatically(s, A(), qId, "");
+    expect(sent[0].doc).toBe("Q-2026-0042-Rev-3.pdf");
+    expect([quotationName({ number: null, revision: 1 }), quotationFile({ number: null, revision: 1 }), quotationFile({ number: "Q-1", revision: 1 })]).toEqual(["Draft", "draft-quotation.pdf", "Q-1.pdf"]);
   });
   it("only finalised; other units cannot create, list or switch off", async () => {
     await expect(createShareLink({ userId: "uB", organizationId: bId }, qId)).rejects.toThrow(/not found/);

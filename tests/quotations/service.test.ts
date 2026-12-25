@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { saveGlobal } from "@/modules/price-masters/service";
 import {
-  cancel, createDraft, deleteDraft, duplicate, finalise, previewFinalise, saveDraft, startRevision,
+  cancel, createDraft, deleteDraft, duplicate, finalise, previewFinalise, revise, saveDraft,
   type Actor,
 } from "@/modules/quotations/service";
 import { resetDb } from "../helpers";
@@ -31,6 +31,11 @@ const exp = async (id: string) => {
 };
 /** Finalise the way the screen does: with the version and the cost the user was shown. */
 const fin = async (a: Actor, id: string) => finalise(a, id, { ...(await exp(id)), confirmedCost: (await previewFinalise(a, id)).cost });
+/** Edit a finalised quotation the way the screen does: the whole form, at the cost shown. */
+const rev = async (a: Actor, id: string, over: Record<string, unknown> = {}) =>
+  revise(a, id, { ...(await exp(id)), confirmedCost: (await previewFinalise(a, id)).cost }, { customerId, items: items(), ...over });
+/** A revision draft opened before 2026-12-24, when "Edit" already changed the quotation. */
+const oldRevisionDraft = (id: string) => prisma.quotation.update({ where: { id }, data: { status: "DRAFT", revision: { increment: 1 }, version: { increment: 1 } } });
 const ledgerSum = async () => (await prisma.creditLedger.aggregate({ where: { organizationId: orgId }, _sum: { delta: true } }))._sum.delta ?? 0;
 
 beforeEach(async () => {
@@ -82,7 +87,7 @@ describe("drafts", () => {
   it("only never-finalised drafts can be deleted", async () => {
     const q = await createDraft(owner, { customerId, items: items() });
     await fin(owner, q.id);
-    await startRevision(owner, q.id, await exp(q.id));
+    await oldRevisionDraft(q.id);
     await expect(deleteDraft(owner, q.id, await exp(q.id))).rejects.toThrow(/cannot be deleted/);
     const d = await createDraft(owner, { customerId, items: items() });
     await deleteDraft(owner, d.id, await exp(d.id));
@@ -139,36 +144,74 @@ describe("revisions", () => {
   }
   it("first 2 revisions in 30 days are free, the 3rd costs 1", async () => {
     const q = await finalised();
-    for (let rev = 2; rev <= 4; rev++) {
-      await startRevision(owner, q.id, await exp(q.id));
-      await saveDraft(owner, q.id, await exp(q.id), { customerId, items: items(1000 + rev) });
-      await fin(owner, q.id);
+    for (let n = 2; n <= 4; n++) {
+      await rev(owner, q.id, { items: items(1000 + n) });
     }
     expect(await balance()).toEqual({ monthly: 18, bonus: 0 }); // 1 (create) + 0 + 0 + 1
     const final = await prisma.quotation.findUniqueOrThrow({ where: { id: q.id } });
-    expect(final).toMatchObject({ revision: 4, freeRevisionsUsed: 2, number: q.number });
+    expect(final).toMatchObject({ revision: 4, freeRevisionsUsed: 2, number: q.number, status: "FINALISED" });
+    expect((final.itemsJson as { items: { parts: { spec: { quantity: number } }[] }[] }).items[0].parts[0].spec.quantity).toBe(1004); // only the last edit is kept
+    expect(await prisma.quotation.count()).toBe(1);
   });
   it("a revision after the 30-day window costs 1", async () => {
     const q = await finalised();
     await prisma.quotation.update({ where: { id: q.id }, data: { firstFinalisedAt: new Date(Date.now() - 31 * 86400000) } });
-    await startRevision(owner, q.id, await exp(q.id));
     expect(await previewFinalise(owner, q.id)).toMatchObject({ cost: 1 });
-    await fin(owner, q.id);
+    await rev(owner, q.id);
     expect(await balance()).toEqual({ monthly: 18, bonus: 0 });
   });
   it("a revision cannot change the customer; duplicate-as-new can (and is charged)", async () => {
     const q = await finalised();
-    await startRevision(owner, q.id, await exp(q.id));
-    await expect(saveDraft(owner, q.id, await exp(q.id), { customerId: customer2, items: items() })).rejects.toThrow(/Duplicate as new/);
-    await expect(saveDraft(owner, q.id, await exp(q.id), { customerId: null, items: items() })).rejects.toThrow(/Duplicate as new/);
+    await expect(rev(owner, q.id, { customerId: customer2 })).rejects.toThrow(/Duplicate as new/);
+    await expect(rev(owner, q.id, { customerId: null })).rejects.toThrow(/Duplicate as new/);
     const d = await duplicate(owner, q.id, customer2);
     await fin(owner, d.id);
     expect(await balance()).toEqual({ monthly: 18, bonus: 0 });
   });
   it("a stale form (old revision) is rejected", async () => {
     const q = await finalised();
-    await startRevision(owner, q.id, await exp(q.id));
-    await expect(saveDraft(staff, q.id, { revision: 1, version: 1 }, { customerId, items: items() })).rejects.toThrow(/changed in the meantime/);
+    const seen = { ...(await exp(q.id)), confirmedCost: 0 };
+    await rev(owner, q.id, { items: items(2000) });
+    await expect(revise(staff, q.id, seen, { customerId, items: items(3000) })).rejects.toThrow(/changed in the meantime/);
+    await expect(saveDraft(staff, q.id, await exp(q.id), { customerId, items: items() })).rejects.toThrow(/changed in the meantime/); // finalised: not a draft
+  });
+  it("a refused edit leaves the finalised version, its credits and its revision untouched", async () => {
+    const q = await finalised();
+    await prisma.quotation.update({ where: { id: q.id }, data: { freeRevisionsUsed: 2 } });
+    const before = await prisma.quotation.findUniqueOrThrow({ where: { id: q.id } });
+    const seen = await exp(q.id);
+    const bad = [{ title: "Brochure", parts: [{ label: "Main", spec: { ...spec(), printing: { ...spec().printing, paper: { quality: "Nope", gsm: 300 } } } }] }];
+    await expect(rev(owner, q.id, { items: bad })).rejects.toThrow(/cannot be priced/);
+    await expect(revise(owner, q.id, { ...seen, confirmedCost: 0 }, { customerId, items: items(2000) })).rejects.toThrow(/cost changed/);
+    await prisma.organization.update({ where: { id: orgId }, data: { monthlyCredits: 0 } });
+    await expect(rev(owner, q.id, { items: items(2000) })).rejects.toThrow(/Not enough credits/);
+    expect(await prisma.quotation.findUniqueOrThrow({ where: { id: q.id } })).toEqual(before);
+    expect(await prisma.creditLedger.count({ where: { quotationId: q.id } })).toBe(1);
+  });
+  it("two people finalising an edit at once: one wins, charged once", async () => {
+    const q = await finalised();
+    await prisma.quotation.update({ where: { id: q.id }, data: { freeRevisionsUsed: 2 } });
+    const seen = { ...(await exp(q.id)), confirmedCost: 1 };
+    const r = await Promise.allSettled([2000, 3000].map((n) => revise(owner, q.id, seen, { customerId, items: items(n) })));
+    expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
+    expect(await balance()).toEqual({ monthly: 18, bonus: 0 });
+    expect((await prisma.quotation.findUniqueOrThrow({ where: { id: q.id } })).revision).toBe(2);
+  });
+  it("needs both edit and finalise; cancelling gives back that revision's credits", async () => {
+    const q = await finalised();
+    for (const permissions of [["quotations.edit"], ["quotations.finalise"]]) await expect(rev({ ...staff, permissions }, q.id)).rejects.toThrow(/permission/);
+    await prisma.quotation.update({ where: { id: q.id }, data: { freeRevisionsUsed: 2 } });
+    await rev({ ...staff, permissions: ["quotations.edit", "quotations.finalise"] }, q.id);
+    expect(await balance()).toEqual({ monthly: 18, bonus: 0 });
+    await cancel(owner, q.id, await exp(q.id));
+    expect(await balance()).toEqual({ monthly: 19, bonus: 0 });
+  });
+  it("a revision draft opened before this change still saves and finalises by the revision rule", async () => {
+    const q = await finalised();
+    await oldRevisionDraft(q.id);
+    await saveDraft(owner, q.id, await exp(q.id), { customerId, items: items(2000) });
+    expect(await fin(owner, q.id)).toMatchObject({ status: "FINALISED", revision: 2, freeRevisionsUsed: 1, number: q.number });
+    expect(await balance()).toEqual({ monthly: 19, bonus: 0 });
   });
   it("an imported legacy quotation's first edit is free and starts the window", async () => {
     const q = await prisma.quotation.create({
@@ -177,13 +220,11 @@ describe("revisions", () => {
         subtotal: new Prisma.Decimal(0), taxAmount: new Prisma.Decimal(0), total: new Prisma.Decimal(0),
         itemsJson: { version: 1, items: [{ title: "Old", parts: [{ label: "Main", spec: spec(), result: null, error: null }], total: null }] } },
     });
-    await startRevision(owner, q.id, await exp(q.id));
-    await fin(owner, q.id);
+    await rev(owner, q.id);
     let r = await prisma.quotation.findUniqueOrThrow({ where: { id: q.id } });
     expect(r).toMatchObject({ legacyFreeRevisionUsed: true, freeRevisionsUsed: 0, number: "QTN-OLD1" });
     expect(Date.now() - r.firstFinalisedAt!.getTime()).toBeLessThan(60_000);
-    await startRevision(owner, q.id, await exp(q.id));
-    await fin(owner, q.id); // now a normal free revision
+    await rev(owner, q.id); // now a normal free revision
     r = await prisma.quotation.findUniqueOrThrow({ where: { id: q.id } });
     expect(r.freeRevisionsUsed).toBe(1);
     expect(await balance()).toEqual({ monthly: 20, bonus: 0 });
@@ -196,7 +237,7 @@ describe("cancel", () => {
     await expect(cancel(staff, q.id, await exp(q.id))).rejects.toThrow(/permission/);
     await cancel(owner, q.id, await exp(q.id));
     expect(await balance()).toEqual({ monthly: 20, bonus: 0 });
-    await expect(startRevision(owner, q.id, await exp(q.id))).rejects.toThrow(/changed/);
+    await expect(rev(owner, q.id)).rejects.toThrow(/changed/);
     await expect(cancel(owner, q.id, await exp(q.id))).rejects.toThrow(/changed/);
     expect(await prisma.creditLedger.count({ where: { quotationId: q.id, reason: "QUOTATION_REFUND" } })).toBe(1);
   });
@@ -223,7 +264,7 @@ describe("cancel", () => {
   it("edit and cancel racing: exactly one wins", async () => {
     const q = await fin(owner, (await createDraft(owner, { customerId, items: items() })).id);
     const ex = await exp(q.id);
-    const r = await Promise.allSettled([startRevision(owner, q.id, ex), cancel(owner, q.id, ex)]);
+    const r = await Promise.allSettled([revise(owner, q.id, { ...ex, confirmedCost: 0 }, { customerId, items: items() }), cancel(owner, q.id, ex)]);
     expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
   });
 });
@@ -242,8 +283,7 @@ describe("monthly period rollover", () => {
   it("ledger sum equals balances after a busy sequence", async () => {
     await prisma.creditLedger.create({ data: { organizationId: orgId, delta: 20, monthlyDelta: 20, reason: "PLAN_GRANT", bucket: "MONTHLY", periodStart: (await prisma.organization.findUniqueOrThrow({ where: { id: orgId } })).currentPeriodStart } });
     const q = await fin(owner, (await createDraft(owner, { customerId, items: items() })).id);
-    await startRevision(owner, q.id, await exp(q.id));
-    await fin(owner, q.id);
+    await rev(owner, q.id);
     const q2 = await fin(owner, (await createDraft(owner, { customerId, items: items() })).id);
     await cancel(owner, q2.id, await exp(q2.id));
     const b = await balance();
@@ -256,6 +296,7 @@ describe("tenancy", () => {
     const q = await createDraft(owner, { customerId, items: items() });
     await expect(fin(other, q.id)).rejects.toThrow(/not found/);
     await expect(saveDraft(other, q.id, await exp(q.id), { items: items() })).rejects.toThrow(/not found/);
+    await expect(revise(other, q.id, { ...(await exp(q.id)), confirmedCost: 9 }, { customerId, items: items() })).rejects.toThrow(/not found/);
     await expect(duplicate(other, q.id)).rejects.toThrow(/not found/);
     await expect(createDraft(other, { customerId, items: items() })).rejects.toThrow(/Customer not found/);
   });
@@ -278,7 +319,7 @@ describe("review fixes", () => {
   });
   it("finalise is refused if the cost rose above what the user confirmed", async () => {
     const q = await fin(owner, (await createDraft(owner, { customerId, items: items() })).id);
-    await startRevision(owner, q.id, await exp(q.id));
+    await oldRevisionDraft(q.id);
     const shown = await previewFinalise(owner, q.id);
     expect(shown.cost).toBe(0);
     await prisma.quotation.update({ where: { id: q.id }, data: { firstFinalisedAt: new Date(Date.now() - 31 * 86400000) } }); // window passes

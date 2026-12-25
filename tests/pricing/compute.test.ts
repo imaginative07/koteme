@@ -71,6 +71,36 @@ describe("computeItem validation", () => {
   });
 });
 
+describe("Printing type None", () => {
+  const lists = listsForLegacyUser(3);
+  const paper = { quality: "Art paper", gsm: 130 };
+  const base = { product: "Flyers", quantity: 1000, itemSize: { kind: "standard", value: "1/8" } };
+  const none = { ...base, printing: { kind: "none", sheetSize: "23X36", paper } };
+  const offset = { ...base, printing: { kind: "offset", sheetSize: "23X36", paper, pressSize: "18X23", colors: 4, sides: "one", samePrinting: true } };
+  const finishing = { lamination: { type: "Matt Lamination", bothSides: true }, creasingLines: 1, punching: { size: "Small" }, grinding: true };
+
+  it("costs the same as offset without the printing line", () => {
+    const n = computeItem(lists, { ...none, ...finishing });
+    const o = computeItem(lists, { ...offset, ...finishing });
+    expect(n.sheets).toEqual(o.sheets);
+    expect(n.lines.map((l) => l.key)).toEqual(["paper", "lamination", "creasing", "punching", "grinding"]);
+    expect(n.lines).toEqual(o.lines.filter((l) => l.key !== "offset"));
+  });
+  it("prices finishing on customer-supplied paper, but never an empty part at 0", () => {
+    const noPaper = { ...base, printing: { kind: "none", sheetSize: "23X36" } };
+    expect(computeItem(lists, { ...noPaper, creasingLines: 1 }).lines.map((l) => l.key)).toEqual(["creasing"]);
+    expect(() => computeItem(lists, noPaper)).toThrow(/Nothing to price/);
+  });
+  it.each([
+    ["coating", { type: "Texture Coating", bothSides: false }, "Coating"],
+    ["specialEffect", { type: "Spot UV", bothSides: false }, "UV print"],
+    ["goldFoil", { type: "Regular", bothSides: false }, "Foiling"],
+    ["binding", { type: "Center Pin", size: "small" }, "Binding"],
+  ])("refuses %s, which is priced by print size", (key, value, label) => {
+    expect(() => computeItem(lists, { ...none, [key]: value })).toThrow(`Fix: ${label} (needs a printing type)`);
+  });
+});
+
 describe("Stickers (owner: use the old system)", () => {
   const lists = {
     sticker_sheets: [{ source: "global" as const, order: 1, data: { sheet_size: "12X18", sheet_width: "12", sheet_height: "18", sticker_brand: "Avery", sticker_sheet_low_quality_price: "5.00", sticker_sheet_high_quality_price: "9.00" } }],

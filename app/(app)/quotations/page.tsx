@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { requirePermission } from "@/lib/auth/session";
+import { quotationName } from "@/modules/quotations/name";
 import { creditsLeft, getCreditSettings } from "@/modules/billing/credits";
 
 const BADGE: Record<string, string> = {
@@ -88,8 +89,7 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
               {rows.map((r) => (
                 <tr key={r.id} className="border-t border-neutral-100 hover:bg-neutral-50">
                   <td className="whitespace-nowrap px-4 py-2.5">
-                    <Link href={`/quotations/${r.id}`} className="font-medium text-neutral-900 hover:underline">{r.number ?? "Draft"}</Link>
-                    {r.revision > 1 && <span className="ml-1.5 text-xs text-neutral-500">rev {r.revision}</span>}
+                    <Link href={`/quotations/${r.id}`} className="font-medium text-neutral-900 hover:underline">{quotationName(r)}</Link>
                   </td>
                   <td className="max-w-xs truncate px-4 py-2.5">{r.customer?.companyName ?? <span className="text-neutral-400">No customer</span>}</td>
                   <td className="whitespace-nowrap px-4 py-2.5 text-right tabular-nums">₹{Number(r.total).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</td>
