@@ -61,7 +61,7 @@ export function specialEffect(lists: PriceLists, input: { type: string; bothSide
   const size = printedSize(input.on);
   const row = requireRow(
     pickRow(lists, "specialeffect_prices", all(eq("specialeffect_type", input.type), eq("size", size))),
-    `special effect "${input.type}" on ${size}`,
+    `UV print "${input.type}" on ${size}`,
   );
   return effectPrice(row, input);
 }
