@@ -16,6 +16,7 @@ import { diffDraft } from "./draft-state";
 import { editRow, rowAmount, rowsAmount, toFormRow, toSavedRows, type ExtraRowForm } from "@/modules/quotations/extra-rows";
 import { totalsOf } from "@/modules/quotations/totals";
 import { missingFields } from "@/modules/pricing/missing";
+import { NEEDS_PRINTING } from "@/modules/pricing/spec";
 import { finaliseAction, previewPartAction, quickAddCustomerAction, reviseAction, saveQuotationAction } from "../../../app/(app)/quotations/actions";
 
 type Spec = Record<string, unknown> & {
@@ -97,7 +98,7 @@ function withPaper(pr: Record<string, unknown>, p: Paper): Record<string, unknow
  * Keeps dependent fields valid after any change. Order (owner 2026-12-01): paper quality → GSM → sheet
  * size; each choice narrows the next. Pages only for products with pages (and "same / different
  * printing" only then); special-paper GSM and sheet must be priced; press size / digital item must
- * exist; binding needs more than one page.
+ * exist; binding needs more than one page; printing type None drops the finishings priced by print size.
  */
 function normalize(spec: Spec, o: BuilderOptions): Spec {
   const s: Spec = { ...spec };
@@ -139,6 +140,8 @@ function normalize(spec: Spec, o: BuilderOptions): Spec {
     if (dig.length && !dig.some((d) => d.size === pr.sheetSize)) pr.sheetSize = dig[0].size;
     const items = dig.find((d) => d.size === pr.sheetSize)?.items ?? [];
     if (items.length && !items.includes(String(pr.item))) pr.item = items[0];
+  } else if (pr.kind === "none") {
+    for (const key of NEEDS_PRINTING) s[key] = undefined;
   } else {
     const presses = pr.metpet ? o.metpetSizes : o.pressSizes.map((p) => p.size);
     if (presses.length && !presses.includes(String(pr.pressSize))) pr.pressSize = presses[0];
@@ -211,13 +214,15 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
   const typedGsm = !!view.quality && !special && (otherGsm || gsms.length === 0 || (!!view.gsm && !gsms.includes(Number(view.gsm))));
   const estimate = sheet && view.quality ? paperEstimate(o, sheet.size, special, view.quality, view.gsm, sheet.sheets, custom ? customSheetInches(custom) : undefined) : null;
   const digital = pr.kind === "digital";
+  const noPrinting = pr.kind === "none";
+  const needsPrinting = noPrinting ? { disabled: true, hint: "Choose a printing type first." } : {};
   const dig = digitalChoices(o, basics);
   const plotter = opt("plotter") as { size?: string; material?: string } | undefined;
   const cuts = plotterChoices(o, basics);
   const cut = cuts.find((c) => lc(c.size) === lc(plotter?.size));
   const cutMaterial = cut?.materials.find((m) => lc(m.material) === lc(plotter?.material));
   const digSel = dig.find((d) => d.size === pr.sheetSize);
-  const printingType = digital ? "digital" : pr.metpet ? "metpet" : "regular";
+  const printingType = noPrinting ? "none" : digital ? "digital" : pr.metpet ? "metpet" : "regular";
   const pagesShown = prod?.hasPages !== false;
 
   const setPaper = (p: Paper) => setP(withPaper(pr, p));
@@ -403,15 +408,17 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
                 const v = e.target.value;
                 const paper = view.quality && view.sheetSize ? view : undefined;
                 if (v === "digital") return set({ printing: { kind: "digital", sheetSize: "", item: "", sides: pr.sides ?? "one", paper: paper ? { sheetSize: paper.sheetSize, customSheet: paper.customSheet, quality: paper.quality, gsm: paper.gsm } : undefined } });
+                if (v === "none") return set({ printing: { kind: "none", sheetSize: view.sheetSize ?? "", customSheet: view.customSheet, paper: paper ? { quality: paper.quality, gsm: paper.gsm } : undefined } });
                 set({ printing: { kind: "offset", sheetSize: view.sheetSize ?? "", customSheet: view.customSheet, paper: paper ? { quality: paper.quality, gsm: paper.gsm } : undefined, pressSize: "", colors: 4, sides: pr.sides ?? "one", samePrinting: true, metpet: v === "metpet" } });
               }}
             >
+              <option value="none">None</option>
               <option value="regular">Offset — regular</option>
               {o.metpetSizes.length > 0 && <option value="metpet">Offset — metpet</option>}
               {o.digital.length > 0 && <option value="digital">Digital</option>}
             </select>
           </L>
-          {!digital ? (
+          {noPrinting ? null : !digital ? (
             <>
               <L label="Printing (press) size" field="printing.pressSize" required>
                 <SearchSelect
@@ -500,22 +507,22 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
           <Toggle
             label="Binding"
             on={!!opt("binding")}
-            disabled={(spec.pagesInItem ?? 1) <= 1}
-            hint={(spec.pagesInItem ?? 1) <= 1 ? (prod?.hasPages === false ? "Not available for this product." : "Enter the number of pages first.") : undefined}
+            disabled={(spec.pagesInItem ?? 1) <= 1 || noPrinting}
+            hint={(spec.pagesInItem ?? 1) <= 1 ? (prod?.hasPages === false ? "Not available for this product." : "Enter the number of pages first.") : needsPrinting.hint}
             onToggle={() => toggle("binding", { type: o.binding[0], size: "small" })}
           >
             <Pick value={String(opt("binding")?.type)} options={o.binding} onChange={(v) => set({ binding: { ...opt("binding"), type: v } })} />
             <Pick value={String(opt("binding")?.size)} options={["small", "medium", "large"]} onChange={(v) => set({ binding: { ...opt("binding"), size: v } })} />
           </Toggle>
-          <Toggle label="Coating" field="coating" on={!!opt("coating")} onToggle={() => toggle("coating", { type: o.coating[0]?.type, bothSides: false })}>
+          <Toggle label="Coating" field="coating" {...needsPrinting} on={!!opt("coating")} onToggle={() => toggle("coating", { type: o.coating[0]?.type, bothSides: false })}>
             <Pick value={String(opt("coating")?.type)} options={[...new Set(o.coating.map((c) => c.type))]} onChange={(v) => set({ coating: { ...opt("coating"), type: v } })} />
             <Sides value={!!opt("coating")?.bothSides} onChange={(b) => set({ coating: { ...opt("coating"), bothSides: b } })} />
           </Toggle>
-          <Toggle label="UV print" field="specialEffect" on={!!opt("specialEffect")} onToggle={() => toggle("specialEffect", { type: o.specialEffects[0]?.type, bothSides: false })}>
+          <Toggle label="UV print" field="specialEffect" {...needsPrinting} on={!!opt("specialEffect")} onToggle={() => toggle("specialEffect", { type: o.specialEffects[0]?.type, bothSides: false })}>
             <Pick value={String(opt("specialEffect")?.type)} options={[...new Set(o.specialEffects.map((c) => c.type))]} onChange={(v) => set({ specialEffect: { ...opt("specialEffect"), type: v } })} />
             <Sides value={!!opt("specialEffect")?.bothSides} onChange={(b) => set({ specialEffect: { ...opt("specialEffect"), bothSides: b } })} />
           </Toggle>
-          <Toggle label="Foiling" field="goldFoil" on={!!opt("goldFoil")} onToggle={() => toggle("goldFoil", { type: "Regular", bothSides: false })}>
+          <Toggle label="Foiling" field="goldFoil" {...needsPrinting} on={!!opt("goldFoil")} onToggle={() => toggle("goldFoil", { type: "Regular", bothSides: false })}>
             <select className={input} aria-label="Foiling type" value={String(opt("goldFoil")?.type ?? "Regular")} onChange={(e) => set({ goldFoil: { ...opt("goldFoil"), type: e.target.value } })}>
               <option value="Regular">Regular</option><option value="Digital">Digital</option>
             </select>
