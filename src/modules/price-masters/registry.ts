@@ -178,8 +178,6 @@ const TABLE_INFO: Record<string, string> = {
     "Special effects (spot UV, sand UV…) price per square inch, with a minimum charge. Foiling has its own list.",
   plotter_cutting:
     "Plotter / shape cutting price per sheet, by size and material (Card or Sticker), for small runs and bulk. Calculated like Digital printing: sheets needed × price per sheet. The quotation form offers the sizes and materials listed here.",
-  foiling_prices:
-    "Regular and Digital foiling price per square inch, by size, with a minimum charge. Calculated like Spot UV: up to 1,000 impressions the min price applies. A type and size with no price here uses an older foil row under Special effects if there is one, else the Spot UV price for that size.",
   binding: "Binding, impose and folding prices by size (small / medium / large), with separate prices above 1,000 copies.",
   binding_price: "Binding price by size and number of pages, with a minimum charge.",
   pasting: "Envelope pasting prices by card quality and size, with minimum charges.",
