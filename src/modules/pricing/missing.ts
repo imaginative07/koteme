@@ -26,7 +26,11 @@ const LABELS: Record<string, string> = {
   "printing.sheetSize": "Digital sheet",
   "printing.item": "Print on",
   "lamination.type": "Lamination type",
+  coating: "Coating",
   "coating.type": "Coating type",
+  specialEffect: "UV print",
+  goldFoil: "Foiling",
+  binding: "Binding",
   "specialEffect.type": "UV print type",
   "binding.type": "Binding type",
   "binding.size": "Binding size",
@@ -56,7 +60,7 @@ function keyOf(path: PropertyKey[], printingKind: unknown): string {
   if (a !== "printing") return b && Number.isNaN(Number(b)) ? `${a}.${b}` : (a ?? "item");
   if (!b) return "printing.kind";
   const digital = printingKind === "digital";
-  // Offset keeps the parent sheet on printing; digital keeps the paper's sheet on printing.paper.
+  // Offset (and None) keeps the parent sheet on printing; digital keeps the paper's sheet on printing.paper.
   if (!digital && b === "sheetSize") return "sheet";
   if (!digital && b === "customSheet") return c === "width" || c === "height" ? `sheet.${c}` : "sheet";
   if (b === "paper") {
@@ -96,7 +100,8 @@ export function missingFields(spec: unknown): MissingField[] {
     const blank = issue.code !== "invalid_format" && issue.code !== "custom" && isBlank(valueAt(spec, issue.path));
     if (seen.has(key)) continue;
     const reason = blank ? undefined : issue.code === "custom" ? issue.message : why(issue as never);
-    seen.set(key, reason && issue.code !== "custom" ? { key, label: `${label} (${reason})`, reason } : { key, label });
+    // The colours rule means "not chosen yet", so it is only named; other rules say why.
+    seen.set(key, reason && key !== "printing.colors" ? { key, label: `${label} (${reason})`, reason } : { key, label });
   }
   return [...seen.values()];
 }
