@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requirePermission } from "@/lib/auth/session";
 import { countCustomers, listCustomers } from "@/modules/customers/service";
+import { LiveSearch } from "@/components/ui/live-search";
 import { Pager, pageHref, pageOf } from "@/components/ui/pager";
 
 export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; page?: string; saved?: string; deleted?: string; error?: string }> }) {
@@ -23,7 +24,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
       </div>
       {(saved || deleted) && <p className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">{saved ? "Saved." : "Customer removed."}</p>}
       {error && <p role="alert" className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-      <form className="mt-4"><input name="q" defaultValue={q ?? ""} placeholder="Search name, contact, phone, email" className="w-full max-w-md rounded-md border border-neutral-300 px-3 py-2 text-sm" /></form>
+      <LiveSearch path="/customers" q={q ?? ""} placeholder="Search name, contact, phone, email" />
       <div className="mt-4 overflow-x-auto rounded-lg border border-neutral-200 bg-white">
         <table className="min-w-full text-sm">
           <thead className="bg-neutral-50 text-left"><tr>{["Customer", "Contact", "Mobile", "Email"].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
