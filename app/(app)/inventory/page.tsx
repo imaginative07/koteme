@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { listItems, inventorySetup, prepareInventory, type StockStatus } from "@/modules/inventory/service";
 import { hasSampleItems } from "@/modules/inventory/samples";
+import { LiveSearch } from "@/components/ui/live-search";
 import { prisma } from "@/lib/db/prisma";
 import { loadSamplesAction, removeSamplesAction } from "./more-actions";
 import { NoAccess, Notices, STATUS_BADGE, UpgradeNote, inventoryContext, qtyFmt, rs } from "./shared";
@@ -56,16 +57,17 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
           <Link key={v} href={href({ status: v || undefined })} className={`rounded-full border px-3 py-1 ${(sp.status ?? "") === v ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white"}`}>{l}</Link>
         ))}
       </nav>
-      <form className="mt-3 flex flex-wrap gap-2">
-        {sp.status && <input type="hidden" name="status" value={sp.status} />}
-        <input name="q" defaultValue={sp.q ?? ""} placeholder="Search name or code" className="w-full max-w-xs rounded-md border border-neutral-300 px-3 py-2 text-sm" />
-        <select name="category" defaultValue={sp.category ?? ""} className="rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm">
-          <option value="">All categories</option>
-          {setup.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-        <button className="rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm">Filter</button>
-        <Link href={sp.archived === "1" ? "/inventory" : "/inventory?archived=1"} className="self-center text-sm text-neutral-600 underline">{sp.archived === "1" ? "Back to active items" : "Archived items"}</Link>
-      </form>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <LiveSearch
+          path="/inventory"
+          q={sp.q ?? ""}
+          params={{ status: sp.status, archived: sp.archived === "1" ? "1" : undefined }}
+          placeholder="Search name or code"
+          boxClassName="sm:w-80"
+          select={{ name: "category", label: "Category", value: sp.category ?? "", options: [{ value: "", label: "All categories" }, ...setup.categories.map((c) => ({ value: c.id, label: c.name }))] }}
+        />
+        <Link href={sp.archived === "1" ? "/inventory" : "/inventory?archived=1"} className="text-sm text-neutral-600 underline">{sp.archived === "1" ? "Back to active items" : "Archived items"}</Link>
+      </div>
 
       {items.length === 0 ? (
         <div className="mt-4 rounded-lg border border-dashed border-neutral-300 bg-white px-4 py-10 text-center text-sm text-neutral-500">
