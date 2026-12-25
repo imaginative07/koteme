@@ -70,10 +70,10 @@ export function computeItem(lists: PriceLists, input: unknown): ItemQuote {
   const lines: CostLine[] = [];
   const add = (key: string, label: string, amount: number, detail?: Record<string, unknown>) => lines.push({ key, label, amount, detail });
   const qty = spec.quantity;
-  /** Unset when nothing is printed; the schema then refuses the finishings that need it (NEEDS_PRINTING). */
-  let on: PrintedOn | undefined;
+  let on: PrintedOn;
   let sheetsInfo: { size: string; count: number };
-  let printedSheets = 0;
+  let printedSheets: number;
+  let wholeSheet: { width: number; height: number } | undefined;
 
   if (spec.printing.kind !== "digital") {
     const p = spec.printing;
@@ -104,6 +104,12 @@ export function computeItem(lists: PriceLists, input: unknown): ItemQuote {
       add("offset", `Offset printing (${p.pressSize}, ${off.sets} set(s))`, off.price, { sets: off.sets, eachSetImpressions: off.eachSetImpressions });
       printedSheets = off.pressSheets;
       on = { kind: "offset", parentSheetSize: sheetSize, parentSheets: count, pressSize: p.pressSize, itemSize: itemSizeForEngine(spec) };
+    } else {
+      // Nothing is printed, so there is no press size: finishing runs on the whole uncut sheet (owner 2026-12-25).
+      // Same sum as a digital sheet: price row and area of that sheet, one impression per sheet and side.
+      printedSheets = count;
+      wholeSheet = { width: floatval(sheetRow.sheet_width), height: floatval(sheetRow.sheet_height) };
+      on = { kind: "digital", sheetSize, sheets: count };
     }
 
     if (spec.lamination) {
@@ -142,23 +148,24 @@ export function computeItem(lists: PriceLists, input: unknown): ItemQuote {
   }
 
   const p = spec.printing;
-  if (spec.binding && p.kind !== "none") {
+  if (spec.binding) {
     add("binding", `Binding (${spec.binding.type})`,
       binding(lists, {
         binding: spec.binding.type,
         size: spec.binding.size,
         quantity: qty,
         pagesInItem: spec.pagesInItem,
-        printing: p.kind === "digital" ? "digital" : p.metpet ? "metpet" : "regular",
+        printing: p.kind === "digital" ? "digital" : p.kind === "offset" && p.metpet ? "metpet" : "regular",
         differentPrinting: p.kind === "offset" && !p.samePrinting,
         printedSheets,
         offset: p.kind === "offset" ? { parentSheetSize: sheetsInfo.size, pressSize: p.pressSize } : undefined,
+        wholeSheet,
         itemSize: itemSizeForEngine(spec),
       }).price);
   }
-  if (spec.coating && on) add("coating", `Coating (${spec.coating.type})`, coating(lists, { ...spec.coating, on }).price);
-  if (spec.specialEffect && on) add("special-effect", `UV print (${spec.specialEffect.type})`, specialEffect(lists, { ...spec.specialEffect, on }).price);
-  if (spec.goldFoil && on) add("gold-foil", `Foiling (${spec.goldFoil.type})`, goldFoil(lists, { type: spec.goldFoil.type, bothSides: spec.goldFoil.bothSides, on }).price);
+  if (spec.coating) add("coating", `Coating (${spec.coating.type})`, coating(lists, { ...spec.coating, on }).price);
+  if (spec.specialEffect) add("special-effect", `UV print (${spec.specialEffect.type})`, specialEffect(lists, { ...spec.specialEffect, on }).price);
+  if (spec.goldFoil) add("gold-foil", `Foiling (${spec.goldFoil.type})`, goldFoil(lists, { type: spec.goldFoil.type, bothSides: spec.goldFoil.bothSides, on }).price);
   if (spec.creasingLines) add("creasing", `Creasing / half cutting (${spec.creasingLines} line(s))`, creasing(lists, { lines: spec.creasingLines, quantity: qty }).price);
   if (spec.plotter) {
     const cut = plotterCutting(lists, { ...spec.plotter, sheetsOn: (w, h) => sheetsFor(spec, w, h) });
