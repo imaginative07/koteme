@@ -1,7 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireTenantWith } from "@/lib/auth/session";
+import { signOut } from "@/lib/auth/auth";
+import { requireTenant, requireTenantWith } from "@/lib/auth/session";
+import { rateLimit } from "@/lib/rate-limit";
+import { changePassword } from "@/modules/accounts/accounts";
 import { ProfileError, updateUnitProfile } from "@/modules/settings/unit-profile";
 import { LogoError, removeLogo, setLogo } from "@/modules/settings/logo";
 import type { FormState } from "@/components/ui/form";
@@ -38,4 +41,17 @@ export async function uploadLogoAction(_: FormState, form: FormData): Promise<Fo
   }
   revalidatePath("/", "layout");
   return { message: remove ? "Logo removed." : "Logo saved." };
+}
+
+/** Every unit member may change their own password (no settings permission needed). */
+export async function changePasswordAction(_: FormState, form: FormData): Promise<FormState> {
+  const { user } = await requireTenant();
+  const get = (k: string) => String(form.get(k) ?? "");
+  if (get("password") !== get("confirm")) return { error: "The new passwords do not match." };
+  // Stops guessing the current password from a session left open.
+  if (!rateLimit(`change-password:${user.id}`, 10, 15 * 60 * 1000)) return { error: "Too many attempts. Try again in a few minutes." };
+  const result = await changePassword(user.id, get("current"), get("password"));
+  if (!result.ok) return { error: result.error };
+  // Every session just ended; this also clears the cookie on this device.
+  await signOut({ redirectTo: "/login?reset=1" });
 }
