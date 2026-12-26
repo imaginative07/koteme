@@ -2,6 +2,8 @@ import Link from "next/link";
 import { requireTenantWith } from "@/lib/auth/session";
 import { Suspense } from "react";
 import { quotationName } from "@/modules/quotations/name";
+import { MoneyReceived } from "@/components/dashboard/money-received";
+import { moneyFilter, moneyReport } from "@/modules/jobs/received";
 import { InventoryPanel } from "./inventory-panel";
 
 const money = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
@@ -17,7 +19,7 @@ function istBounds(now: Date) {
   return { today: new Date(`${ymd}T00:00:00+05:30`), month: new Date(`${ymd.slice(0, 8)}01T00:00:00+05:30`), ymd };
 }
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { organization: o, user, db, role, permissions, can } = await requireTenantWith();
   // Each section follows the member's permissions (quotations / jobs / job money).
   const Q = can("quotations.view");
@@ -26,8 +28,9 @@ export default async function DashboardPage() {
   const none = { _sum: { amount: null, total: null, paid: null, balance: null }, _count: 0 } as const;
   const now = new Date();
   const { today, month, ymd } = istBounds(now);
+  const filter = moneyFilter(await searchParams, now);
   const open = { deletedAt: null, workStatus: { in: ["PENDING", "ONGOING"] as ("PENDING" | "ONGOING")[] } };
-  const [receivedToday, jobsToday, quotesToday, receivedMonth, quotesMonth, allPaid, pending, drafts, openJobs, recent, due, topDue] = await Promise.all([
+  const [receivedToday, jobsToday, quotesToday, receivedMonth, quotesMonth, allPaid, pending, drafts, openJobs, recent, due, topDue, report] = await Promise.all([
     M ? db.jobPayment.aggregate({ where: { receivedAt: { gte: today } }, _sum: { amount: true }, _count: true }) : none,
     J ? db.job.aggregate({ where: { deletedAt: null, createdAt: { gte: today } }, _sum: { amount: true }, _count: true }) : none,
     Q ? db.quotation.aggregate({ where: { status: "FINALISED", finalisedAt: { gte: today } }, _sum: { total: true }, _count: true }) : none,
@@ -40,6 +43,7 @@ export default async function DashboardPage() {
     Q ? db.quotation.findMany({ orderBy: { createdAt: "desc" }, take: 5, include: { customer: { select: { companyName: true } } } }) : [],
     J ? db.job.findMany({ where: { ...open, deliveryDate: { not: null } }, orderBy: { deliveryDate: "asc" }, take: 5, include: { customer: { select: { companyName: true } } } }) : [],
     M ? db.job.findMany({ where: { deletedAt: null, balance: { gt: 0 } }, orderBy: { balance: "desc" }, take: 3, include: { customer: { select: { companyName: true } } } }) : [],
+    M && filter.period !== "all" && !filter.error ? moneyReport(db, filter) : null,
   ]);
   const received = num(allPaid._sum.paid);
   const pendingAmt = num(pending._sum.balance);
@@ -73,15 +77,14 @@ export default async function DashboardPage() {
       </section>}
 
       {M && <section aria-label="Money" className="grid gap-3 lg:grid-cols-2">
-        <div className="rounded-xl border border-neutral-200 bg-white p-5">
-          <p className="text-sm text-neutral-500">Money received</p>
-          <p className="mt-1 text-3xl font-semibold tabular-nums text-green-700">{money(received)}</p>
+        <MoneyReceived filter={filter} report={report} today={ymd}>
+          <p className="mt-3 text-3xl font-semibold tabular-nums text-green-700">{money(received)}</p>
           <p className="mt-1 text-sm text-neutral-500">{money(num(receivedMonth._sum.amount))} recorded this month</p>
           <div className="mt-4 h-2 overflow-hidden rounded-full bg-red-100" aria-hidden>
             <div className="h-full rounded-full bg-green-600" style={{ width: `${collected}%` }} />
           </div>
           <p className="mt-1 text-xs text-neutral-500">{collected}% of {money(billed)} billed on jobs is collected</p>
-        </div>
+        </MoneyReceived>
         <Link href="/jobs?status=due" className="group rounded-xl border border-red-200 bg-white p-5 hover:border-red-400">
           <p className="flex items-center justify-between text-sm text-neutral-500">
             Payment pending <span className="text-red-700 group-hover:underline">See all jobs →</span>
