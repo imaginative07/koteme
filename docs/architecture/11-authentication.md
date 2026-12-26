@@ -75,6 +75,14 @@ Owner invites by email (stored normalised) → single-use link (token hashed, 7-
 - Acceptance is a conditional update (`UPDATE … SET acceptedAt = now() WHERE id = ? AND acceptedAt
   IS NULL AND expiresAt > now()`); 0 rows → link already used or expired.
 
+### Staff added directly (no invite)
+The owner may instead enter name, email and a password; the staff member can log in at once.
+- Only for an email with **no account yet**; an existing account must accept an invite itself.
+- `emailVerified` stays null (nobody proved the inbox). Such a user may log in only while they hold a
+  STAFF membership (`src/lib/auth/email-gate.ts`). Google sign-in or a password reset by the real
+  inbox holder replaces the owner-chosen password; removal from the unit ends its use.
+  A confirmation link or the superadmin's "confirm" button never confirms such a user.
+
 ### Legacy users (import)
 Bare md5 is **never stored** in the new DB (review finding 4). At import each md5 is wrapped:
 `legacyPasswordWrapped = argon2id(md5_hex)`. First password login: compute `md5(input)`, verify

@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { normaliseEmail } from "@/lib/auth/email";
+import { hasOwnerChosenPassword } from "@/lib/auth/email-gate";
 import { createToken } from "@/lib/auth/tokens";
 import { sendEmail } from "@/lib/notify/email";
 import { startCreditPeriod } from "@/modules/accounts/accounts";
@@ -176,6 +177,10 @@ export async function verifyUser(admin: Superadmin, userId: string) {
   assertSuper(admin);
   const id = String(userId);
   await prisma.$transaction(async (tx) => {
+    const target = await tx.user.findUnique({ where: { id }, select: { id: true, platformRole: true, passwordHash: true, emailVerified: true, legacySource: true, onboardedAt: true } });
+    if (target?.platformRole === "NONE" && (await hasOwnerChosenPassword(target))) {
+      throw new AdminError("This person was added by their unit's owner and can already log in. They confirm the email themselves with “Forgot password?”.");
+    }
     const { count } = await tx.user.updateMany({ where: { id, emailVerified: null, platformRole: "NONE", email: { not: null } }, data: { emailVerified: new Date() } });
     if (count !== 1) throw new AdminError("User not found or already confirmed.");
     const owned = await tx.membership.findMany({ where: { userId: id, role: "OWNER" }, select: { organizationId: true } });

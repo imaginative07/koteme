@@ -3,7 +3,8 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { normaliseEmail } from "@/lib/auth/email";
-import { MIN_PASSWORD_LENGTH, hashPassword } from "@/lib/auth/password";
+import { checkSignupEmailDomain } from "@/lib/auth/email-domain";
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, hashPassword } from "@/lib/auth/password";
 import { TX_OPTIONS, lockOrganization } from "@/modules/billing/credits";
 import { sendEmail } from "@/lib/notify/email";
 import { BASELINE, normalisePermissions } from "@/lib/auth/permissions";
@@ -15,6 +16,7 @@ import { BASELINE, normalisePermissions } from "@/lib/auth/permissions";
  * - new email → the invitee sets name + password (email verified by the link);
  * - existing account → must be logged in as that account, and may not already belong to a unit;
  * - an invite link can never set or change an existing account's password.
+ * The owner can also add a new person directly, without an invite: see addStaff.
  */
 
 export class StaffError extends Error {}
@@ -37,6 +39,8 @@ async function seats(tx: Prisma.TransactionClient, organizationId: string, now: 
   return { used: staff + pending, max: org.plan?.maxStaff ?? 0, unitName: org.name };
 }
 
+const noSeat = (max: number) => (max === 0 ? "Your plan has no staff seats. Upgrade to add staff." : `All ${max} staff seats are in use.`);
+
 function appUrl(p: string) {
   return new URL(p, process.env.APP_URL ?? "http://localhost:3000").toString();
 }
@@ -56,7 +60,7 @@ export async function createInvite(owner: Owner, emailInput: string, now = new D
     await tx.invite.deleteMany({ where: { organizationId: owner.organizationId, email, acceptedAt: null } });
     const s = await seats(tx, owner.organizationId, now);
     if (s.used >= s.max) {
-      throw new StaffError(s.max === 0 ? "Your plan has no staff seats. Upgrade to add staff." : `All ${s.max} staff seats are in use.`);
+      throw new StaffError(noSeat(s.max));
     }
     await tx.invite.create({
       data: { organizationId: owner.organizationId, email, role: "STAFF", tokenHash: sha256(raw), expiresAt: new Date(now.getTime() + INVITE_TTL_MS), invitedById: owner.userId },
@@ -69,6 +73,70 @@ export async function createInvite(owner: Owner, emailInput: string, now = new D
     subject: `You're invited to join ${unitName} on Koteme`,
     text: `Hello,\n\n${unitName} has invited you to join their team on Koteme.\nAccept here (link works once, for 7 days):\n${appUrl(`/invite/${raw}`)}\n\nIf you were not expecting this, ignore this email.`,
   });
+}
+
+const addStaffSchema = z.object({
+  name: z.string().trim().min(2, "Enter their name").max(100, "Use at most 100 characters"),
+  email: z.string().trim().max(191, "Enter a valid email address").pipe(z.email("Enter a valid email address")),
+  phone: z.string().trim().regex(/^(\+?[0-9 ]{8,16})?$/, "Enter a valid phone number"),
+  password: z.string().min(MIN_PASSWORD_LENGTH, `Use at least ${MIN_PASSWORD_LENGTH} characters`).max(MAX_PASSWORD_LENGTH, `Use at most ${MAX_PASSWORD_LENGTH} characters`),
+});
+export type StaffFieldErrors = Partial<Record<keyof z.infer<typeof addStaffSchema>, string>>;
+
+/** Direct add refused; `fields` says which inputs to fix. */
+export class StaffInputError extends StaffError {
+  constructor(public fields: StaffFieldErrors) {
+    super("Not added. Please fix the fields marked in red.");
+  }
+}
+
+const ACCOUNT_EXISTS = "This email already has a Koteme account. Send them an invite instead.";
+
+/**
+ * Owner adds a staff member without an invite: they can log in at once with the password the owner
+ * chose. Only ever creates a NEW account; an existing one must accept an invite itself. The email stays
+ * unconfirmed, because nobody proved the inbox (what that means: src/lib/auth/email-gate.ts).
+ */
+export async function addStaff(owner: Owner, input: unknown, now = new Date()) {
+  assertOwner(owner);
+  const parsed = addStaffSchema.safeParse(input);
+  if (!parsed.success) {
+    const fields: StaffFieldErrors = {};
+    for (const i of parsed.error.issues) fields[i.path[0] as keyof StaffFieldErrors] ??= i.message;
+    throw new StaffInputError(fields);
+  }
+  const { name, phone, password } = parsed.data;
+  const email = normaliseEmail(parsed.data.email);
+  const blocked = await prisma.platformSetting.findUnique({ where: { key: "signup.blockedDomains" } });
+  const domain = await checkSignupEmailDomain(email, Array.isArray(blocked?.value) ? (blocked.value as string[]) : []);
+  if (!domain.ok) throw new StaffInputError({ email: domain.error });
+  const passwordHash = await hashPassword(password);
+
+  let added: { userId: string; unitName: string };
+  try {
+    added = await prisma.$transaction(async (tx) => {
+      await lockOrganization(tx, owner.organizationId);
+      if (await tx.user.findUnique({ where: { email }, select: { id: true } })) throw new StaffInputError({ email: ACCOUNT_EXISTS });
+      // A pending invite for the same person is replaced, so it does not hold a second seat.
+      await tx.invite.deleteMany({ where: { organizationId: owner.organizationId, email, acceptedAt: null } });
+      const s = await seats(tx, owner.organizationId, now);
+      if (s.used >= s.max) throw new StaffError(noSeat(s.max));
+      const user = await tx.user.create({ data: { email, name, phone: phone || null, passwordHash } });
+      await tx.membership.create({ data: { userId: user.id, organizationId: owner.organizationId, role: "STAFF", permissions: BASELINE } });
+      return { userId: user.id, unitName: s.unitName };
+    }, TX_OPTIONS);
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") throw new StaffInputError({ email: ACCOUNT_EXISTS });
+    throw e;
+  }
+
+  // The person is added, so a failing or slow mail server must not hold up the page.
+  void sendEmail({
+    to: email,
+    subject: `You were added to ${added.unitName} on Koteme`,
+    text: `Hello ${name},\n\n${added.unitName} added you to their team on Koteme. They will give you your password. Log in here:\n${appUrl("/login")}\n\nTo set your own password instead, use this page with this email address:\n${appUrl("/forgot-password")}\n\nIf you were not expecting this, ask ${added.unitName} to remove you, or contact Koteme support.`,
+  }).catch((error) => console.error(`[staff] added notice for user ${added.userId} failed:`, error));
+  return { userId: added.userId, name };
 }
 
 export async function revokeInvite(owner: Owner, inviteId: string) {

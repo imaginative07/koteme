@@ -4,6 +4,7 @@ import { auth } from "@/lib/auth/auth";
 import { prisma } from "@/lib/db/prisma";
 import { tenantDb } from "@/lib/tenancy/tenant-db";
 import { adminAreas, type AdminArea } from "./admin-areas";
+import { mayUseUnconfirmed } from "./email-gate";
 import { can, type Permission } from "./permissions";
 
 /**
@@ -22,8 +23,8 @@ export const getCurrentUser = cache(async () => {
   if (!user || user.sessionVersion !== session.sv) return null;
   // Email sign-ups must confirm their email before they can do anything. Login already refuses them;
   // this is the second lock, so no session (from any future login path) works for an unconfirmed account.
-  // Accounts imported from the old app keep their old rules.
-  if (!user.emailVerified && user.legacySource === null) return null;
+  // Exceptions (old-app accounts, staff added by their owner): see mayUseUnconfirmed.
+  if (!user.emailVerified && !(await mayUseUnconfirmed(user))) return null;
   return user;
 });
 
