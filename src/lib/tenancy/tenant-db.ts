@@ -57,7 +57,8 @@ const RELATION_FIELDS: Record<string, Set<string>> = Object.fromEntries(
 const FAN_OUT_MODELS = new Set<string>(["Plan", "PlatformSetting", "User"]);
 
 /** Profile fields a unit may edit on its own Organization row. Plan, credits, status: system only. */
-const ORG_EDITABLE_FIELDS = new Set(["name", "address", "city", "state", "gstin", "phone", "altPhone", "logoUrl", "termsText", "whatsappOnStatus"]);
+const ORG_EDITABLE_FIELDS = new Set(["name", "address", "city", "state", "gstin", "phone", "altPhone", "logoUrl", "termsText", "whatsappOnStatus",
+  "bankAccountName", "bankName", "bankAccountNumber", "bankIfsc", "bankBranch", "upiId"]);
 
 /** Walks include/select trees and rejects any path through a fan-out model's relations. */
 function assertSafeReadTree(model: string, args: AnyArgs, path: string): void {
