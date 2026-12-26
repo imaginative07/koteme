@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { prisma } from "@/lib/db/prisma";
+import { prisma, type Tx } from "@/lib/db/prisma";
 
 export type TokenPurpose = "verify-email" | "reset-password";
 
@@ -22,6 +22,11 @@ export async function createToken(purpose: TokenPurpose, userId: string): Promis
     data: { identifier, token: sha256(raw), expires: new Date(Date.now() + TTL_MS[purpose]) },
   });
   return raw;
+}
+
+/** Makes any unused emailed link of this kind stop working. */
+export async function deleteTokens(tx: Tx, purpose: TokenPurpose, userId: string): Promise<void> {
+  await tx.verificationToken.deleteMany({ where: { identifier: `${purpose}:${userId}` } });
 }
 
 /** Consumes a token atomically. Returns the userId, or null if unknown, expired or already used. */

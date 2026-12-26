@@ -22,7 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       ],
     },
     { title: "Setup", items: [...(has("quotations.edit") || has("prices.edit") ? [{ href: "/price-masters", label: "Price lists", icon: "tag" } as const] : []), ...(owner ? [{ href: "/staff", label: "Staff", icon: "team" } as const] : [])] },
-    { title: "Account", items: [{ href: "/billing", label: "Plan & billing", icon: "card" }, ...(has("settings.edit") ? [{ href: "/settings", label: "Settings", icon: "gear" } as const] : [])] },
+    { title: "Account", items: [{ href: "/billing", label: "Plan & billing", icon: "card" }, { href: "/settings", label: "Settings", icon: "gear" }] },
   ];
   return (
     <div className="min-h-screen">
