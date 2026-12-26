@@ -4,7 +4,7 @@ import { ultraMsgFromEnv } from "@/lib/notify/whatsapp";
 import { ActionForm, Field, SelectField } from "@/components/ui/form";
 import { canonicalState, stateOptions } from "@/lib/geo/india-states";
 import { hasPassword } from "@/modules/accounts/accounts";
-import { changePasswordAction, saveUnitProfileAction, uploadLogoAction } from "./actions";
+import { changePasswordAction, saveBankDetailsAction, saveUnitProfileAction, uploadLogoAction } from "./actions";
 
 export default async function SettingsPage() {
   const { user, organization: o, role, can } = await requireTenantWith();
@@ -65,6 +65,22 @@ export default async function SettingsPage() {
             </div>
           </div>
         </div>
+      )}
+      {role === "OWNER" && (
+        <section className="mt-6 rounded-lg border border-neutral-200 bg-white p-6">
+          <h2 className="font-medium">Bank details</h2>
+          <p className="mb-4 mt-1 text-sm text-neutral-600">Printed on all your quotation PDFs, earlier ones too, so customers know where to pay. Check the numbers carefully. Only you can change them, not your staff. Leave everything empty to print nothing.</p>
+          <ActionForm action={saveBankDetailsAction} submitLabel="Save bank details">
+            <Field label="Account holder name" name="bankAccountName" autoComplete="off" defaultValue={o.bankAccountName ?? ""} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Bank name" name="bankName" autoComplete="off" defaultValue={o.bankName ?? ""} />
+              <Field label="Branch" name="bankBranch" autoComplete="off" defaultValue={o.bankBranch ?? ""} />
+              <Field label="Account number" name="bankAccountNumber" autoComplete="off" defaultValue={o.bankAccountNumber ?? ""} />
+              <Field label="IFSC" name="bankIfsc" autoComplete="off" defaultValue={o.bankIfsc ?? ""} hint="11 characters, e.g. SBIN0001234" />
+            </div>
+            <Field label="UPI ID (optional)" name="upiId" autoComplete="off" defaultValue={o.upiId ?? ""} hint="e.g. name@bank" />
+          </ActionForm>
+        </section>
       )}
       <section className="mt-6 rounded-lg border border-neutral-200 bg-white p-6">
         <h2 className="font-medium">Change password</h2>

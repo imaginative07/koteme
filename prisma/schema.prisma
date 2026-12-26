@@ -68,6 +68,13 @@ model Organization {
   spamAt       DateTime?    // marked as spam by the superadmin: suspended and left out of platform figures // WhatsApp the customer when a job's work status changes (legacy behaviour)
   logoUrl      String?
   termsText    String?      @db.Text
+  // Printed on quotation PDFs; changed by the unit OWNER only (src/modules/settings/bank-details.ts).
+  bankAccountName   String? @db.VarChar(120)
+  bankName          String? @db.VarChar(120)
+  bankAccountNumber String? @db.VarChar(20)
+  bankIfsc          String? @db.VarChar(11)
+  bankBranch        String? @db.VarChar(120)
+  upiId             String? @db.VarChar(100)
   trialEndsAt  DateTime?
   planId       String?      // current plan (Free units have no Subscription row)
   plan         Plan?        @relation(fields: [planId], references: [id])

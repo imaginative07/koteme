@@ -11,7 +11,7 @@ import type { QuotationDoc } from "./service";
  * Plan rule (docs/architecture/08): Free → no logo / terms, "Made with Koteme" footer.
  */
 export type PdfInput = {
-  unit: { name: string; address?: string | null; city?: string | null; state?: string | null; gstin?: string | null; phone?: string | null; altPhone?: string | null; termsText?: string | null };
+  unit: { name: string; address?: string | null; city?: string | null; state?: string | null; gstin?: string | null; phone?: string | null; altPhone?: string | null; termsText?: string | null; bankLines?: string[] };
   showBranding: boolean; // false on Free
   logo?: Buffer | null; // printed only when showBranding
   quotation: { number: string | null; status: string; revision: number; date: Date; preparedBy?: string | null; subtotal: number; tax: number; total: number; doc: QuotationDoc };
@@ -392,6 +392,14 @@ export function renderQuotationPdf(input: PdfInput, opts: Opts = {}): Promise<Bu
       y += 8;
       heading("NOTES");
       flow(q.doc.notes, left, leftW, body);
+    }
+    if (unit.bankLines?.length) {
+      y += 8;
+      // Kept together: an account number on one page and its IFSC on the next invites mistakes.
+      const height = unit.bankLines.reduce((a, l) => a + wrap(l, leftW, body).length * leading(body), 15);
+      if (y + height > bottom) newPage();
+      heading("BANK DETAILS");
+      for (const l of unit.bankLines) flow(l, left, leftW, { ...body, color: INK });
     }
     const terms = input.showBranding && unit.termsText ? termLines(unit.termsText) : [];
     if (terms.length) {
