@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { prisma, type Tx } from "@/lib/db/prisma";
 import { normaliseEmail } from "@/lib/auth/email";
+import { hasOwnerChosenPassword, mayUseUnconfirmed } from "@/lib/auth/email-gate";
 import {
   MAX_PASSWORD_LENGTH,
   MIN_PASSWORD_LENGTH,
@@ -139,6 +140,8 @@ function appUrl(path: string): string {
 export async function sendVerificationEmail(userId: string): Promise<void> {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user?.email || user.emailVerified) return;
+  // They confirm the email by setting their own password ("Forgot password?"), never by a link alone.
+  if (await hasOwnerChosenPassword(user)) return;
   const token = await createToken("verify-email", user.id);
   await sendEmail({
     to: user.email,
@@ -185,7 +188,7 @@ async function blockIfDisabled(userId: string, email: string): Promise<boolean> 
 
 /**
  * Email + password check.
- * - Normal accounts must have a verified email.
+ * - Normal accounts must have a verified email, except staff added directly by their unit's owner.
  * - Imported legacy accounts (never verified in the old app) may log in with their old password,
  *   which is then rehashed with argon2id and the legacy wrapper cleared.
  */
@@ -197,12 +200,8 @@ export async function authenticateWithPassword(emailInput: string, password: str
     return { ok: false, reason: "invalid" };
   }
 
-  // Imported legacy accounts (legacySource set by the import) keep access without a verified
-  // email — they had access in the old app — on the first AND every later login.
-  const isLegacyAccount = user.legacySource !== null;
-
   if (user.passwordHash && (await verifyPassword(user.passwordHash, password))) {
-    if (!user.emailVerified && !isLegacyAccount) return { ok: false, reason: "unverified" };
+    if (!user.emailVerified && !(await mayUseUnconfirmed(user))) return { ok: false, reason: "unverified" };
     if (await blockIfDisabled(user.id, email)) return { ok: false, reason: "disabled" };
     return { ok: true, user: { id: user.id, email, name: user.name, sessionVersion: user.sessionVersion } };
   }
