@@ -24,7 +24,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
       </div>
       {(saved || deleted) && <p className="mt-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">{saved ? "Saved." : "Customer removed."}</p>}
       {error && <p role="alert" className="mt-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-      <LiveSearch path="/customers" q={q ?? ""} placeholder="Search name, contact, phone, email" />
+      <LiveSearch path="/customers" q={q ?? ""} placeholder="Search name, contact, phone, email" className="mt-4" boxClassName="max-w-md" />
       <div className="mt-4 overflow-x-auto rounded-lg border border-neutral-200 bg-white">
         <table className="min-w-full text-sm">
           <thead className="bg-neutral-50 text-left"><tr>{["Customer", "Contact", "Mobile", "Email"].map((h) => <th key={h} className="px-3 py-2 font-medium">{h}</th>)}</tr></thead>
