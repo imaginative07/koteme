@@ -1,7 +1,7 @@
 import { Prisma, type PriceItem } from "@prisma/client";
 import { can } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
-import { getTable, isPriceTable, naturalKeyOf, parsePriceData, type PriceData, type PriceTableKey } from "./registry";
+import { getTable, isPriceTable, naturalKeyOf, parsePriceData, type PriceData, type PriceFieldErrors, type PriceTableKey } from "./registry";
 
 /**
  * Price ownership rules (owner decision 2026-11-30, docs/architecture/05 + 12):
@@ -15,7 +15,8 @@ import { getTable, isPriceTable, naturalKeyOf, parsePriceData, type PriceData, t
  */
 
 export class PriceError extends Error {
-  constructor(message: string) {
+  /** Set when the row's values are invalid: one message per field. */
+  constructor(message: string, readonly fieldErrors?: PriceFieldErrors) {
     super(message);
     this.name = "PriceError";
   }
@@ -63,7 +64,7 @@ function uniqueViolation(error: unknown): never {
 
 function validate(t: PriceTableKey, input: unknown): { data: PriceData; naturalKey: string } {
   const parsed = parsePriceData(t, input);
-  if (!parsed.ok) throw new PriceError(parsed.error);
+  if (!parsed.ok) throw new PriceError(parsed.error, parsed.fieldErrors);
   return { data: parsed.data, naturalKey: naturalKeyOf(t, parsed.data) };
 }
 

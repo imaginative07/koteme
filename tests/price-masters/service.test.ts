@@ -55,7 +55,7 @@ describe("registry", () => {
   it("validates foiling rows: only Regular or Digital", () => {
     const row = (foil_type: string) => ({ foil_type, size: "18X23", min_price: "2500", price_per_inch: "0.72" });
     expect(parsePriceData("foiling_prices", row("Digital"))).toEqual({ ok: true, data: row("Digital") });
-    expect(parsePriceData("foiling_prices", row("Gold"))).toEqual({ ok: false, error: "Foiling type must be Regular or Digital" });
+    expect(parsePriceData("foiling_prices", row("Gold"))).toMatchObject({ ok: false, error: "Foiling type must be Regular or Digital" });
     expect(parsePriceData("foiling_prices", row("")).ok).toBe(false);
   });
 
@@ -95,7 +95,7 @@ describe("ownership rules", () => {
   it("plotter cutting: validated, superadmin sets the global price, a unit's edit and sizes stay private", async () => {
     const row = (small_price: string, size = "13X19", material = "Sticker") => ({ size, material, sheet_width: "12.5", sheet_height: "18.5", sheet_qty: 100, small_price, bulk_price: "8" });
     expect(parsePriceData("plotter_cutting", row("10")).ok).toBe(true);
-    expect(parsePriceData("plotter_cutting", row("10", "13X19", "Foam"))).toEqual({ ok: false, error: "Material must be Card or Sticker" });
+    expect(parsePriceData("plotter_cutting", row("10", "13X19", "Foam"))).toMatchObject({ ok: false, error: "Material must be Card or Sticker" });
     await expect(saveGlobal({ userId: "x", platformRole: "ADMIN" }, "plotter_cutting", row("10"))).rejects.toBeInstanceOf(PriceError);
     await saveGlobal(SUPER, "plotter_cutting", row("10"));
     await saveUnitRow(A, "plotter_cutting", row("12"));

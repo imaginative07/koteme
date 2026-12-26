@@ -152,6 +152,7 @@ const FIELD_INFO: Record<string, Record<string, Pick<PriceFieldDef, "label" | "c
     no_of_sheets: { label: "No of sheets", hidden: true },
   },
   gsm_prices: { paper_price_per_kg: { label: "Price per kg ₹" } },
+  specialeffect_prices: { specialeffect_type: { label: "UV print type" } },
 };
 
 /** Clearer names than the legacy-derived ones where they misled. */
@@ -160,6 +161,7 @@ const TABLE_TITLE: Record<string, string> = {
   special_paper: "Special paper (price per sheet)",
   gsm_prices: "Regular paper price per kg",
   pasting: "Envelope pasting",
+  specialeffect_prices: "UV Print",
 };
 
 const TABLE_INFO: Record<string, string> = {
@@ -175,7 +177,7 @@ const TABLE_INFO: Record<string, string> = {
     "Thermal lamination price per square inch of sheet, with a minimum charge. Use the same type name as in the Lamination list (e.g. Matt Lamination). A type with no thermal price here is charged at its normal lamination price.",
   coating_prices: "Coating price per square inch, with a minimum charge, by size.",
   specialeffect_prices:
-    "Special effects (spot UV, sand UV…) price per square inch, with a minimum charge. Foiling has its own list.",
+    "UV print (spot UV, sand UV…) price per square inch, with a minimum charge. Foiling has its own list.",
   plotter_cutting:
     "Plotter / shape cutting price per sheet, by size and material (Card or Sticker), for small runs and bulk. Calculated like Digital printing: sheets needed × price per sheet. The quotation form offers the sizes and materials listed here.",
   binding: "Binding, impose and folding prices by size (small / medium / large), with separate prices above 1,000 copies.",
@@ -266,11 +268,18 @@ export function tableSchema(table: PriceTableKey): z.ZodType<PriceData> {
   return schema;
 }
 
-export function parsePriceData(table: PriceTableKey, input: unknown): { ok: true; data: PriceData } | { ok: false; error: string } {
+/** Validation messages by field key, so a form can show each one next to its field. */
+export type PriceFieldErrors = Record<string, string>;
+
+export function parsePriceData(table: PriceTableKey, input: unknown): { ok: true; data: PriceData } | { ok: false; error: string; fieldErrors: PriceFieldErrors } {
   const result = tableSchema(table).safeParse(input);
   if (result.success) return { ok: true, data: result.data };
-  const issue = result.error.issues[0];
-  return { ok: false, error: issue?.message ?? "Invalid price data" };
+  const fieldErrors: PriceFieldErrors = {};
+  for (const issue of result.error.issues) {
+    const key = issue.path[0];
+    if (typeof key === "string") fieldErrors[key] ??= issue.message;
+  }
+  return { ok: false, error: result.error.issues[0]?.message ?? "Invalid price data", fieldErrors };
 }
 
 /** Normalised identity of a row: key field values, trimmed + lower-cased, joined by "|". "" for one-row tables. */

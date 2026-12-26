@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Prisma } from "@prisma/client";
 import { requirePermission } from "@/lib/auth/session";
+import { LiveSearch } from "@/components/ui/live-search";
 import { quotationName } from "@/modules/quotations/name";
 import { creditsLeft, getCreditSettings } from "@/modules/billing/credits";
 
@@ -59,10 +60,7 @@ export default async function QuotationsPage({ searchParams }: { searchParams: P
               className={`rounded-full px-3 py-1 ${(status ?? "") === v ? "bg-neutral-900 text-white" : "border border-neutral-300 bg-white hover:bg-neutral-50"}`}>{l}</Link>
           ))}
         </nav>
-        <form className="ml-auto w-full sm:w-72" role="search">
-          {status && <input type="hidden" name="status" value={status} />}
-          <input name="q" defaultValue={q} placeholder="Search number or customer" aria-label="Search quotations" className="w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm" />
-        </form>
+        <LiveSearch path="/quotations" q={q} params={{ status }} placeholder="Search number or customer" maxLength={80} className="ml-auto w-full sm:w-72" />
       </div>
 
       {rows.length === 0 ? (

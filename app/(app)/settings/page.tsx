@@ -1,19 +1,21 @@
+import Link from "next/link";
 import { requireTenantWith } from "@/lib/auth/session";
 import { ultraMsgFromEnv } from "@/lib/notify/whatsapp";
 import { ActionForm, Field, SelectField } from "@/components/ui/form";
 import { canonicalState, stateOptions } from "@/lib/geo/india-states";
-import { saveUnitProfileAction, uploadLogoAction } from "./actions";
+import { hasPassword } from "@/modules/accounts/accounts";
+import { changePasswordAction, saveBankDetailsAction, saveUnitProfileAction, uploadLogoAction } from "./actions";
 
 export default async function SettingsPage() {
-  const { organization: o, role, can } = await requireTenantWith();
+  const { user, organization: o, role, can } = await requireTenantWith();
+  const editUnit = can("settings.edit");
+  const withPassword = await hasPassword(user.id);
   const isFree = !!o.plan?.isFree;
   return (
     <main className="max-w-2xl">
-      <h1 className="mb-2 text-2xl font-semibold">Unit settings</h1>
-      <p className="mb-6 text-sm text-neutral-600">These details appear on your quotation PDFs.{isFree ? " Terms & conditions and your logo appear on PDFs on the Pro and Max plans." : ""}</p>
-      {!can("settings.edit") ? (
-        <p className="text-sm text-neutral-600">You do not have permission to change these details. Ask the unit owner.</p>
-      ) : (
+      <h1 className="mb-2 text-2xl font-semibold">{editUnit ? "Unit settings" : "Settings"}</h1>
+      {editUnit && <p className="mb-6 text-sm text-neutral-600">These details appear on your quotation PDFs.{isFree ? " Terms & conditions and your logo appear on PDFs on the Pro and Max plans." : ""}</p>}
+      {editUnit && (
         <div className="rounded-lg border border-neutral-200 bg-white p-6">
           <ActionForm action={saveUnitProfileAction} submitLabel="Save">
             <Field label="Printing unit name" name="name" required defaultValue={o.name} />
@@ -64,6 +66,37 @@ export default async function SettingsPage() {
           </div>
         </div>
       )}
+      {role === "OWNER" && (
+        <section className="mt-6 rounded-lg border border-neutral-200 bg-white p-6">
+          <h2 className="font-medium">Bank details</h2>
+          <p className="mb-4 mt-1 text-sm text-neutral-600">Printed on all your quotation PDFs, earlier ones too, so customers know where to pay. Check the numbers carefully. Only you can change them, not your staff. Leave everything empty to print nothing.</p>
+          <ActionForm action={saveBankDetailsAction} submitLabel="Save bank details">
+            <Field label="Account holder name" name="bankAccountName" autoComplete="off" defaultValue={o.bankAccountName ?? ""} />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Bank name" name="bankName" autoComplete="off" defaultValue={o.bankName ?? ""} />
+              <Field label="Branch" name="bankBranch" autoComplete="off" defaultValue={o.bankBranch ?? ""} />
+              <Field label="Account number" name="bankAccountNumber" autoComplete="off" defaultValue={o.bankAccountNumber ?? ""} />
+              <Field label="IFSC" name="bankIfsc" autoComplete="off" defaultValue={o.bankIfsc ?? ""} hint="11 characters, e.g. SBIN0001234" />
+            </div>
+            <Field label="UPI ID (optional)" name="upiId" autoComplete="off" defaultValue={o.upiId ?? ""} hint="e.g. name@bank" />
+          </ActionForm>
+        </section>
+      )}
+      <section className="mt-6 rounded-lg border border-neutral-200 bg-white p-6">
+        <h2 className="font-medium">Change password</h2>
+        {withPassword ? (
+          <>
+            <p className="mb-4 mt-1 text-sm text-neutral-600">For your own login. You will be logged out on every device and log in again with the new password.</p>
+            <ActionForm action={changePasswordAction} submitLabel="Change password">
+              <Field label="Current password" name="current" type="password" required autoComplete="current-password" />
+              <Field label="New password" name="password" type="password" required autoComplete="new-password" hint="At least 10 characters" />
+              <Field label="Repeat new password" name="confirm" type="password" required autoComplete="new-password" />
+            </ActionForm>
+          </>
+        ) : (
+          <p className="mt-1 text-sm text-neutral-600">You sign in with Google, so your account has no password yet. To set one, use <Link href="/forgot-password" className="underline">Forgot password?</Link> and follow the link we email you.</p>
+        )}
+      </section>
     </main>
   );
 }

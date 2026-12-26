@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { prisma, type Tx } from "@/lib/db/prisma";
 import { normaliseEmail } from "@/lib/auth/email";
+import { hasOwnerChosenPassword, mayUseUnconfirmed } from "@/lib/auth/email-gate";
 import {
   MAX_PASSWORD_LENGTH,
   MIN_PASSWORD_LENGTH,
@@ -11,7 +12,8 @@ import {
   verifyLegacyPassword,
   verifyPassword,
 } from "@/lib/auth/password";
-import { consumeToken, createToken } from "@/lib/auth/tokens";
+import { MAX_LOGIN_PASSWORD } from "@/lib/auth/login-limits";
+import { consumeToken, createToken, deleteTokens } from "@/lib/auth/tokens";
 import { sendEmail } from "@/lib/notify/email";
 import { checkSignupEmailDomain } from "@/lib/auth/email-domain";
 import { isDisabledUser, notifyDisabledAttempt } from "./disabled";
@@ -139,6 +141,8 @@ function appUrl(path: string): string {
 export async function sendVerificationEmail(userId: string): Promise<void> {
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user?.email || user.emailVerified) return;
+  // They confirm the email by setting their own password ("Forgot password?"), never by a link alone.
+  if (await hasOwnerChosenPassword(user)) return;
   const token = await createToken("verify-email", user.id);
   await sendEmail({
     to: user.email,
@@ -185,7 +189,7 @@ async function blockIfDisabled(userId: string, email: string): Promise<boolean> 
 
 /**
  * Email + password check.
- * - Normal accounts must have a verified email.
+ * - Normal accounts must have a verified email, except staff added directly by their unit's owner.
  * - Imported legacy accounts (never verified in the old app) may log in with their old password,
  *   which is then rehashed with argon2id and the legacy wrapper cleared.
  */
@@ -197,12 +201,8 @@ export async function authenticateWithPassword(emailInput: string, password: str
     return { ok: false, reason: "invalid" };
   }
 
-  // Imported legacy accounts (legacySource set by the import) keep access without a verified
-  // email — they had access in the old app — on the first AND every later login.
-  const isLegacyAccount = user.legacySource !== null;
-
   if (user.passwordHash && (await verifyPassword(user.passwordHash, password))) {
-    if (!user.emailVerified && !isLegacyAccount) return { ok: false, reason: "unverified" };
+    if (!user.emailVerified && !(await mayUseUnconfirmed(user))) return { ok: false, reason: "unverified" };
     if (await blockIfDisabled(user.id, email)) return { ok: false, reason: "disabled" };
     return { ok: true, user: { id: user.id, email, name: user.name, sessionVersion: user.sessionVersion } };
   }
@@ -241,13 +241,15 @@ export async function requestPasswordReset(emailInput: string): Promise<void> {
   });
 }
 
+function passwordLengthError(password: string): string | null {
+  if (password.length < MIN_PASSWORD_LENGTH) return `Use at least ${MIN_PASSWORD_LENGTH} characters`;
+  if (password.length > MAX_PASSWORD_LENGTH) return `Use at most ${MAX_PASSWORD_LENGTH} characters`;
+  return null;
+}
+
 export async function resetPassword(rawToken: string, newPassword: string): Promise<{ ok: boolean; error?: string }> {
-  if (newPassword.length < MIN_PASSWORD_LENGTH) {
-    return { ok: false, error: `Use at least ${MIN_PASSWORD_LENGTH} characters` };
-  }
-  if (newPassword.length > MAX_PASSWORD_LENGTH) {
-    return { ok: false, error: `Use at most ${MAX_PASSWORD_LENGTH} characters` };
-  }
+  const lengthError = passwordLengthError(newPassword);
+  if (lengthError) return { ok: false, error: lengthError };
   const userId = await consumeToken("reset-password", rawToken);
   if (!userId) return { ok: false, error: "This link is invalid or has expired." };
   const passwordHash = await hashPassword(newPassword);
@@ -263,6 +265,57 @@ export async function resetPassword(rawToken: string, newPassword: string): Prom
     },
   });
   await activateOwnedUnits(userId);
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Change password (signed-in user, Settings page)
+// ---------------------------------------------------------------------------
+
+/** False for someone who only signs in with Google: there is no current password to ask for. */
+export async function hasPassword(userId: string): Promise<boolean> {
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { passwordHash: true, legacyPasswordWrapped: true } });
+  return Boolean(user?.passwordHash || user?.legacyPasswordWrapped);
+}
+
+/**
+ * The signed-in user picks a new password after proving the current one. Ends every session, this one
+ * included (same as a reset), and cancels unused reset links.
+ */
+export async function changePassword(userId: string, currentPassword: string, newPassword: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  const lengthError = passwordLengthError(newPassword);
+  if (lengthError) return { ok: false, error: `New password: ${lengthError.toLowerCase()}.` };
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user || (!user.passwordHash && !user.legacyPasswordWrapped)) {
+    return { ok: false, error: "Your account has no password yet. Use “Forgot password?” on the log in page to set one." };
+  }
+  // Same check as login: the old app's password counts only until a new hash exists.
+  const correct =
+    currentPassword.length <= MAX_LOGIN_PASSWORD &&
+    (user.passwordHash ? await verifyPassword(user.passwordHash, currentPassword) : await verifyLegacyPassword(user.legacyPasswordWrapped!, currentPassword));
+  if (!correct) return { ok: false, error: "Your current password is incorrect." };
+  if (newPassword === currentPassword) return { ok: false, error: "The new password must be different from the current one." };
+
+  const passwordHash = await hashPassword(newPassword);
+  const changed = await prisma.$transaction(async (tx) => {
+    // Only if nothing (a reset, another change) replaced the password since it was checked above.
+    const { count } = await tx.user.updateMany({
+      where: { id: user.id, sessionVersion: user.sessionVersion },
+      data: { passwordHash, legacyPasswordWrapped: null, sessionVersion: { increment: 1 } },
+    });
+    if (count === 1) await deleteTokens(tx, "reset-password", user.id);
+    return count === 1;
+  });
+  if (!changed) return { ok: false, error: "Your password was changed somewhere else just now. Log in again." };
+
+  if (user.email) {
+    // The change is saved, so do not wait: a failing or stalled mail server must not hold up the log out.
+    void sendEmail({
+      to: user.email,
+      subject: "Your Koteme password was changed",
+      text: `Hello ${user.name},\n\nYour Koteme password was just changed and every device was logged out.\n\nIf this was not you, set a new password now:\n${appUrl("/forgot-password")}`,
+    }).catch((error) => console.error(`[password] change notice for user ${user.id} failed:`, error));
+  }
   return { ok: true };
 }
 

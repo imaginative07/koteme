@@ -11,13 +11,14 @@ export const USER_TABS = [["active", "Active users"], ["", "All"], ["admins", "A
 /**
  * An active user can log in now (owner decision): member of a live business (ACTIVE, not spam), with a
  * new-app password or a linked Google account, and a confirmed email (imported old-app accounts never
- * had one; they count once they have logged in here, which sets passwordHash).
+ * had one; they count once they have logged in here, which sets passwordHash). Staff added directly by
+ * their owner may log in unconfirmed (src/lib/auth/email-gate.ts), so they count too.
  */
 export const ACTIVE_MEMBER: Prisma.UserWhereInput = {
   memberships: { some: { organization: { status: "ACTIVE", spamAt: null } } },
   AND: [
     { OR: [{ passwordHash: { not: null } }, { accounts: { some: {} } }] },
-    { OR: [{ emailVerified: { not: null } }, { legacySource: { not: null } }] },
+    { OR: [{ emailVerified: { not: null } }, { legacySource: { not: null } }, { memberships: { some: { role: "STAFF" } } }] },
   ],
 };
 

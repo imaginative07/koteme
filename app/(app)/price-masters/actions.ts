@@ -21,7 +21,7 @@ export async function saveUnitPriceAction(_: PriceFormState, form: FormData): Pr
   try {
     await saveUnitRow(await actor(), table, priceInputFromForm(table, form), id);
   } catch (error) {
-    if (error instanceof PriceError) return { error: error.message };
+    if (error instanceof PriceError) return { error: error.message, fieldErrors: error.fieldErrors };
     throw error;
   }
   revalidatePath(`/price-masters/${table}`);
