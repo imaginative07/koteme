@@ -169,6 +169,45 @@ export async function restoreBusiness(admin: Superadmin, organizationId: string)
   audit(admin, "business.restore", String(organizationId));
 }
 
+/** `free`: they may now join or create a unit. `otherUnits`: units they still belong to (old-app imports only). */
+export type ReleasedStaff = { name: string; needsPassword: boolean; free: boolean; otherUnits: number };
+
+/**
+ * Frees a staff member from a unit, for when its owner cannot (unit removed or spam) or will not. One
+ * account belongs to one unit, so until then they can neither join another unit nor create their own.
+ * Their account and everything they made in the unit stay. Restoring the unit does not bring them back:
+ * its owner invites them again.
+ */
+export async function releaseStaff(admin: Superadmin, organizationId: string, membershipId: string): Promise<ReleasedStaff> {
+  assertSuper(admin);
+  // The archive of deleted old accounts is left as it was imported.
+  const where = { id: String(membershipId), organizationId: String(organizationId), role: "STAFF" as const, organization: { isArchive: false } };
+  const released = await prisma.$transaction(async (tx) => {
+    const m = await tx.membership.findFirst({ where, select: { userId: true, user: { select: { name: true, platformRole: true, emailVerified: true, legacySource: true } } } });
+    const { count } = await tx.membership.deleteMany({ where });
+    if (!m || count !== 1) throw new AdminError("Staff member not found.");
+    const otherUnits = await tx.membership.count({ where: { userId: m.userId } });
+    // Without onboardedAt their next login offers to create a unit; with it they would get "no printing unit".
+    const mayOnboard = otherUnits === 0 && m.user.platformRole === "NONE";
+    // In the old app the unit's owner typed the staff password, so it must not outlive the membership (the
+    // owner could log in as them and open a new unit). A later change cannot be told apart: always cleared.
+    // For staff added directly here, the unconfirmed email already blocks such a password (email-gate.ts).
+    const fromOldApp = m.user.legacySource === "staff";
+    await tx.user.update({
+      where: { id: m.userId },
+      data: {
+        sessionVersion: { increment: 1 },
+        ...(mayOnboard ? { onboardedAt: null } : {}),
+        ...(fromOldApp ? { passwordHash: null, legacyPasswordWrapped: null } : {}),
+      },
+    });
+    return { userId: m.userId, name: m.user.name, needsPassword: fromOldApp || m.user.emailVerified === null, free: mayOnboard, otherUnits };
+  });
+  const { userId, ...result } = released;
+  audit(admin, "staff.release", `${userId} unit=${organizationId}`);
+  return result;
+}
+
 /**
  * Marks a unit person's email as confirmed without the email link (superadmin vouches) and activates
  * the units they own that were waiting for it. Not for platform admins.

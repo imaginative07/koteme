@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { requireSuperadmin } from "@/lib/auth/session";
 import { AdminError } from "@/modules/admin/service";
 import type { LinkState, RemoveState } from "@/components/admin/business-forms";
-import { createBusiness, ownerSetPasswordLink, removeBusiness, restoreBusiness, updateBusiness, verifyUser } from "@/modules/admin/businesses";
+import { createBusiness, ownerSetPasswordLink, releaseStaff, removeBusiness, restoreBusiness, updateBusiness, verifyUser } from "@/modules/admin/businesses";
 
 const appUrl = (path: string) => new URL(path, process.env.APP_URL ?? "http://localhost:3000").toString();
 const field = (f: FormData, name: string) => String(f.get(name) ?? "");
@@ -105,4 +105,21 @@ export async function restoreBusinessAction(f: FormData) {
 export async function verifyUserAction(f: FormData) {
   const a = await sa();
   await run(safeBack(f, "/admin/users"), "Email marked as confirmed. The account can log in now.", () => verifyUser(a, field(f, "userId")));
+}
+
+export async function releaseStaffAction(f: FormData) {
+  const a = await sa();
+  const id = field(f, "organizationId");
+  const path = `/admin/units/${encodeURIComponent(id)}`;
+  let released: Awaited<ReturnType<typeof releaseStaff>>;
+  try {
+    released = await releaseStaff(a, id, field(f, "membershipId"));
+  } catch (e) {
+    if (e instanceof AdminError) back(path, e.message);
+    throw e;
+  }
+  revalidatePath("/admin", "layout");
+  const next = !released.needsPassword ? "" : " They must first use “Forgot password?” on the log in page to set their own password.";
+  const now = released.otherUnits > 0 ? " They still belong to another unit." : released.free ? " They can now join another unit or create their own." : "";
+  back(path, `${released.name} was released.${now}${next}`, "ok");
 }
