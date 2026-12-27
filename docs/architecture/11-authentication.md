@@ -83,6 +83,14 @@ The owner may instead enter name, email and a password; the staff member can log
   inbox holder replaces the owner-chosen password; removal from the unit ends its use.
   A confirmation link or the superadmin's "confirm" button never confirms such a user.
 
+### Releasing staff (superadmin)
+An account belongs to one unit, so staff of a removed or spam unit are stuck: its owner cannot remove
+them. On the unit's admin page the superadmin can release a staff member (`releaseStaff`): the
+membership goes, sessions end, and `onboardedAt` is cleared so they can create a unit or accept an
+invite. An owner-chosen password never survives: directly added staff stay unconfirmed, and imported old-app
+staff (their owner typed the password there) get theirs cleared; both use "Forgot password?" or Google.
+Owners cannot be released.
+
 ### Legacy users (import)
 Bare md5 is **never stored** in the new DB (review finding 4). At import each md5 is wrapped:
 `legacyPasswordWrapped = argon2id(md5_hex)`. First password login: compute `md5(input)`, verify
