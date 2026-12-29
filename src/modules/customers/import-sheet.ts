@@ -176,6 +176,11 @@ export function toImportRows(rows: string[][], headerRow: number, map: Mapping):
   return out;
 }
 
+/** The server takes at most 2 MB per request (next.config.mjs). The rest is room for the ticked rows. */
+export const MAX_SEND_BYTES = 1_900_000;
+/** Long addresses reach this before the row limit does, mostly in Hindi: 3 bytes a letter. */
+export const tooBigToSend = (rows: ImportRow[]) => new TextEncoder().encode(JSON.stringify(rows)).length > MAX_SEND_BYTES;
+
 // ---------------------------------------------------------------- Excel files to download
 
 const WIDTHS = [32, 24, 18, 18, 28, 44];
