@@ -41,7 +41,7 @@ export function SearchSelect({ value, options, onChange, className, fallbackLabe
     const groups = groupOf(options);
     const known = options.some((o) => o.value === value);
     return (
-      <select className={className} value={value} onChange={(e) => onChange(e.target.value)}>
+      <select className={`${className} select-arrow`} value={value} onChange={(e) => onChange(e.target.value)}>
         {!known && <option value={value}>{fallbackLabel ?? value}</option>}
         {groups.map(([g, os]) =>
           g ? <optgroup key={g} label={g}>{os.map(opt)}</optgroup> : os.map(opt),
@@ -133,14 +133,13 @@ function Combo({ value, options, onChange, className, fallbackLabel }: Omit<Prop
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={`${id}-list`}
-        className={`${className} flex items-center justify-between gap-2 text-left`}
+        className={`${className} select-arrow flex items-center text-left`}
         onClick={() => (open ? close(false) : openList())}
         onKeyDown={(e) => {
           if (!open && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); openList(); }
         }}
       >
         <span className="truncate">{current?.label ?? fallbackLabel ?? (value || "Choose…")}</span>
-        <span aria-hidden="true" className="text-neutral-400">▾</span>
       </button>
       {open && (
         // preventDefault: a click inside the panel must not re-trigger the surrounding <label>.
@@ -153,15 +152,15 @@ function Combo({ value, options, onChange, className, fallbackLabel }: Omit<Prop
             aria-activedescendant={pickable[active] ? `${id}-o${active}` : undefined}
             autoComplete="off"
             placeholder={`Search ${options.length} choices…`}
-            className="block w-full rounded-t-md border-b border-neutral-200 px-2 py-1.5 text-sm outline-none"
+            className="block w-full rounded-t-md border-b border-neutral-200 px-3 py-2.5 text-base outline-none"
             value={query}
             onChange={(e) => { setQuery(e.target.value); setActive(0); }}
             onKeyDown={onKey}
           />
-          <ul ref={list} id={`${id}-list`} role="listbox" className="max-h-64 overflow-auto py-1 text-sm">
+          <ul ref={list} id={`${id}-list`} role="listbox" className="max-h-64 overflow-auto py-1 text-base">
             {groupOf(matches).map(([g, os]) => (
               <li key={g || "_"} role="presentation">
-                {g && <span className="block px-2 pb-0.5 pt-1.5 text-xs font-medium uppercase tracking-wide text-neutral-500">{g}</span>}
+                {g && <span className="block px-3 pb-1 pt-2 text-sm font-medium uppercase tracking-wide text-neutral-600">{g}</span>}
                 <ul role="presentation">
                   {os.map((o) => {
                     const i = o.disabled ? -1 : ++index;
@@ -174,7 +173,7 @@ function Combo({ value, options, onChange, className, fallbackLabel }: Omit<Prop
                         role="option"
                         aria-selected={selected}
                         aria-disabled={o.disabled || undefined}
-                        className={`cursor-pointer px-2 py-1.5 ${o.disabled ? "cursor-not-allowed text-neutral-400" : i === active ? "bg-neutral-100" : "hover:bg-neutral-50"} ${selected ? "font-medium" : ""}`}
+                        className={`cursor-pointer px-3 py-2 ${o.disabled ? "cursor-not-allowed text-neutral-400" : i === active ? "bg-neutral-100" : "hover:bg-neutral-50"} ${selected ? "font-medium" : ""}`}
                         onMouseDown={(e) => e.preventDefault()}
                         onMouseEnter={() => i >= 0 && setActive(i)}
                         onClick={() => choose(o)}
@@ -186,7 +185,7 @@ function Combo({ value, options, onChange, className, fallbackLabel }: Omit<Prop
                 </ul>
               </li>
             ))}
-            {matches.length === 0 && <li role="presentation" className="px-2 py-2 text-neutral-500">No match. Clear the search to see every choice.</li>}
+            {matches.length === 0 && <li role="presentation" className="px-3 py-2 text-neutral-600">No match. Clear the search to see every choice.</li>}
           </ul>
         </span>
       )}
