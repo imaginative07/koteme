@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db/prisma";
 import { md5Hex, verifyPassword, wrapLegacyMd5 } from "@/lib/auth/password";
+import { loginState, startLogin } from "@/lib/auth/login-limits";
 import { createToken, consumeToken } from "@/lib/auth/tokens";
 import {
   authenticateWithPassword,
@@ -120,11 +121,14 @@ describe("password reset and session revocation", () => {
     const token = await createToken("reset-password", user.id);
     // Too long (not checkable at login): refused, and the link still works.
     expect((await resetPassword(token, "x".repeat(201))).ok).toBe(false);
+    for (let i = 0; i < 5; i++) startLogin("owner@printshop.in", "1.1.1.1");
+    expect(loginState("owner@printshop.in", "1.1.1.1").minutesLeft).toBe(30);
     expect((await resetPassword(token, "brand new password")).ok).toBe(true);
     expect((await resetPassword(token, "another password1")).ok).toBe(false);
     const after = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
     expect(after.sessionVersion).toBe(user.sessionVersion + 1);
     expect(after.emailVerified).not.toBeNull();
+    expect(startLogin("owner@printshop.in", "1.1.1.1")).toBe("ok"); // the reset ended the wait
     expect((await authenticateWithPassword("owner@printshop.in", "brand new password")).ok).toBe(true);
   });
 

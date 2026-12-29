@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireTenantWith } from "@/lib/auth/session";
 import { CustomerError, createCustomer, deleteCustomer, updateCustomer } from "@/modules/customers/service";
+import { checkCustomerImport, importCustomers, type RowCheck } from "@/modules/customers/import";
+import type { ImportRow } from "@/modules/customers/import-sheet";
 import { JobError } from "@/modules/jobs/service";
 import { bulkJobs, type BulkJobOp, type BulkOutcome } from "@/modules/jobs/bulk";
 import type { FormState } from "@/components/ui/form";
@@ -12,7 +14,7 @@ const fields = (f: FormData) => ({
   companyName: String(f.get("companyName") ?? ""),
   contactPerson: String(f.get("contactPerson") ?? ""),
   mobile: String(f.get("mobile") ?? ""),
-  whatsapp: String(f.get("whatsapp") ?? ""),
+  taxNumber: String(f.get("taxNumber") ?? ""),
   email: String(f.get("email") ?? ""),
   address: String(f.get("address") ?? ""),
 });
@@ -63,6 +65,34 @@ export async function bulkJobsAction(input: { customerId: string; ids: string[] 
     return { outcomes };
   } catch (e) {
     if (e instanceof JobError) return { error: e.message };
+    throw e;
+  }
+}
+
+const NO_IMPORT = "You do not have permission to add customers.";
+
+/** Import review: says for every row whether it is ready, a possible duplicate or has a problem. Saves nothing. */
+export async function checkImportAction(rows: ImportRow[]): Promise<{ error: string } | { checks: RowCheck[] }> {
+  const { db, can } = await requireTenantWith();
+  if (!can("customers.edit")) return { error: NO_IMPORT };
+  try {
+    return { checks: await checkCustomerImport(db, rows) };
+  } catch (e) {
+    if (e instanceof CustomerError) return { error: e.message };
+    throw e;
+  }
+}
+
+/** Adds the ready rows, and the possible duplicates the person ticked. */
+export async function importCustomersAction(rows: ImportRow[], addAnyway: number[]): Promise<{ error: string } | { added: number; leftOut: RowCheck[] }> {
+  const { db, can } = await requireTenantWith();
+  if (!can("customers.edit")) return { error: NO_IMPORT };
+  try {
+    const result = await importCustomers(db, rows, addAnyway);
+    revalidatePath("/customers");
+    return result;
+  } catch (e) {
+    if (e instanceof CustomerError) return { error: e.message };
     throw e;
   }
 }

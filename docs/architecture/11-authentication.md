@@ -83,6 +83,14 @@ The owner may instead enter name, email and a password; the staff member can log
   inbox holder replaces the owner-chosen password; removal from the unit ends its use.
   A confirmation link or the superadmin's "confirm" button never confirms such a user.
 
+### Releasing staff (superadmin)
+An account belongs to one unit, so staff of a removed or spam unit are stuck: its owner cannot remove
+them. On the unit's admin page the superadmin can release a staff member (`releaseStaff`): the
+membership goes, sessions end, and `onboardedAt` is cleared so they can create a unit or accept an
+invite. An owner-chosen password never survives: directly added staff stay unconfirmed, and imported old-app
+staff (their owner typed the password there) get theirs cleared; both use "Forgot password?" or Google.
+Owners cannot be released.
+
 ### Legacy users (import)
 Bare md5 is **never stored** in the new DB (review finding 4). At import each md5 is wrapped:
 `legacyPasswordWrapped = argon2id(md5_hex)`. First password login: compute `md5(input)`, verify
@@ -95,6 +103,11 @@ password".
 - Google: verify ID token via Auth.js (issuer, audience, nonce/state, PKCE). Never trust an email
   from the client.
 - Rate limit login, sign-up, password reset, onboarding (per IP + per email).
+- 5 wrong passwords for one email from one visitor: wait 30 minutes, or reset the password, which lets
+  every device try again at once (`src/lib/auth/login-limits.ts`). Kept in memory: a restart clears it, and
+  it needs one server instance. Without `TRUSTED_PROXY_HOPS` / `CLIENT_IP_HEADER` the live site does not lock.
+- The database ignores accents when it finds an email, so check a found row with `isSameEmail`, and send
+  mail to the saved address, never the typed one.
 - Session cookie `httpOnly`, `secure`, `sameSite=lax`; rotate on login; sign out everywhere button.
 - Suspended unit (`OrgStatus.SUSPENDED`) → members can log in but see only billing/support.
 - Unlinking Google allowed only if the user has a password set (never lock someone out).

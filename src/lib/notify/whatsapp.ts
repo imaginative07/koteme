@@ -22,6 +22,11 @@ export function toE164(raw: string | null | undefined): string | null {
   return null;
 }
 
+/** A customer's WhatsApp number is their mobile. The separate number saved in the past counts only when the mobile is not usable. */
+export function customerWhatsApp(c: { mobile: string | null; whatsapp: string | null } | null | undefined): string | null {
+  return toE164(c?.mobile) ?? toE164(c?.whatsapp);
+}
+
 export function ultraMsgFromEnv(): WhatsAppSender {
   const instance = process.env.ULTRAMSG_INSTANCE_ID ?? "";
   const token = process.env.ULTRAMSG_TOKEN ?? "";

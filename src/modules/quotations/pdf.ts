@@ -1,9 +1,13 @@
 import { quotationName } from "./name";
 import PDFDocument from "pdfkit";
-import { registerFonts, type Script } from "@/modules/pdf/fonts";
+import { registerFonts } from "@/modules/pdf/fonts";
+import { INK, textTools, type Style } from "@/modules/pdf/text";
 import { amountInWords } from "./amount-in-words";
+import { customerLines, typedLines } from "./customer-lines";
 import { unitPrice } from "./extra-rows";
 import type { QuotationDoc } from "./service";
+
+export { scriptOf, scriptRuns } from "@/modules/pdf/text";
 
 /**
  * Quotation PDF (pdfkit) with embedded Noto Sans fonts so user text in Hindi/Marathi (Devanagari),
@@ -30,42 +34,6 @@ type SpecLike = {
 
 const roundUp = (n: number) => Math.ceil(Math.trunc(Math.round(n * 1000) / 10) / 100);
 
-type Extra = { type?: string; material?: string; kind?: string; bothSides?: boolean; size?: string; table?: string; cardQuality?: string; rope?: string; halfCut?: boolean; dyeCharges?: number };
-const sides = (b?: boolean) => (b ? "both sides" : "one side");
-
-/**
- * Detail lines for the quotation description, like the old quotation's "Name : value" list
- * (item, size, pages, sheet, paper, printing and every finishing chosen). No prices, no internal ids.
- */
-export function specLines(spec: unknown): string[] {
-  const s = (spec ?? {}) as SpecLike & Record<string, unknown>;
-  const out: string[] = [];
-  const size = s.itemSize?.kind === "standard" ? `${s.itemSize.value} sheet` : s.itemSize ? `${s.itemSize.width} × ${s.itemSize.height} ${s.itemSize.unit}` : "";
-  out.push([s.product, size].filter(Boolean).join(" · ") + (s.pagesInItem && s.pagesInItem > 1 ? ` · ${s.pagesInItem} pages` : ""));
-  const p = (s.printing ?? {}) as NonNullable<SpecLike["printing"]> & { sheetSize?: string; pressSize?: string; samePrinting?: boolean; paper?: { quality?: string; gsm?: number; sheetSize?: string } };
-  if (p.paper?.quality) out.push(`Paper: ${p.paper.quality} ${p.paper.gsm ?? ""} GSM${p.paper.sheetSize ?? p.sheetSize ? ` (${p.paper.sheetSize ?? p.sheetSize})` : ""}`);
-  if (p.kind === "digital") out.push(`Printing: digital on ${p.item ?? ""}, ${p.sides === "both" ? "both sides" : "one side"}`);
-  else if (p.kind && p.kind !== "none") out.push(`Printing: ${p.metpet ? "metpet offset" : `offset, ${p.colors ?? ""} colour`}, ${p.sides === "both" ? "back to back" : "one side"}${p.samePrinting === false ? ", different printing" : ""}`);
-  const x = (k: string) => s[k] as Extra | undefined;
-  if (x("lamination")) out.push(`Lamination: ${x("lamination")!.type}${x("lamination")!.kind ? `, ${x("lamination")!.kind}` : ""}, ${sides(x("lamination")!.bothSides)}`);
-  if (x("coating")) out.push(`Coating: ${x("coating")!.type}, ${sides(x("coating")!.bothSides)}`);
-  if (x("specialEffect")) out.push(`UV print: ${x("specialEffect")!.type}, ${sides(x("specialEffect")!.bothSides)}`);
-  if (x("goldFoil")) out.push(`Foiling: ${x("goldFoil")!.type ?? "Regular"}, ${sides(x("goldFoil")!.bothSides)}`);
-  if (x("binding")) out.push(`Binding: ${x("binding")!.type} (${x("binding")!.size})`);
-  if (x("punching")) out.push(`Punching: ${x("punching")!.size}${x("punching")!.halfCut ? ", half cut" : ""}`);
-  if (s.creasingLines) out.push(`Creasing / half cutting: ${s.creasingLines} line(s)`);
-  if (x("plotter")) out.push(`Plotter / Shape cutting: ${x("plotter")!.material}, ${x("plotter")!.size}`);
-  if (x("embossing")) out.push("Embossing");
-  if (x("pasting")) {
-    const pa = x("pasting")!;
-    const kind = pa.table === "box_pasting" ? "box" : pa.table === "paper_bag_pasting" ? "paper bag" : "envelope";
-    out.push(`Pasting: ${kind}, ${pa.cardQuality} (${pa.size})${pa.table === "paper_bag_pasting" && pa.rope ? `, rope: ${pa.rope}` : ""}`);
-  }
-  if (x("pouch")) out.push(`Pouch: ${x("pouch")!.type}`);
-  if (s.grinding) out.push("Grinding");
-  return out.filter(Boolean);
-}
-
 /** One-line human description of a part's spec (no internal ids). */
 export function describeSpec(spec: unknown): string {
   const s = (spec ?? {}) as SpecLike;
@@ -82,32 +50,10 @@ export function describeSpec(spec: unknown): string {
   return [`${s.product ?? "Item"}`, `${s.quantity ?? ""} pcs`, size].filter(Boolean).join(" · ") + pages + ` · ${printing}${paper}`;
 }
 
-/** Which font subset covers a character (fontsource unicode-range subsets). */
-export function scriptOf(ch: string): Script {
-  const c = ch.codePointAt(0)!;
-  if ((c >= 0x0900 && c <= 0x097f) || (c >= 0xa8e0 && c <= 0xa8ff) || (c >= 0x1cd0 && c <= 0x1cf9) || c === 0x200c || c === 0x200d || c === 0x20b9 || c === 0x20a8 || c === 0x25cc) return "dev";
-  if (c <= 0xff || (c >= 0x2000 && c <= 0x206f) || c === 0x20ac || c === 0x2122) return "latin";
-  return "latinExt";
-}
-
-/** Splits text into runs of one script; spaces join the current run. Punctuation does not: only the latin files have it. */
-export function scriptRuns(text: string): { script: Script; text: string }[] {
-  const runs: { script: Script; text: string }[] = [];
-  for (const ch of Array.from(text)) {
-    const neutral = /\s/.test(ch);
-    const script = neutral && runs.length ? runs[runs.length - 1].script : scriptOf(ch);
-    const last = runs[runs.length - 1];
-    if (last && last.script === script) last.text += ch;
-    else runs.push({ script, text: ch });
-  }
-  return runs;
-}
-
 type Opts = { compress?: boolean; onText?: (text: string) => void };
 
 const NAVY = "#103a75";
 const BLUE = "#2360c4";
-const INK = "#16181d";
 const GREY = "#5b616e";
 const RULE = "#d9dce2";
 
@@ -132,48 +78,7 @@ export function renderQuotationPdf(input: PdfInput, opts: Opts = {}): Promise<Bu
 
     registerFonts(doc);
 
-    type Style = { size: number; bold?: boolean; color?: string; spacing?: number };
-    const setFont = (script: Script, s: Style) => doc.font(`${script}-${s.bold ? 700 : 400}`).fontSize(s.size);
-    const widthOf = (text: string, s: Style) =>
-      scriptRuns(text).reduce((a, r) => a + setFont(r.script, s).widthOfString(r.text, { characterSpacing: s.spacing ?? 0 }), 0);
-    const leading = (s: Style) => s.size * 1.5;
-
-    const graphemes = new Intl.Segmenter("en", { granularity: "grapheme" });
-    const wrap = (text: string, w: number, s: Style): string[] => {
-      const out: string[] = [];
-      for (const paragraph of text.split(/\r?\n/)) {
-        let line = "";
-        for (const word of paragraph.split(/\s+/).filter(Boolean)) {
-          const next = line ? `${line} ${word}` : word;
-          if (widthOf(next, s) <= w) {
-            line = next;
-            continue;
-          }
-          if (line) out.push(line);
-          line = "";
-          // A word wider than the column is cut between characters.
-          for (const { segment } of graphemes.segment(word)) {
-            if (line && widthOf(line + segment, s) > w) {
-              out.push(line);
-              line = "";
-            }
-            line += segment;
-          }
-        }
-        out.push(line);
-      }
-      return out;
-    };
-    /** One line with its top at y; `right` = the x it ends at. */
-    const drawLine = (text: string, at: { x: number } | { right: number }, y: number, s: Style) => {
-      let x = "x" in at ? at.x : at.right - widthOf(text, s);
-      for (const r of scriptRuns(text)) {
-        setFont(r.script, s).fillColor(s.color ?? INK);
-        const w = doc.widthOfString(r.text, { characterSpacing: s.spacing ?? 0 });
-        doc.text(r.text, x, y + s.size * 1.1, { lineBreak: false, baseline: "alphabetic", characterSpacing: s.spacing ?? 0 });
-        x += w;
-      }
-    };
+    const { widthOf, leading, wrap, drawLine } = textTools(doc);
     const put = (text: string, at: { x: number } | { right: number }, y: number, s: Style) => {
       opts.onText?.(text);
       drawLine(text, at, y, s);
@@ -325,6 +230,7 @@ export function renderQuotationPdf(input: PdfInput, opts: Opts = {}): Promise<Bu
     header();
     let shown = 0; // sum of the prices printed, so the total always matches the rows (older quotations stored unrounded totals)
     q.doc.items.forEach((item, i) => {
+      const typed = typedLines(item.customerText);
       item.parts.forEach((part, j) => {
         const qty = Number((part.spec as SpecLike)?.quantity) || 0;
         const price = part.price ?? (part.result ? roundUp(part.result.total) : null);
@@ -332,7 +238,8 @@ export function renderQuotationPdf(input: PdfInput, opts: Opts = {}): Promise<Bu
         row({
           no: j === 0 ? String(i + 1) : "",
           title: item.parts.length > 1 ? (j === 0 ? `${item.title} — ${part.label}` : part.label) : item.title,
-          lines: part.legacyDescription?.length ? part.legacyDescription : specLines(part.spec),
+          // The unit's own description is for the whole item: under its first row, and the other parts show only their name.
+          lines: typed.length ? (j === 0 ? typed : []) : part.legacyDescription?.length ? part.legacyDescription : customerLines(part.spec, item.title),
           error: part.result ? undefined : `Not priced: ${part.error ?? "missing price"}`,
           quantity: price !== null && qty ? `${qty.toLocaleString("en-IN")} pcs` : undefined,
           rate: price !== null && qty ? amountText(price / qty) : undefined,

@@ -11,7 +11,7 @@ import { cancelAction, deleteDraftAction, duplicateAction, emailQuotationAction 
 import { autoSendAction, prepareWhatsAppAction, revokeShareAction } from "../share-actions";
 import { SendPanel } from "@/components/quotations/send-panel";
 import { listShareLinks } from "@/modules/quotations/share";
-import { toE164, ultraMsgFromEnv } from "@/lib/notify/whatsapp";
+import { customerWhatsApp, ultraMsgFromEnv } from "@/lib/notify/whatsapp";
 
 /** The server enforces the 24 h window again on cancel; this only decides whether to show the button. */
 function withinCancelWindow(finalisedAt: Date | null): boolean {
@@ -72,7 +72,7 @@ export default async function QuotationPage({ params, searchParams }: { params: 
           quotationId={q.id}
           number={quotationName(q)}
           customer={q.customer?.contactPerson || q.customer?.companyName || null}
-          hasNumber={!!(toE164(q.customer?.whatsapp) ?? toE164(q.customer?.mobile))}
+          hasNumber={customerWhatsApp(q.customer) !== null}
           autoAvailable={ultraMsgFromEnv().configured()}
           prepare={prepareWhatsAppAction}
           auto={autoSendAction}
@@ -98,7 +98,7 @@ export default async function QuotationPage({ params, searchParams }: { params: 
               showMissing={check === "1"}
               initial={{
                 customerId: q.customerId,
-                items: doc.items.map((i) => ({ title: i.title, parts: i.parts.map((p) => ({ label: p.label, spec: p.spec as Record<string, unknown> })) })),
+                items: doc.items.map((i) => ({ title: i.title, customerText: i.customerText, parts: i.parts.map((p) => ({ label: p.label, spec: p.spec as Record<string, unknown> })) })),
                 quotes: doc.items.map((i) => i.parts.map((p) => p.result ?? null)),
                 notes: doc.notes,
                 gstPercent: doc.gstPercent,
@@ -115,6 +115,7 @@ export default async function QuotationPage({ params, searchParams }: { params: 
           <div className="mt-4 flex flex-wrap gap-3">
             {canRevise && <Link href={`/quotations/${q.id}?edit=1`} className="rounded-md border px-3 py-1.5 text-sm">Edit</Link>}
             {canEdit && <form action={duplicateAction}>{hidden}<button className="rounded-md border px-3 py-1.5 text-sm">Duplicate as new</button></form>}
+            {q.status === "FINALISED" && <a href={`/quotations/${q.id}/job-card`} target="_blank" rel="noopener" className="rounded-md border px-3 py-1.5 text-sm">Job card</a>}
             {q.status === "FINALISED" && can("jobs.edit") && <Link href={`/jobs/new?quotationId=${q.id}`} className="rounded-md border px-3 py-1.5 text-sm">Create job</Link>}
             {q.status === "FINALISED" && canSend && (
               <form action={emailQuotationAction} className="flex gap-2">

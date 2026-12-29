@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
-import { normaliseEmail } from "@/lib/auth/email";
+import { isSameEmail, normaliseEmail } from "@/lib/auth/email";
 import { checkSignupEmailDomain } from "@/lib/auth/email-domain";
 import { sendEmail } from "@/lib/notify/email";
 import { startCreditPeriod } from "./accounts";
@@ -63,6 +63,7 @@ export async function resolveGoogleSignIn(profile: GoogleProfile): Promise<Googl
   // 2. Known email, no Google link yet.
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
+    if (!isSameEmail(existing.email, email)) return { ok: false, code: "google_domain" };
     if (existing.platformRole !== "NONE") return { ok: false, code: "google_admin" };
     // Before linkExisting, which writes (session bump, password clear, unit activation).
     if (await disabled(existing.id, email)) return { ok: false, code: "account_disabled" };

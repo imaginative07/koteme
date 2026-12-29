@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth/session";
+import { customerWhatsApp } from "@/lib/notify/whatsapp";
 import { JobForm } from "@/components/customers/job-form";
 import { JobStatusSelect } from "@/components/customers/job-status-select";
 import { RecordPayment } from "@/components/customers/record-payment";
 import { PAYMENT_METHOD_LABEL } from "@/modules/jobs/service";
 import { quotationName } from "@/modules/quotations/name";
+import { ProductionDetails } from "@/components/jobs/production-details";
+import { jobCardQuotation } from "@/modules/jobs/job-card";
 import { deleteJobAction, saveJobAction } from "../actions";
 import { JobMaterials } from "./materials";
 
@@ -25,10 +28,12 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   const editable = can("jobs.edit");
   const j = await db.job.findFirst({ where: { id, deletedAt: null }, include: { customer: true } });
   if (!j) notFound();
-  const [customers, payments, quotation] = await Promise.all([
+  const [customers, payments, quotation, production] = await Promise.all([
     db.customer.findMany({ where: { OR: [{ deletedAt: null }, { id: j.customerId }] }, select: { id: true, companyName: true }, orderBy: { companyName: "asc" } }),
     seeMoney ? db.jobPayment.findMany({ where: { jobId: j.id }, orderBy: { receivedAt: "desc" } }) : [],
     j.quotationId && can("quotations.view") ? db.quotation.findFirst({ where: { id: j.quotationId }, select: { id: true, number: true, revision: true, total: true } }) : null,
+    // What to make, without prices: everyone who sees the job may see it, also without access to quotations.
+    jobCardQuotation(db, j.quotationId),
   ]);
   const amount = j.amount === null ? null : Number(j.amount);
   const paid = Number(j.paid ?? 0);
@@ -37,7 +42,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
   const late = j.deliveryDate && j.deliveryDate.toISOString().slice(0, 10) < today && (j.workStatus === "PENDING" || j.workStatus === "ONGOING");
   const c = j.customer;
-  const wa = c.whatsapp || c.mobile;
+  const wa = customerWhatsApp(c) ?? (c.mobile || c.whatsapp);
   const legacyPaid = paid - payments.reduce((a, p) => a + Number(p.amount), 0);
 
   return (
@@ -54,6 +59,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
             <div className="mt-3 flex flex-wrap gap-2 text-sm">
               {c.mobile && <a href={`tel:${c.mobile.replace(/[^\d+]/g, "")}`} className="rounded-md border border-neutral-300 bg-white px-3 py-1.5 hover:bg-neutral-50">Call</a>}
               {seeMoney && amount ? <a href={`/jobs/${j.id}/invoice`} target="_blank" rel="noopener noreferrer" className="rounded-md bg-neutral-900 px-3 py-1.5 text-white hover:bg-neutral-800">Create invoice</a> : null}
+              <a href={`/jobs/${j.id}/job-card`} target="_blank" rel="noopener" className="rounded-md border border-neutral-300 bg-white px-3 py-1.5 hover:bg-neutral-50">Job card</a>
               {wa && <a href={`https://wa.me/${waNumber(wa)}`} target="_blank" rel="noopener noreferrer" className="rounded-md border border-neutral-300 bg-white px-3 py-1.5 hover:bg-neutral-50">WhatsApp</a>}
             </div>
           </div>
@@ -125,6 +131,8 @@ export default async function JobPage({ params, searchParams }: { params: Promis
           </ul>
         </section>}
       </div>
+
+      {production && <ProductionDetails quotation={production} />}
 
       <JobMaterials
         actor={{ userId: user.id, organizationId: organization.id, role, permissions }}

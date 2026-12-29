@@ -19,7 +19,8 @@ export const customerSchema = z.object({
   companyName: z.string().trim().min(2, "Enter the customer's company or name").max(120),
   contactPerson: opt(80),
   mobile: phone.optional().transform((v) => (v ? v : null)),
-  whatsapp: phone.optional().transform((v) => (v ? v : null)),
+  // Any country's tax number, so only its characters are checked.
+  taxNumber: z.string().trim().toUpperCase().max(30, "Use at most 30 characters for the GST / TAX number").regex(/^([A-Z0-9][A-Z0-9 ./-]*)?$/, "Enter a valid GST / TAX number (letters and numbers)").optional().transform((v) => (v ? v : null)),
   email: z.string().trim().max(191).optional().transform((v) => (v ? v : null)).refine((v) => v === null || z.email().safeParse(v).success, "Enter a valid email"),
   address: opt(300),
 });
@@ -63,13 +64,13 @@ export async function deleteCustomer(db: TenantDb, id: string) {
 }
 
 /** CSV with formula-injection protection (cells starting with = + - @ are prefixed with '). */
-export function customersCsv(rows: { companyName: string; contactPerson: string | null; mobile: string | null; whatsapp: string | null; email: string | null; address: string | null; createdAt: Date }[]) {
+export function customersCsv(rows: { companyName: string; contactPerson: string | null; mobile: string | null; taxNumber: string | null; email: string | null; address: string | null; createdAt: Date }[]) {
   const cell = (v: string | null) => {
     let s = v ?? "";
     if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
     return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  const head = ["Company", "Contact person", "Mobile", "WhatsApp", "Email", "Address", "Added on"];
-  const lines = rows.map((r) => [r.companyName, r.contactPerson, r.mobile, r.whatsapp, r.email, r.address, r.createdAt.toISOString().slice(0, 10)].map(cell).join(","));
+  const head = ["Company", "Contact person", "Mobile", "GST / TAX no", "Email", "Address", "Added on"];
+  const lines = rows.map((r) => [r.companyName, r.contactPerson, r.mobile, r.taxNumber, r.email, r.address, r.createdAt.toISOString().slice(0, 10)].map(cell).join(","));
   return "﻿" + [head.join(","), ...lines].join("\r\n") + "\r\n";
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 
 /** The set-password link is returned to the page once (never put in a URL or redirect). */
 export type LinkState = { error?: string; link?: string; emailed?: boolean; organizationId?: string; email?: string } | undefined;
@@ -162,5 +162,37 @@ export function RemoveBusiness({ organizationId, unitName, phrase, action }: { o
         </div>
       )}
     </>
+  );
+}
+
+/**
+ * Two clicks: "Release" explains what happens, the second button does it.
+ * `password`: what releaseStaff does to their login: an unconfirmed email blocks it, an imported one is cleared.
+ */
+export function ReleaseStaff({ organizationId, membershipId, name, email, password, action }: { organizationId: string; membershipId: string; name: string; email: string | null; password: "kept" | "blocked" | "cleared"; action: (f: FormData) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
+  if (!open) {
+    return <button type="button" onClick={() => setOpen(true)} aria-label={`Release ${name}`} className="mt-1 rounded border border-red-300 bg-white px-2 py-0.5 text-red-700 hover:bg-red-50">Release</button>;
+  }
+  return (
+    <form
+      action={(f) => startTransition(() => action(f))}
+      className="mt-1 max-w-60 space-y-2 rounded border border-red-200 bg-red-50 p-2 text-left text-neutral-700"
+    >
+      <input type="hidden" name="organizationId" value={organizationId} />
+      <input type="hidden" name="membershipId" value={membershipId} />
+      <p>Release {name} from this unit? They are signed out and lose access to it. Their past work stays here. Restoring the unit does not bring them back; its owner would have to invite them again.</p>
+      {password !== "kept" && (
+        <p className="font-medium text-red-800">
+          {password === "cleared" ? "Their password is deleted, because the unit's owner chose it in the old app." : "Their current password stops working, because the unit's owner chose it."}{" "}
+          To log in again they must be able to open emails sent to <span className="break-all">{email ?? "their email (none saved)"}</span>. Check this address with them first.
+        </p>
+      )}
+      <div className="flex justify-end gap-2">
+        <button type="button" autoFocus disabled={pending} onClick={() => setOpen(false)} className="rounded border border-neutral-300 bg-white px-2 py-0.5">Cancel</button>
+        <button disabled={pending} className="rounded bg-red-700 px-2 py-0.5 text-white disabled:opacity-60">{pending ? "Releasing…" : "Yes, release"}</button>
+      </div>
+    </form>
   );
 }

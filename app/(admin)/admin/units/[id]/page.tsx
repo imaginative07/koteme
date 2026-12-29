@@ -5,8 +5,8 @@ import { requireAdminArea } from "@/lib/auth/session";
 import { markSpamAction, unmarkSpamAction } from "../../team/actions";
 import { prisma } from "@/lib/db/prisma";
 import { adjustCreditsAction, grantPlanAction } from "../../billing/actions";
-import { ownerLinkAction, removeBusinessAction, restoreBusinessAction, updateBusinessAction, verifyUserAction } from "../actions";
-import { OwnerLinkButton, RemoveBusiness } from "@/components/admin/business-forms";
+import { ownerLinkAction, releaseStaffAction, removeBusinessAction, restoreBusinessAction, updateBusinessAction, verifyUserAction } from "../actions";
+import { OwnerLinkButton, ReleaseStaff, RemoveBusiness } from "@/components/admin/business-forms";
 import { isRemoved, removalPhrase } from "@/modules/admin/businesses";
 import { quotationName } from "@/modules/quotations/name";
 
@@ -20,7 +20,7 @@ export default async function AdminUnitPage({ params, searchParams }: { params: 
   const flash = await searchParams;
   const { superadmin } = await requireAdminArea("units");
   const now = new Date();
-  const o = await prisma.organization.findUnique({ where: { id }, include: { plan: true, members: { include: { user: { select: { id: true, name: true, email: true, phone: true, legacyPasswordWrapped: true, passwordHash: true, createdAt: true, emailVerified: true, platformRole: true } } } } } });
+  const o = await prisma.organization.findUnique({ where: { id }, include: { plan: true, members: { include: { user: { select: { id: true, name: true, email: true, phone: true, legacyPasswordWrapped: true, passwordHash: true, legacySource: true, createdAt: true, emailVerified: true, platformRole: true } } } } } });
   if (!o) notFound();
   const since30 = new Date(now.getTime() - 30 * 86_400_000);
   const [subs, ledger, quotes, quotes30, jobsOpen, jobMoney, customers, recentQuotes, plans] = await Promise.all([
@@ -94,6 +94,7 @@ export default async function AdminUnitPage({ params, searchParams }: { params: 
                       </form>
                     ) : <span className="block text-amber-700">Email not confirmed</span>
                   )}
+                  {superadmin && !o.isArchive && m.role === "STAFF" && <ReleaseStaff organizationId={o.id} membershipId={m.id} name={m.user.name} email={m.user.email} password={m.user.legacySource === "staff" ? "cleared" : m.user.emailVerified ? "kept" : "blocked"} action={releaseStaffAction} />}
                 </span>
               </li>
             ))}

@@ -12,6 +12,7 @@ import { SearchSelect } from "@/components/ui/search-select";
 import type { ItemQuote } from "@/modules/pricing/compute";
 import { CustomerPicker } from "./customer-picker";
 import { partKey, quotedTotal, quoteOf, type PartQuotes } from "@/modules/quotations/part-quotes";
+import { CUSTOMER_TEXT_MAX, customerLines } from "@/modules/quotations/customer-lines";
 import { diffDraft } from "./draft-state";
 import { editRow, rowAmount, rowsAmount, toFormRow, toSavedRows, type ExtraRowForm } from "@/modules/quotations/extra-rows";
 import { totalsOf } from "@/modules/quotations/totals";
@@ -26,11 +27,21 @@ type Spec = Record<string, unknown> & {
   printing?: Record<string, unknown>;
 };
 type Part = { label: string; spec: Spec };
-type Item = { title: string; parts: Part[] };
+type Item = { title: string; customerText?: string; parts: Part[] };
 type Customer = { id: string; companyName: string };
 type ExtraRowInput = { description: string; quantity?: number; amount: number };
 
-const input = "mt-1 block w-full rounded-md border border-neutral-300 bg-white px-2 py-1.5 text-sm";
+const box = "mt-1.5 block w-full rounded-md border border-neutral-300 bg-white px-3 text-base outline-none focus:border-neutral-900 focus:ring-2 focus:ring-neutral-900/20";
+const input = `${box} h-11`;
+const select = `${input} select-arrow`;
+const btn = "min-h-11 whitespace-nowrap rounded-md border border-neutral-400 bg-white px-4 text-base font-medium hover:bg-neutral-50";
+const CHECK_NOTE = "Koteme can make mistakes. Please double-check important details before sending.";
+const checkbox = "h-5 w-5 shrink-0 accent-neutral-900";
+const card = "rounded-lg border border-neutral-200 bg-white p-4 sm:p-5";
+const group = "rounded-md border border-neutral-200 px-3 pb-5 pt-3 sm:px-5";
+const legend = "-ml-2 px-2 text-lg font-semibold";
+/** Four fields a row only where each stays wide enough for its text. */
+const fields = "grid gap-x-4 gap-y-5 sm:grid-cols-2 xl:grid-cols-4";
 const money = (n: number) => `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const num = (v: string) => (v === "" ? undefined : Number(v));
 
@@ -42,11 +53,11 @@ function L({ label, children, field, required }: { label: string; children: Reac
   const bad = !!field && !!missing?.has(field);
   const text = field ? missing?.get(field) : undefined;
   return (
-    <label className="block text-sm" data-missing={bad || undefined}>
+    <label className="block text-[15px]" data-missing={bad || undefined}>
       <span className="font-medium">{label}</span>
       {required && <span className="text-red-600" aria-hidden="true"> *</span>}
       <span className={bad ? "block rounded-md ring-2 ring-red-500" : "contents"} aria-invalid={bad || undefined}>{children}</span>
-      {bad && <span role="alert" className="mt-0.5 block text-xs text-red-700">{text ? `${label} ${text}` : `${label} is required`}</span>}
+      {bad && <span role="alert" className="mt-1 block text-sm text-red-700">{text ? `${label} ${text}` : `${label} is required`}</span>}
     </label>
   );
 }
@@ -251,8 +262,8 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
 
   return (
     <MissingCtx.Provider value={missing}>
-    <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-4">
+    <div className="space-y-6">
+      <div className={fields}>
         <L label="Product" field="product" required>
           <SearchSelect
             className={input}
@@ -298,26 +309,26 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
         </L>
       </div>
       {size.kind === "custom" && !(bc && isBcStandard(size)) && (
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-x-4 gap-y-5 sm:grid-cols-3">
           <L label="Width" field="itemSize.width" required><input className={input} type="number" step="0.01" min={0} value={size.width || ""} onChange={(e) => set({ itemSize: { ...size, width: Number(e.target.value) } })} /></L>
           <L label="Height" field="itemSize.height" required><input className={input} type="number" step="0.01" min={0} value={size.height || ""} onChange={(e) => set({ itemSize: { ...size, height: Number(e.target.value) } })} /></L>
           <L label="Unit">
-            <select className={input} value={size.unit} onChange={(e) => set({ itemSize: { ...size, unit: e.target.value as "mm" | "inch" } })}>
+            <select className={select} value={size.unit} onChange={(e) => set({ itemSize: { ...size, unit: e.target.value as "mm" | "inch" } })}>
               <option value="mm">Millimetre</option><option value="inch">Inch</option>
             </select>
           </L>
         </div>
       )}
 
-      <fieldset className="rounded-md border border-neutral-200 p-3">
-        <legend className="px-1 text-sm font-medium">Paper &amp; sheet{digital ? " (optional for digital)" : ""}</legend>
+      <fieldset className={group}>
+        <legend className={legend}>Paper &amp; sheet{digital ? " (optional for digital)" : ""}</legend>
         {!ready ? (
-          <p className="text-sm text-neutral-500">Enter the item size and quantity to see the sheet sizes and sheets needed.</p>
+          <p className="text-[15px] text-neutral-600">Enter the item size and quantity to see the sheet sizes and sheets needed.</p>
         ) : fitting.length === 0 && !custom ? (
-          <p role="alert" className="text-sm text-red-700">The item is larger than every sheet size. Please check the item size.</p>
+          <p role="alert" className="text-[15px] text-red-700">The item is larger than every sheet size. Please check the item size.</p>
         ) : (
-          <div className="space-y-3">
-            <div className="grid gap-3 sm:grid-cols-4">
+          <div className="space-y-5">
+            <div className={fields}>
               <L label="Paper quality" field="paper.quality">
                 <SearchSelect
                   className={input}
@@ -335,9 +346,9 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
               {view.quality && (
                 <L label="Paper GSM" field="paper.gsm" required>
                   {typedGsm ? (
-                    <div className="flex gap-1">
+                    <div className="flex gap-2">
                       <input className={input} type="number" min={1} value={view.gsm ?? ""} onChange={(e) => { setOtherGsm(true); setPaper({ ...view, gsm: num(e.target.value) }); }} />
-                      {gsms.length > 0 && <button type="button" className="mt-1 whitespace-nowrap text-xs underline" onClick={() => { setOtherGsm(false); setPaper({ ...view, gsm: gsms[0] }); }}>List</button>}
+                      {gsms.length > 0 && <button type="button" className="mt-1.5 whitespace-nowrap px-1 text-[15px] underline" onClick={() => { setOtherGsm(false); setPaper({ ...view, gsm: gsms[0] }); }}>List</button>}
                     </div>
                   ) : gsms.length ? (
                     <SearchSelect
@@ -347,7 +358,7 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
                       options={[...gsms.map((g) => ({ value: String(g), label: `${g} GSM` })), ...(special ? [] : [{ value: "other", label: "Other GSM…" }])]}
                     />
                   ) : (
-                    <p className="mt-1 text-sm text-red-700">No GSM priced for this paper.</p>
+                    <p className="mt-1 text-[15px] text-red-700">No GSM priced for this paper.</p>
                   )}
                 </L>
               )}
@@ -366,39 +377,39 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
                 </L>
               )}
               {sheet && (
-                <div className="text-sm sm:self-end">
-                  <p className="text-neutral-500">{sheet.sheets.toLocaleString("en-IN")} sheets of {sheet.size}{custom ? " in" : ""}</p>
-                  {estimate && <p><span className="font-medium">Paper ≈ {money(estimate.price)}</span> <span className="text-neutral-500">({estimate.detail})</span></p>}
+                <div className="text-[15px] xl:self-end">
+                  <p className="text-neutral-600">{sheet.sheets.toLocaleString("en-IN")} sheets of {sheet.size}{custom ? " in" : ""}</p>
+                  {estimate && <p><span className="font-medium">Paper ≈ {money(estimate.price)}</span> <span className="text-neutral-600">({estimate.detail})</span></p>}
                 </div>
               )}
             </div>
             {custom && (
-              <div className="grid gap-3 sm:grid-cols-4">
+              <div className={fields}>
                 <L label="Sheet width" field="sheet.width" required><input className={input} type="number" step="0.01" min={0} value={custom.width || ""} onChange={(e) => setCustom({ width: Number(e.target.value) })} /></L>
                 <L label="Sheet height" field="sheet.height" required><input className={input} type="number" step="0.01" min={0} value={custom.height || ""} onChange={(e) => setCustom({ height: Number(e.target.value) })} /></L>
                 <L label="Unit">
-                  <select className={input} value={custom.unit} onChange={(e) => setCustom({ unit: e.target.value as CustomSheet["unit"] })}>
+                  <select className={select} value={custom.unit} onChange={(e) => setCustom({ unit: e.target.value as CustomSheet["unit"] })}>
                     <option value="inch">Inch</option><option value="cm">CM</option>
                   </select>
                 </L>
                 {custom.width > 0 && custom.height > 0 && customCount === null && (
-                  <p role="alert" className="text-sm text-red-700 sm:self-end">The item does not fit on this sheet.</p>
+                  <p role="alert" className="text-[15px] text-red-700 xl:self-end">The item does not fit on this sheet.</p>
                 )}
               </div>
             )}
             {view.quality && !custom && sheets.length === 0 && (
-              <p role="alert" className="text-sm text-red-700">No sheet size has a price for this paper and GSM that the item fits on.</p>
+              <p role="alert" className="text-[15px] text-red-700">No sheet size has a price for this paper and GSM that the item fits on.</p>
             )}
           </div>
         )}
       </fieldset>
 
-      <fieldset className="rounded-md border border-neutral-200 p-3">
-        <legend className="px-1 text-sm font-medium">Printing</legend>
-        <div className="grid gap-3 sm:grid-cols-4">
+      <fieldset className={group}>
+        <legend className={legend}>Printing</legend>
+        <div className={fields}>
           <L label="Printing type" field="printing.kind" required>
             <select
-              className={input}
+              className={select}
               value={printingType}
               onChange={(e) => {
                 const v = e.target.value;
@@ -435,20 +446,20 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
                 </L>
               )}
               <L label="Sides" field="printing.sides" required>
-                <select className={input} value={String(pr.sides)} onChange={(e) => setP({ sides: e.target.value })}>
+                <select className={select} value={String(pr.sides)} onChange={(e) => setP({ sides: e.target.value })}>
                   <option value="one">One side</option><option value="both">Back to back</option>
                 </select>
               </L>
               {!pr.metpet && pagesShown && (
                 <L label="Same / different printing">
-                  <select className={input} value={pr.samePrinting ? "same" : "different"} onChange={(e) => setP({ samePrinting: e.target.value === "same" })}>
+                  <select className={select} value={pr.samePrinting ? "same" : "different"} onChange={(e) => setP({ samePrinting: e.target.value === "same" })}>
                     <option value="same">Same printing</option><option value="different">Different printing</option>
                   </select>
                 </L>
               )}
             </>
           ) : !ready ? null : dig.length === 0 ? (
-            <p role="alert" className="text-sm text-red-700 sm:col-span-3">The item is larger than every digital sheet size.</p>
+            <p role="alert" className="text-[15px] text-red-700 sm:col-span-3">The item is larger than every digital sheet size.</p>
           ) : (
             <>
               <L label="Digital sheet — sheets needed" field="printing.sheetSize" required>
@@ -468,7 +479,7 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
                 />
               </L>
               <L label="Sides" field="printing.sides" required>
-                <select className={input} value={String(pr.sides)} onChange={(e) => setP({ sides: e.target.value })}>
+                <select className={select} value={String(pr.sides)} onChange={(e) => setP({ sides: e.target.value })}>
                   <option value="one">One side</option><option value="both">Both sides</option>
                 </select>
               </L>
@@ -477,13 +488,13 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
         </div>
       </fieldset>
 
-      <fieldset className="rounded-md border border-neutral-200 p-3">
-        <legend className="px-1 text-sm font-medium">Finishing</legend>
-        <div className="grid gap-3 sm:grid-cols-2">
+      <fieldset className={group}>
+        <legend className={legend}>Finishing</legend>
+        <div className="grid items-start gap-x-4 gap-y-3 xl:grid-cols-2">
           <Toggle label="Lamination" field="lamination" on={!!opt("lamination")} onToggle={() => toggle("lamination", { type: o.lamination[0], kind: "Normal", bothSides: false })}>
             <Pick value={String(opt("lamination")?.type)} options={lamThermal ? thermalTypes : o.lamination} onChange={(v) => set({ lamination: { ...opt("lamination"), type: v } })} />
             <select
-              className={input}
+              className={select}
               aria-label="Normal or thermal lamination"
               value={lamThermal ? "Thermal" : "Normal"}
               onChange={(e) => {
@@ -497,7 +508,7 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
             </select>
             <Sides value={!!opt("lamination")?.bothSides} onChange={(b) => set({ lamination: { ...opt("lamination"), bothSides: b } })} />
             {lamThermal && lamType && !hasType(o.thermalLamination, lamType) && (
-              <p className="col-span-2 text-xs text-amber-700">No thermal price is set for {lamType}, so its normal price is used.</p>
+              <p className="sm:col-span-2 text-sm text-amber-700">No thermal price is set for {lamType}, so its normal price is used.</p>
             )}
           </Toggle>
           <Toggle
@@ -519,21 +530,35 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
             <Sides value={!!opt("specialEffect")?.bothSides} onChange={(b) => set({ specialEffect: { ...opt("specialEffect"), bothSides: b } })} />
           </Toggle>
           <Toggle label="Foiling" field="goldFoil" on={!!opt("goldFoil")} onToggle={() => toggle("goldFoil", { type: "Regular", bothSides: false })}>
-            <select className={input} aria-label="Foiling type" value={String(opt("goldFoil")?.type ?? "Regular")} onChange={(e) => set({ goldFoil: { ...opt("goldFoil"), type: e.target.value } })}>
+            <select className={select} aria-label="Foiling type" value={String(opt("goldFoil")?.type ?? "Regular")} onChange={(e) => set({ goldFoil: { ...opt("goldFoil"), type: e.target.value } })}>
               <option value="Regular">Regular</option><option value="Digital">Digital</option>
             </select>
             <Sides value={!!opt("goldFoil")?.bothSides} onChange={(b) => set({ goldFoil: { ...opt("goldFoil"), bothSides: b } })} />
-            {foilUsesSpotUv && <p className="col-span-2 text-xs text-amber-700">No {foilType} foiling price is set for {foilSize}, so the Spot UV price is used.</p>}
+            {(["width", "height"] as const).map((k) => (
+              <L key={k} label={k === "width" ? "Foil width" : "Foil height"} field={`goldFoil.${k}`}>
+                <OptionalNumber min={0} step="any" value={opt("goldFoil")?.[k] as number | undefined} onChange={(v) => set({ goldFoil: { ...opt("goldFoil"), [k]: v } })} />
+              </L>
+            ))}
+            <L label="Unit">
+              <select className={select} value={String(opt("goldFoil")?.unit ?? "inch")} onChange={(e) => set({ goldFoil: { ...opt("goldFoil"), unit: e.target.value } })}>
+                <option value="inch">Inch</option><option value="cm">CM</option><option value="mm">Millimetre</option>
+              </select>
+            </L>
+            <L label="Foil quantity" field="goldFoil.quantity">
+              <OptionalNumber min={1} placeholder={spec.quantity ? `${spec.quantity} (item quantity)` : "Item quantity"} value={opt("goldFoil")?.quantity as number | undefined} onChange={(quantity) => set({ goldFoil: { ...opt("goldFoil"), quantity } })} />
+            </L>
+            <p className="sm:col-span-2 text-sm text-neutral-600">Leave the size blank to price foiling on the whole sheet.</p>
+            {foilUsesSpotUv && <p className="sm:col-span-2 text-sm text-amber-700">No {foilType} foiling price is set for {foilSize}, so the Spot UV price is used.</p>}
           </Toggle>
           <Toggle label="Punching / half cut" field="punching" on={!!opt("punching")} onToggle={() => toggle("punching", { size: "Small", halfCut: false })}>
-            <Pick value={String(opt("punching")?.size)} options={["Small", "Medium", "Large"]} onChange={(v) => set({ punching: { ...opt("punching"), size: v } })} />
-            <input className={input} type="number" min={1} placeholder={`Punching qty (default ${spec.quantity ?? ""})`} value={Number(opt("punching")?.quantity ?? 0) || ""} onChange={(e) => set({ punching: { ...opt("punching"), quantity: num(e.target.value) } })} />
-            <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={!!opt("punching")?.halfCut} onChange={(e) => set({ punching: { ...opt("punching"), halfCut: e.target.checked } })} />Half cut</label>
-            <input className={input} type="number" min={0} placeholder="Die making charges ₹" value={Number(opt("punching")?.dieCharges ?? 0) || ""} onChange={(e) => set({ punching: { ...opt("punching"), dieCharges: num(e.target.value) } })} />
+            <span className="sm:col-span-2"><Pick value={String(opt("punching")?.size)} options={["Small", "Medium", "Large"]} onChange={(v) => set({ punching: { ...opt("punching"), size: v } })} /></span>
+            <input className={`${input} sm:col-span-2`} type="number" min={1} placeholder={`Punching qty (default ${spec.quantity ?? ""})`} value={Number(opt("punching")?.quantity ?? 0) || ""} onChange={(e) => set({ punching: { ...opt("punching"), quantity: num(e.target.value) } })} />
+            <label className="mt-1.5 flex min-h-11 cursor-pointer items-center gap-3 text-base sm:col-span-2"><input type="checkbox" className={checkbox} checked={!!opt("punching")?.halfCut} onChange={(e) => set({ punching: { ...opt("punching"), halfCut: e.target.checked } })} />Half cut</label>
+            <input className={`${input} sm:col-span-2`} type="number" min={0} placeholder="Die making charges ₹" value={Number(opt("punching")?.dieCharges ?? 0) || ""} onChange={(e) => set({ punching: { ...opt("punching"), dieCharges: num(e.target.value) } })} />
           </Toggle>
           <Toggle label="Pasting" field="pasting" on={!!opt("pasting")} onToggle={() => toggle("pasting", { table: o.pasting[0]?.table, cardQuality: o.pasting[0]?.quality, size: "Small" })}>
             <select
-              className={input}
+              className={select}
               value={String(opt("pasting")?.table)}
               onChange={(e) => { const table = e.target.value; set({ pasting: { ...opt("pasting"), table, cardQuality: o.pasting.find((p) => p.table === table)?.quality, rope: undefined } }); }}
             >
@@ -542,7 +567,7 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
               {o.pasting.some((p) => p.table === "paper_bag_pasting") && <option value="paper_bag_pasting">Paper bag</option>}
             </select>
             <Pick value={String(opt("pasting")?.size)} options={["Small", "Medium", "Large"]} onChange={(v) => set({ pasting: { ...opt("pasting"), size: v } })} />
-            <span className="col-span-2">
+            <span className="sm:col-span-2">
               <SearchSelect
                 className={input}
                 value={String(opt("pasting")?.cardQuality)}
@@ -551,7 +576,7 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
               />
             </span>
             {opt("pasting")?.table === "paper_bag_pasting" && (o.bagRopes.length > 0 || !!opt("pasting")?.rope) && (
-              <select className={input} aria-label="Rope" value={String(opt("pasting")?.rope ?? "")} onChange={(e) => set({ pasting: { ...opt("pasting"), rope: e.target.value || undefined } })}>
+              <select className={select} aria-label="Rope" value={String(opt("pasting")?.rope ?? "")} onChange={(e) => set({ pasting: { ...opt("pasting"), rope: e.target.value || undefined } })}>
                 <option value="">No rope</option>
                 {o.bagRopes.map((r) => <option key={r} value={r}>Rope: {r}</option>)}
                 {/* A saved rope that is no longer offered (list hidden or row removed) stays visible (and can be changed) instead of silently failing. */}
@@ -579,7 +604,7 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
           >
             {cut && cutMaterial ? (
               <>
-                <select className={input} aria-label="Plotter size" value={cut.size} onChange={(e) => {
+                <select className={select} aria-label="Plotter size" value={cut.size} onChange={(e) => {
                   // A size without a price for the current material switches to the material it has.
                   const next = cuts.find((c) => c.size === e.target.value)!;
                   set({ plotter: { size: next.size, material: (next.materials.find((m) => m.material === cutMaterial.material) ?? next.materials[0]).material } });
@@ -590,38 +615,38 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
                     </option>
                   ))}
                 </select>
-                <select className={input} aria-label="Plotter material" value={cutMaterial.material} onChange={(e) => set({ plotter: { ...plotter, material: e.target.value } })}>
+                <select className={select} aria-label="Plotter material" value={cutMaterial.material} onChange={(e) => set({ plotter: { ...plotter, material: e.target.value } })}>
                   {cut.materials.map((m) => <option key={m.material} value={m.material}>{m.material}</option>)}
                 </select>
               </>
             ) : (
               // Saved choice whose price row was removed (or the item no longer fits): shown, not silently changed.
-              <p className="col-span-2 text-xs text-amber-700">{plotter?.material} on {plotter?.size} has no price for this item. Untick this section, or untick and tick it again to choose another size.</p>
+              <p className="sm:col-span-2 text-sm text-amber-700">{plotter?.material} on {plotter?.size} has no price for this item. Untick this section, or untick and tick it again to choose another size.</p>
             )}
           </Toggle>
           <Toggle label="Embossing" field="embossing" on={!!opt("embossing")} onToggle={() => toggle("embossing", { dyeCharges: 0 })}>
-            <input className={input} type="number" min={0} placeholder="Emboss dye charges ₹ (if any)" value={Number(opt("embossing")?.dyeCharges ?? 0) || ""} onChange={(e) => set({ embossing: { dyeCharges: Number(e.target.value) } })} />
+            <input className={`${input} sm:col-span-2`} type="number" min={0} placeholder="Emboss dye charges ₹ (if any)" value={Number(opt("embossing")?.dyeCharges ?? 0) || ""} onChange={(e) => set({ embossing: { dyeCharges: Number(e.target.value) } })} />
           </Toggle>
           <Toggle label="Pouch" field="pouch" on={!!opt("pouch")} onToggle={() => toggle("pouch", { type: o.pouches[0] })}>
             <Pick value={String(opt("pouch")?.type)} options={o.pouches} onChange={(v) => set({ pouch: { type: v } })} />
           </Toggle>
-          <div className="rounded-md bg-neutral-50 p-2">
-            <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={!!spec.grinding} onChange={(e) => set({ grinding: e.target.checked || undefined })} />Grinding</label>
+          <div className={finishBox}>
+            <label className={`${finishLabel} cursor-pointer`}><input type="checkbox" className={checkbox} checked={!!spec.grinding} onChange={(e) => set({ grinding: e.target.checked || undefined })} />Grinding</label>
           </div>
         </div>
       </fieldset>
 
-      <fieldset className="grid gap-3 rounded-md border border-neutral-200 p-3 sm:grid-cols-4">
-        <legend className="px-1 text-sm font-medium">Extra charges</legend>
+      <fieldset className={`${group} ${fields}`}>
+        <legend className={legend}>Extra charges</legend>
         {(["designing", "handling", "miscellaneous"] as const).map((k) => (
           <L key={k} label={`${k[0].toUpperCase()}${k.slice(1)} ₹`} field={`extras.${k}`}>
             <input className={input} type="number" min={0} value={Number((spec.extras as Record<string, number>)?.[k] ?? 0) || ""} onChange={(e) => set({ extras: { ...(spec.extras as object), [k]: num(e.target.value) } })} />
           </L>
         ))}
         <L label="Service charge" field="serviceCharge">
-          <div className="flex gap-1">
+          <div className="flex gap-2">
             <input className={input} type="number" min={0} value={Number((spec.serviceCharge as { value?: number })?.value ?? 0) || ""} onChange={(e) => set({ serviceCharge: e.target.value ? { kind: (spec.serviceCharge as { kind?: string })?.kind ?? "percent", value: Number(e.target.value) } : undefined })} />
-            <select className={input} value={(spec.serviceCharge as { kind?: string })?.kind ?? "percent"} onChange={(e) => spec.serviceCharge && set({ serviceCharge: { ...(spec.serviceCharge as object), kind: e.target.value } })}>
+            <select className={select} value={(spec.serviceCharge as { kind?: string })?.kind ?? "percent"} onChange={(e) => spec.serviceCharge && set({ serviceCharge: { ...(spec.serviceCharge as object), kind: e.target.value } })}>
               <option value="percent">%</option><option value="rupees">₹</option>
             </select>
           </div>
@@ -632,23 +657,33 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
   );
 }
 
+const finishBox = "rounded-md border border-neutral-200 bg-neutral-50";
+/** Fills the box, so a click anywhere on it ticks the choice. */
+const finishLabel = "flex min-h-12 items-center gap-3 px-3 text-base font-medium sm:px-4";
+
 function Toggle({ label, on, onToggle, disabled, hint, field, children }: { label: string; on: boolean; onToggle: () => void; disabled?: boolean; hint?: string; field?: string; children: React.ReactNode }) {
   const missing = useContext(MissingCtx);
   const bad = !!field && !!missing && [...missing.keys()].some((k) => k === field || k.startsWith(`${field}.`));
   return (
-    <div className={`rounded-md bg-neutral-50 p-2 ${bad ? "ring-2 ring-red-500" : ""}`} data-missing={bad || undefined}>
-      <label className={`flex items-center gap-2 text-sm font-medium ${disabled ? "text-neutral-400" : ""}`}><input type="checkbox" checked={on} disabled={disabled && !on} onChange={onToggle} />{label}</label>
-      {hint && <p className="mt-1 text-xs text-neutral-500">{hint}</p>}
-      {on && <div className="mt-2 grid grid-cols-2 gap-2">{children}</div>}
+    <div className={`${finishBox} ${bad ? "ring-2 ring-red-500" : ""}`} data-missing={bad || undefined}>
+      <label className={`${finishLabel} ${disabled ? "text-neutral-500" : "cursor-pointer"}`}><input type="checkbox" className={checkbox} checked={on} disabled={disabled && !on} onChange={onToggle} />{label}</label>
+      {hint && <p className="-mt-1 pb-3 pl-11 pr-4 sm:pl-12 text-sm text-neutral-600">{hint}</p>}
+      {on && <div className="grid gap-x-3 gap-y-2 px-3 pb-4 sm:grid-cols-2 sm:px-4">{children}</div>}
     </div>
   );
+}
+/** A number that may stay blank; 0 counts as blank. Keeps the typed text, so "0.5" can be typed from the 0. */
+function OptionalNumber({ value, onChange, ...rest }: { value?: number; onChange: (v?: number) => void; min?: number; step?: string; placeholder?: string }) {
+  const [text, setText] = useState("");
+  const shown = (num(text) || undefined) === value ? text : String(value ?? "");
+  return <input {...rest} className={input} type="number" value={shown} onChange={(e) => { setText(e.target.value); onChange(num(e.target.value) || undefined); }} />;
 }
 function Pick({ value, options, onChange }: { value: string; options: string[]; onChange: (v: string) => void }) {
   return <SearchSelect className={input} value={value} onChange={onChange} options={options.map((x) => ({ value: x, label: x }))} />;
 }
 function Sides({ value, onChange }: { value: boolean; onChange: (b: boolean) => void }) {
   return (
-    <select className={input} value={value ? "both" : "one"} onChange={(e) => onChange(e.target.value === "both")}>
+    <select className={select} value={value ? "both" : "one"} onChange={(e) => onChange(e.target.value === "both")}>
       <option value="one">One side</option><option value="both">Both sides</option>
     </select>
   );
@@ -847,37 +882,37 @@ export function QuoteBuilder(props: {
   return (
     <div className="space-y-6">
       {showMissing && missingList.length > 0 && (
-        <div role="alert" id="missing-fields" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+        <div role="alert" id="missing-fields" className="rounded-lg border border-red-200 bg-red-50 p-3 text-[15px] text-red-800">
           <p className="font-medium">Fill in or fix these before finalising (required fields are marked <span className="text-red-600">*</span>):</p>
           <ul className="mt-1 list-disc pl-6">{missingList.map((m) => <li key={m}>{m}</li>)}</ul>
         </div>
       )}
-      <section className="rounded-lg border border-neutral-200 bg-white p-4">
-        <div className="text-sm">
-          <span className="font-medium">Customer</span> <span className={showMissing && !customerId ? "text-xs font-medium text-red-700" : "text-xs text-neutral-500"} data-missing={(showMissing && !customerId) || undefined}>(needed to finalise)</span>
-          <div className="flex items-start gap-2">
-            <div className="flex-1">
+      <section className={card}>
+        <div className="text-[15px]">
+          <span className="font-medium">Customer</span> <span className={showMissing && !customerId ? "text-sm font-medium text-red-700" : "text-sm text-neutral-600"} data-missing={(showMissing && !customerId) || undefined}>(needed to finalise)</span>
+          <div className="flex flex-wrap items-start gap-2">
+            <div className="min-w-full flex-1 sm:min-w-0">
               <CustomerPicker customers={customers} value={customerId} onChange={setCustomerId} disabled={props.customerLocked} />
             </div>
-            {!props.customerLocked && props.canAddCustomer !== false && <button type="button" className="mt-1 whitespace-nowrap rounded-md border px-3 py-1.5 text-sm" onClick={() => setNewCustomer({ companyName: "", contactPerson: "", mobile: "" })}>New customer</button>}
+            {!props.customerLocked && props.canAddCustomer !== false && <button type="button" className={`mt-1.5 ${btn}`} onClick={() => setNewCustomer({ companyName: "", contactPerson: "", mobile: "" })}>New customer</button>}
           </div>
         </div>
-        {props.customerLocked && <p className="mt-1 text-xs text-neutral-500">A finalised quotation keeps its customer. Use “Duplicate as new” for another customer.</p>}
+        {props.customerLocked && <p className="mt-1 text-sm text-neutral-600">A finalised quotation keeps its customer. Use “Duplicate as new” for another customer.</p>}
         {newCustomer && (
-          <div className="mt-3 grid gap-2 sm:grid-cols-4">
+          <div className="mt-3 grid gap-x-4 gap-y-2 sm:grid-cols-2 xl:grid-cols-4">
             <input className={input} placeholder="Company / name" value={newCustomer.companyName} onChange={(e) => setNewCustomer({ ...newCustomer, companyName: e.target.value })} />
             <input className={input} placeholder="Contact person" value={newCustomer.contactPerson} onChange={(e) => setNewCustomer({ ...newCustomer, contactPerson: e.target.value })} />
             <input className={input} placeholder="Mobile" value={newCustomer.mobile} onChange={(e) => setNewCustomer({ ...newCustomer, mobile: e.target.value })} />
-            <button type="button" className="rounded-md bg-neutral-900 px-3 text-sm text-white" onClick={addCustomer}>Add</button>
+            <button type="button" className="mt-1.5 min-h-11 rounded-md bg-neutral-900 px-4 text-base font-medium text-white hover:bg-neutral-800" onClick={addCustomer}>Add</button>
           </div>
         )}
       </section>
 
       {items.map((item, i) => (
-        <section key={i} className="rounded-lg border border-neutral-200 bg-white p-4">
-          <div className="mb-3 flex flex-wrap items-end gap-3">
-            <label className="block min-w-[16rem] flex-1 text-sm sm:max-w-md">
-              <span className="font-medium">Product {items.length > 1 ? i + 1 : ""} / item name</span> <span className="text-xs text-neutral-500">(pick from the list or type your own; printed on the quotation)</span>
+        <section key={i} className={card}>
+          <div className="mb-5 flex flex-wrap items-start gap-3">
+            <label className="block min-w-[16rem] flex-1 text-[15px] sm:max-w-md">
+              <span className="font-medium">Product {items.length > 1 ? i + 1 : ""} / item name</span>
               <input
                 className={`${input} font-medium`}
                 list={`item-names-${i}`}
@@ -889,36 +924,37 @@ export function QuoteBuilder(props: {
               <datalist id={`item-names-${i}`}>
                 {o.products.filter((p) => !p.upcoming).map((p) => <option key={p.name} value={p.name} />)}
               </datalist>
+              <span className="mt-1.5 block text-sm text-neutral-600">Pick from the list or type your own; printed on the quotation</span>
             </label>
-            {items.length > 1 && <button type="button" className="ml-auto pb-2 text-sm text-red-700 underline" onClick={() => setItems(items.filter((_, a) => a !== i))}>Remove item</button>}
+            {items.length > 1 && <button type="button" className="ml-auto min-h-11 text-[15px] text-red-700 underline sm:mt-7" onClick={() => setItems(items.filter((_, a) => a !== i))}>Remove item</button>}
           </div>
           {item.parts.length > 1 && (
-            <p className="mb-3 rounded-md bg-neutral-50 px-3 py-2 text-xs text-neutral-600">
+            <p className="mb-3 rounded-md bg-neutral-50 px-3 py-2 text-sm text-neutral-600">
               This item has {item.parts.length} parts (e.g. inner pages and an outer cover printed on different paper). Each part is priced on its own and the quotation shows them as separate rows under this item.
             </p>
           )}
           {item.parts.map((part, j) => {
             const { quote: q, stale } = quoteOf(quotes, partKey(i, j), part.spec);
             return (
-              <div key={j} className="mb-4 border-t border-neutral-100 pt-3">
+              <div key={j} className="mb-6 border-t border-neutral-100 pt-5">
                 {item.parts.length > 1 && (
-                  <div className="mb-2 flex items-center justify-between gap-3">
-                    <label className="flex items-center gap-2 text-sm">
-                      <span className="font-semibold">Part {j + 1}:</span>
-                      <input className="rounded-md border border-neutral-300 px-2 py-1 text-sm" maxLength={40} list="part-labels" value={part.label} onChange={(e) => setPartLabel(i, j, e.target.value)} aria-label={`Part ${j + 1} name`} />
+                  <div className="mb-4 flex items-center justify-between gap-3">
+                    <label className="flex items-center gap-2 text-base">
+                      <span className="shrink-0 font-semibold">Part {j + 1}:</span>
+                      <input className={`${input} mt-0`} maxLength={40} list="part-labels" value={part.label} onChange={(e) => setPartLabel(i, j, e.target.value)} aria-label={`Part ${j + 1} name`} />
                     </label>
-                    {j > 0 && <button type="button" className="text-sm text-red-700 underline" onClick={() => setItems(items.map((it, a) => (a === i ? { ...it, parts: it.parts.filter((_, b) => b !== j) } : it)))}>Remove part</button>}
+                    {j > 0 && <button type="button" className="text-[15px] text-red-700 underline" onClick={() => setItems(items.map((it, a) => (a === i ? { ...it, parts: it.parts.filter((_, b) => b !== j) } : it)))}>Remove part</button>}
                   </div>
                 )}
                 <PartForm spec={part.spec} onChange={(s) => setPart(i, j, s)} o={o} missing={showMissing ? new Map(partMissing[i][j].map((f) => [f.key, f.reason ?? ""])) : null} />
-                <div className="mt-3 flex items-start gap-4">
-                  <button type="button" disabled={pending} className="rounded-md border px-3 py-1.5 text-sm" onClick={() => preview(i, j)}>Calculate price</button>
-                  {stale && <p role="status" className="py-1.5 text-sm text-amber-700">Something changed. Press Calculate price to update.</p>}
-                  {typeof q === "string" && <p role="alert" className="text-sm text-red-700">{q}</p>}
+                <div className="mt-5 flex flex-wrap items-start gap-4">
+                  <button type="button" disabled={pending} className="min-h-11 rounded-md bg-neutral-900 px-5 text-base font-medium text-white hover:bg-neutral-800 disabled:opacity-60" onClick={() => preview(i, j)}>Calculate price</button>
+                  {stale && <p role="status" className="py-2.5 text-[15px] text-amber-700">Something changed. Press Calculate price to update.</p>}
+                  {typeof q === "string" && <p role="alert" className="text-[15px] text-red-700">{q}</p>}
                   {q && typeof q !== "string" && (
-                    <table className="text-sm">
+                    <table className="text-[15px]">
                       <tbody>
-                        <tr><td className="pr-4 text-neutral-500">Sheets</td><td>{q.sheets.count} × {q.sheets.size}</td></tr>
+                        <tr><td className="pr-4 text-neutral-600">Sheets</td><td>{q.sheets.count} × {q.sheets.size}</td></tr>
                         {q.lines.map((l) => <tr key={l.key}><td className="pr-4">{l.label}</td><td className="text-right">{money(l.amount)}</td></tr>)}
                         {q.serviceCharge > 0 && <tr><td className="pr-4">Service charge</td><td className="text-right">{money(q.serviceCharge)}</td></tr>}
                         <tr className="font-semibold"><td className="pr-4">Part total</td><td className="text-right">{money(q.totalRounded)}</td></tr>
@@ -929,8 +965,24 @@ export function QuoteBuilder(props: {
               </div>
             );
           })}
+          <label className="mb-5 block text-[15px]">
+            <span className="font-medium">Description for customer (optional)</span>
+            <textarea
+              className={`${box} py-2.5`}
+              rows={2}
+              maxLength={CUSTOMER_TEXT_MAX}
+              placeholder="e.g. A4 brochure, 16 pages, glossy cover"
+              value={item.customerText ?? ""}
+              onChange={(e) => setItems(items.map((it, a) => (a === i ? { ...it, customerText: e.target.value } : it)))}
+            />
+            <span className="mt-1.5 block text-sm text-neutral-600">
+              {item.customerText?.trim()
+                ? "Printed on the quotation PDF instead of the automatic details. Update it if you change the item."
+                : `If blank, the PDF shows: ${item.parts.map((p) => customerLines(p.spec, item.title).join(" · ")).filter(Boolean).join(" | ") || "the item name only"}`}
+            </span>
+          </label>
           {item.parts.length < 3 && (
-            <button type="button" className="mt-1 w-full rounded-md border border-dashed border-neutral-300 px-3 py-2 text-sm text-neutral-700 hover:bg-neutral-50" onClick={() => addPart(i)}>
+            <button type="button" className="min-h-11 w-full rounded-md border border-dashed border-neutral-400 px-3 py-2 text-[15px] text-neutral-700 hover:bg-neutral-50" onClick={() => addPart(i)}>
               + Next part of this item — e.g. outer impression / cover on different paper
             </button>
           )}
@@ -939,67 +991,69 @@ export function QuoteBuilder(props: {
       <datalist id="part-labels">
         <option value="Main" /><option value="Inner pages" /><option value="Outer / cover" /><option value="Inner pages 2" />
       </datalist>
-      <button type="button" className="rounded-md border px-3 py-1.5 text-sm" onClick={() => setItems([...items, { title: `Item ${items.length + 1}`, parts: [{ label: "Main", spec: emptySpec(o) }] }])}>+ Add item</button>
+      <button type="button" className={btn} onClick={() => setItems([...items, { title: `Item ${items.length + 1}`, parts: [{ label: "Main", spec: emptySpec(o) }] }])}>+ Add item</button>
 
-      <section className="rounded-lg border border-neutral-200 bg-white p-4">
-        <div className="flex items-center justify-between">
+      <section className={card}>
+        <div className="flex items-center justify-between gap-4">
           <div>
-            <h2 className="text-sm font-medium">Extra rows</h2>
-            <p className="text-xs text-neutral-500">Anything else to charge, e.g. delivery or plate making. Quantity × price; no quantity counts as 1. Printed as its own row.</p>
+            <h2 className="text-lg font-semibold">Extra rows</h2>
+            <p className="text-sm text-neutral-600">Anything else to charge, e.g. delivery or plate making. Quantity × price; no quantity counts as 1. Printed as its own row.</p>
           </div>
           {extraRows.length < 20 && (
-            <button type="button" className="rounded-md border px-3 py-1.5 text-sm" onClick={() => setExtraRows([...extraRows, { description: "", quantity: "", price: "" }])}>+ Add row</button>
+            <button type="button" className={btn} onClick={() => setExtraRows([...extraRows, { description: "", quantity: "", price: "" }])}>+ Add row</button>
           )}
         </div>
         {extraRows.length > 0 && (
-          <div className="mt-3 space-y-2">
+          <div className="mt-3 space-y-4 sm:space-y-2">
             {extraRows.map((r, k) => (
               <div key={k} className="grid grid-cols-12 gap-2">
-                <input className={`${input} col-span-12 sm:col-span-5`} placeholder="Description" aria-label={`Description, row ${k + 1}`} maxLength={200} value={r.description} onChange={(e) => setRow(k, { description: e.target.value })} />
-                <input className={`${input} col-span-3 sm:col-span-2`} type="number" min={1} placeholder="Qty (optional)" aria-label={`Quantity, row ${k + 1}`} value={r.quantity} onChange={(e) => setRow(k, { quantity: e.target.value })} />
-                <input className={`${input} col-span-4 sm:col-span-2`} type="number" min={0} step="any" placeholder="Price ₹" aria-label={`Price per unit, row ${k + 1}`} value={r.price} onChange={(e) => setRow(k, { price: e.target.value })} />
-                <span className="col-span-3 mt-1 self-center text-right text-sm font-medium tabular-nums sm:col-span-2">{money(rowAmount(r))}</span>
-                <button type="button" className="col-span-2 mt-1 text-sm text-red-700 sm:col-span-1" aria-label={`Remove row ${k + 1}`} onClick={() => setExtraRows(extraRows.filter((_, i) => i !== k))}>✕</button>
+                <input className={`${input} col-span-12 sm:col-span-4`} placeholder="Description" aria-label={`Description, row ${k + 1}`} maxLength={200} value={r.description} onChange={(e) => setRow(k, { description: e.target.value })} />
+                <input className={`${input} col-span-6 sm:col-span-3`} type="number" min={1} placeholder="Qty (optional)" aria-label={`Quantity, row ${k + 1}`} value={r.quantity} onChange={(e) => setRow(k, { quantity: e.target.value })} />
+                <input className={`${input} col-span-6 sm:col-span-2`} type="number" min={0} step="any" placeholder="Price ₹" aria-label={`Price per unit, row ${k + 1}`} value={r.price} onChange={(e) => setRow(k, { price: e.target.value })} />
+                <span className="col-span-10 mt-1.5 self-center text-right text-[15px] font-medium tabular-nums sm:col-span-2">{money(rowAmount(r))}</span>
+                <button type="button" className="col-span-2 mt-1.5 min-h-11 text-base text-red-700 sm:col-span-1" aria-label={`Remove row ${k + 1}`} onClick={() => setExtraRows(extraRows.filter((_, i) => i !== k))}>✕</button>
               </div>
             ))}
-            <p className="text-right text-sm text-neutral-600">Extra rows: <strong>{money(extraTotal)}</strong></p>
+            <p className="text-right text-[15px] text-neutral-600">Extra rows: <strong>{money(extraTotal)}</strong></p>
           </div>
         )}
       </section>
 
-      <div className="grid gap-3 sm:grid-cols-4">
+      <section className={`${card} grid gap-x-4 gap-y-5 sm:grid-cols-4`}>
         <div className="sm:col-span-3">
           <L label="Notes on the quotation">
-            <textarea className={input} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <textarea className={`${box} py-2.5`} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
           </L>
         </div>
         <L label="GST % on the quotation (optional)">
           <input className={input} type="number" min={0} max={100} step="0.01" placeholder="e.g. 18" value={gst} onChange={(e) => setGst(e.target.value)} />
         </L>
-      </div>
-      <div className="sticky bottom-0 flex items-center justify-between gap-4 rounded-t-lg border border-neutral-200 bg-white px-4 py-3">
-        <span className="text-sm text-neutral-600">
-          Total: <strong>{money(grandTotal)}</strong>
+      </section>
+      <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-t-lg border sm:flex-nowrap border-neutral-200 bg-white px-4 py-3">
+        <span className="text-[15px] text-neutral-600">
+          Total: <strong className="text-lg text-neutral-900">{money(grandTotal)}</strong>
           {/* For the printer only: the builder is never part of the PDF or the customer share link. */}
-          <span className="mt-0.5 block text-xs text-neutral-500">Koteme can make mistakes. Please double-check important details before sending.</span>
+          <span className="mt-0.5 hidden text-sm text-neutral-600 sm:block">{CHECK_NOTE}</span>
         </span>
         <div className="flex items-center gap-3">
           {message ? (
-            <span role={message.kind === "error" ? "alert" : "status"} className={message.kind === "error" ? "text-sm text-red-700" : message.kind === "warn" ? "text-sm text-amber-700" : "text-sm text-green-700"}>{message.text}</span>
+            <span role={message.kind === "error" ? "alert" : "status"} className={message.kind === "error" ? "text-[15px] text-red-700" : message.kind === "warn" ? "text-[15px] text-amber-700" : "text-[15px] text-green-700"}>{message.text}</span>
           ) : (
-            changes.length > 0 && <span className="text-xs font-medium text-amber-700" title={changes.join("\n")}>Unsaved changes</span>
+            changes.length > 0 && <span className="text-sm font-medium text-amber-700" title={changes.join("\n")}>Unsaved changes</span>
           )}
           {props.finaliseCost ? (
             <div className="flex shrink-0 flex-col items-end gap-1">
-              <button type="button" disabled={pending || done} onClick={save} className="rounded-md bg-green-700 px-4 py-2 text-white disabled:opacity-60">{pending || done ? "Finalising…" : "Finalise"}</button>
-              <span className={`whitespace-nowrap text-xs ${props.finaliseCost.cost > props.finaliseCost.balance ? "text-red-700" : "text-neutral-500"}`}>
+              <button type="button" disabled={pending || done} onClick={save} className="min-h-11 rounded-md bg-green-700 px-6 font-medium text-white disabled:opacity-60">{pending || done ? "Finalising…" : "Finalise"}</button>
+              <span className={`whitespace-nowrap text-sm ${props.finaliseCost.cost > props.finaliseCost.balance ? "text-red-700" : "text-neutral-600"}`}>
                 {props.finaliseCost.cost ? `Uses ${props.finaliseCost.cost} credit${props.finaliseCost.cost === 1 ? "" : "s"}` : "Free"} · you have {props.finaliseCost.balance}
               </span>
             </div>
           ) : (
-            <button type="button" disabled={pending} onClick={save} className="whitespace-nowrap rounded-md bg-neutral-900 px-4 py-2 text-white disabled:opacity-60">{pending ? "Saving…" : "Save draft"}</button>
+            <button type="button" disabled={pending} onClick={save} className="min-h-11 whitespace-nowrap rounded-md bg-neutral-900 px-6 font-medium text-white disabled:opacity-60">{pending ? "Saving…" : "Save draft"}</button>
           )}
         </div>
+        {/* Phones: on its own line, so the fixed bar stays low. */}
+        <p className="basis-full text-xs text-neutral-600 sm:hidden">{CHECK_NOTE}</p>
       </div>
     </div>
   );
