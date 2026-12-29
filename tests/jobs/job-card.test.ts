@@ -37,6 +37,9 @@ describe("production details of a quotation", () => {
       Punching: "Medium, 2,500 pcs", Embossing: "Yes", Grinding: "Yes", Designing: "Included",
     });
   });
+  it("does not state colours for metpet: the form never asks them", () => {
+    expect(rows({ ...part, spec: { ...spec, printing: { ...spec.printing, metpet: true } } }).Printing).toBe("Metpet offset");
+  });
   it("matches what the pricing engine stores, for offset", () => {
     const base = { ...spec, goldFoil: undefined, punching: undefined, embossing: undefined, grinding: undefined, extras: {}, lamination: undefined, creasingLines: undefined };
     const result = computeItem(listsForLegacyUser(3), base);

@@ -72,6 +72,19 @@ describe("drafts", () => {
     expect((d.itemsJson as { extraRows: unknown[] }).extraRows).toHaveLength(2);
     await expect(createDraft(owner, { customerId, items: items(), extraRows: [{ description: " ", amount: 5 }] })).rejects.toThrow(/Describe/);
   });
+  it("the description for the customer survives saving, finalising, revising and duplicating; blank is not stored", async () => {
+    const text = "A4 brochure, 12 pages\nGlossy cover";
+    const withText = (customerText?: string) => items().map((i) => ({ ...i, customerText }));
+    const stored = (q: { itemsJson: unknown }) => (q.itemsJson as { items: { customerText?: string }[] }).items[0];
+    const q = await createDraft(owner, { customerId, items: withText(` ${text} `) });
+    expect(stored(q).customerText).toBe(text);
+    expect(stored(await saveDraft(owner, q.id, await exp(q.id), { customerId, items: withText(text) })).customerText).toBe(text);
+    expect(stored(await fin(owner, q.id)).customerText).toBe(text);
+    expect(stored(await duplicate(owner, q.id)).customerText).toBe(text);
+    expect(stored(await rev(owner, q.id, { items: withText("New words") })).customerText).toBe("New words");
+    expect(stored(await rev(owner, q.id, { items: withText("  ") }))).not.toHaveProperty("customerText");
+    await expect(createDraft(owner, { customerId, items: withText("x".repeat(501)) })).rejects.toThrow(/at most 500/);
+  });
   it("refuses a part with an oversized spec (it would be stored as sent)", async () => {
     const huge = [{ title: "Brochure", parts: [{ label: "Main", spec: { product: "x", junk: "y".repeat(25_000) } }] }];
     await expect(createDraft(owner, { customerId, items: huge })).rejects.toThrow(/too much data/);

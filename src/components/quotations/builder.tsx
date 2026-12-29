@@ -12,6 +12,7 @@ import { SearchSelect } from "@/components/ui/search-select";
 import type { ItemQuote } from "@/modules/pricing/compute";
 import { CustomerPicker } from "./customer-picker";
 import { partKey, quotedTotal, quoteOf, type PartQuotes } from "@/modules/quotations/part-quotes";
+import { CUSTOMER_TEXT_MAX, customerLines } from "@/modules/quotations/customer-lines";
 import { diffDraft } from "./draft-state";
 import { editRow, rowAmount, rowsAmount, toFormRow, toSavedRows, type ExtraRowForm } from "@/modules/quotations/extra-rows";
 import { totalsOf } from "@/modules/quotations/totals";
@@ -26,7 +27,7 @@ type Spec = Record<string, unknown> & {
   printing?: Record<string, unknown>;
 };
 type Part = { label: string; spec: Spec };
-type Item = { title: string; parts: Part[] };
+type Item = { title: string; customerText?: string; parts: Part[] };
 type Customer = { id: string; companyName: string };
 type ExtraRowInput = { description: string; quantity?: number; amount: number };
 
@@ -964,6 +965,22 @@ export function QuoteBuilder(props: {
               </div>
             );
           })}
+          <label className="mb-5 block text-[15px]">
+            <span className="font-medium">Description for customer (optional)</span>
+            <textarea
+              className={`${box} py-2.5`}
+              rows={2}
+              maxLength={CUSTOMER_TEXT_MAX}
+              placeholder="e.g. A4 brochure, 16 pages, glossy cover"
+              value={item.customerText ?? ""}
+              onChange={(e) => setItems(items.map((it, a) => (a === i ? { ...it, customerText: e.target.value } : it)))}
+            />
+            <span className="mt-1.5 block text-sm text-neutral-600">
+              {item.customerText?.trim()
+                ? "Printed on the quotation PDF instead of the automatic details. Update it if you change the item."
+                : `If blank, the PDF shows: ${item.parts.map((p) => customerLines(p.spec, item.title).join(" · ")).filter(Boolean).join(" | ") || "the item name only"}`}
+            </span>
+          </label>
           {item.parts.length < 3 && (
             <button type="button" className="min-h-11 w-full rounded-md border border-dashed border-neutral-400 px-3 py-2 text-[15px] text-neutral-700 hover:bg-neutral-50" onClick={() => addPart(i)}>
               + Next part of this item — e.g. outer impression / cover on different paper

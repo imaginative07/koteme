@@ -1,3 +1,4 @@
+import { CUSTOMER_TEXT_MAX } from "./customer-lines";
 import { roundUpRupee, totalsOf } from "./totals";
 import { Prisma } from "@prisma/client";
 import { can, type Permission } from "@/lib/auth/permissions";
@@ -37,11 +38,19 @@ const CANCEL_WINDOW_MS = DAY;
 
 /** A real spec is under 2 KB; it is stored as sent (even when it cannot be priced), so its size must be limited. */
 const MAX_SPEC_CHARS = 20_000;
+/** Fields of an item other than its parts. Every copy of an item goes through here, so none gets lost. */
+const itemHead = (i: { title: string; customerText?: string }) => ({ title: i.title, ...(i.customerText ? { customerText: i.customerText } : {}) });
+
 const partSchema = z.object({
   label: z.string().trim().min(1).max(40),
   spec: z.unknown().refine((s) => (JSON.stringify(s) ?? "").length <= MAX_SPEC_CHARS, "This item has too much data"),
 });
-const itemSchema = z.object({ title: z.string().trim().min(1).max(120), parts: z.array(partSchema).min(1).max(3) });
+const itemSchema = z.object({
+  title: z.string().trim().min(1).max(120),
+  /** Printed on the PDF instead of the automatic lines; blank = automatic. */
+  customerText: z.string().trim().max(CUSTOMER_TEXT_MAX, `“Description for customer” can have at most ${CUSTOMER_TEXT_MAX} characters`).optional(),
+  parts: z.array(partSchema).min(1).max(3),
+});
 const draftInputSchema = z.object({
   customerId: z.string().min(1).nullable().optional(),
   items: z.array(itemSchema).min(1, "Add at least one item").max(50),
@@ -67,7 +76,7 @@ export type PricedPart = {
   legacyDescription?: string[];
   legacyNotes?: string[];
 };
-export type PricedItem = { title: string; parts: PricedPart[]; total: number | null };
+export type PricedItem = { title: string; customerText?: string; parts: PricedPart[]; total: number | null };
 /** legacyTotal: the old app's total for an imported quotation, kept through edits so both can be shown. */
 export type ExtraRow = { description: string; quantity?: number; amount: number };
 export type QuotationDoc = { version: 1; items: PricedItem[]; notes?: string; gstPercent?: number; legacyTotal?: number; extraRows?: ExtraRow[] };
@@ -97,7 +106,7 @@ export function priceItems(lists: PriceLists, items: DraftInput["items"]): { doc
       }
     });
     if (itemTotal !== null) subtotal += itemTotal;
-    return { title: item.title, parts, total: itemTotal };
+    return { ...itemHead(item), parts, total: itemTotal };
   });
   return { doc: { version: 1, items: priced }, subtotal: Math.round(subtotal * 100) / 100, complete };
 }
@@ -279,7 +288,7 @@ async function completeFinalise(tx: Tx, actor: Actor, lockedOrg: Awaited<ReturnT
 
   const { doc: repriced, subtotal, complete } = priceItems(
     lists,
-    doc.items.map((i) => ({ title: i.title, parts: i.parts.map((p) => ({ label: p.label, spec: p.spec })) })),
+    doc.items.map((i) => ({ ...itemHead(i), parts: i.parts.map((p) => ({ label: p.label, spec: p.spec })) })),
   );
   if (!complete) {
     const bad = repriced.items.flatMap((i) => i.parts.filter((p) => p.error).map((p) => `${i.title} › ${p.label}: ${p.error}`));
@@ -354,7 +363,7 @@ export async function revise(actor: Actor, id: string, expected: Expected & { co
     }
     const doc: QuotationDoc = {
       version: 1,
-      items: data.items.map((i) => ({ title: i.title, total: null, parts: i.parts.map((p) => ({ label: p.label, spec: p.spec, result: null, error: null })) })),
+      items: data.items.map((i) => ({ ...itemHead(i), total: null, parts: i.parts.map((p) => ({ label: p.label, spec: p.spec, result: null, error: null })) })),
       notes: data.notes,
       gstPercent: data.gstPercent,
       extraRows: data.extraRows,
@@ -388,7 +397,7 @@ export async function duplicate(actor: Actor, id: string, customerId?: string | 
   const doc = src.itemsJson as QuotationDoc;
   return createDraft(actor, {
     customerId: customerId === undefined ? src.customerId : customerId,
-    items: doc.items.map((i) => ({ title: i.title, parts: i.parts.map((p) => ({ label: p.label, spec: p.spec })) })),
+    items: doc.items.map((i) => ({ ...itemHead(i), parts: i.parts.map((p) => ({ label: p.label, spec: p.spec })) })),
     notes: doc.notes,
     gstPercent: doc.gstPercent,
     extraRows: doc.extraRows,
