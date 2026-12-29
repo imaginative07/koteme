@@ -2,7 +2,7 @@ import { Prisma } from "@prisma/client";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { prisma, type Tx } from "@/lib/db/prisma";
-import { normaliseEmail } from "@/lib/auth/email";
+import { isSameEmail, normaliseEmail } from "@/lib/auth/email";
 import { hasOwnerChosenPassword, mayUseUnconfirmed } from "@/lib/auth/email-gate";
 import {
   MAX_PASSWORD_LENGTH,
@@ -12,7 +12,7 @@ import {
   verifyLegacyPassword,
   verifyPassword,
 } from "@/lib/auth/password";
-import { MAX_LOGIN_PASSWORD } from "@/lib/auth/login-limits";
+import { MAX_LOGIN_PASSWORD, forgetLoginTries } from "@/lib/auth/login-limits";
 import { consumeToken, createToken, deleteTokens } from "@/lib/auth/tokens";
 import { sendEmail } from "@/lib/notify/email";
 import { checkSignupEmailDomain } from "@/lib/auth/email-domain";
@@ -153,8 +153,8 @@ export async function sendVerificationEmail(userId: string): Promise<void> {
 
 /** "Resend the confirmation email": same reply whether or not the account exists (no enumeration). */
 export async function resendVerification(emailInput: string): Promise<void> {
-  const user = await prisma.user.findUnique({ where: { email: normaliseEmail(emailInput) }, select: { id: true, emailVerified: true } });
-  if (user && !user.emailVerified) await sendVerificationEmail(user.id);
+  const user = await prisma.user.findUnique({ where: { email: normaliseEmail(emailInput) }, select: { id: true, email: true, emailVerified: true } });
+  if (user && isSameEmail(user.email, emailInput) && !user.emailVerified) await sendVerificationEmail(user.id);
 }
 
 export async function verifyEmail(rawToken: string): Promise<boolean> {
@@ -196,7 +196,7 @@ async function blockIfDisabled(userId: string, email: string): Promise<boolean> 
 export async function authenticateWithPassword(emailInput: string, password: string): Promise<LoginResult> {
   const email = normaliseEmail(emailInput);
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user) {
+  if (!user || !isSameEmail(user.email, email)) {
     await burnPasswordCheck(password);
     return { ok: false, reason: "invalid" };
   }
@@ -232,7 +232,7 @@ export async function authenticateWithPassword(emailInput: string, password: str
 export async function requestPasswordReset(emailInput: string): Promise<void> {
   const email = normaliseEmail(emailInput);
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user) return;
+  if (!user || !isSameEmail(user.email, email)) return;
   const token = await createToken("reset-password", user.id);
   await sendEmail({
     to: email,
@@ -253,8 +253,9 @@ export async function resetPassword(rawToken: string, newPassword: string): Prom
   const userId = await consumeToken("reset-password", rawToken);
   if (!userId) return { ok: false, error: "This link is invalid or has expired." };
   const passwordHash = await hashPassword(newPassword);
-  await prisma.user.update({
+  const { email } = await prisma.user.update({
     where: { id: userId },
+    select: { email: true },
     data: {
       passwordHash,
       legacyPasswordWrapped: null,
@@ -264,6 +265,7 @@ export async function resetPassword(rawToken: string, newPassword: string): Prom
       sessionVersion: { increment: 1 },
     },
   });
+  if (email) forgetLoginTries(normaliseEmail(email));
   await activateOwnedUnits(userId);
   return { ok: true };
 }
@@ -309,6 +311,7 @@ export async function changePassword(userId: string, currentPassword: string, ne
   if (!changed) return { ok: false, error: "Your password was changed somewhere else just now. Log in again." };
 
   if (user.email) {
+    forgetLoginTries(normaliseEmail(user.email));
     // The change is saved, so do not wait: a failing or stalled mail server must not hold up the log out.
     void sendEmail({
       to: user.email,

@@ -6,6 +6,7 @@ import { AuthError } from "next-auth";
 import { signIn, signOut } from "@/lib/auth/auth";
 import { rememberValue } from "@/lib/auth/session-length";
 import { rateLimit } from "@/lib/rate-limit";
+import { loginState } from "@/lib/auth/login-limits";
 import { normaliseEmail } from "@/lib/auth/email";
 import { completeOnboarding } from "@/modules/accounts/google";
 import { requireUser } from "@/lib/auth/session";
@@ -54,8 +55,10 @@ export async function loginAction(_: FormState, form: FormData): Promise<FormSta
       const code = (error as AuthError & { code?: string }).code;
       if (code === "unverified") return { error: "Confirm your email first. We sent you a link when you signed up. Lost it? Use “Forgot password?” below to get back in." };
       if (code === "disabled") return { error: DISABLED_MESSAGE };
-      if (code === "rate_limited") return { error: "Too many attempts. Try again in a few minutes." };
-      return { error: "Email or password is incorrect." };
+      if (code === "rate_limited") return { error: "Too many log in attempts. Wait 15 minutes and try again." };
+      const { minutesLeft, triesLeft } = loginState(normaliseEmail(field(form, "email")), await clientIp());
+      if (minutesLeft > 0) return { error: `Too many wrong passwords. Reset your password to get in now, or try again in ${minutesLeft} ${minutesLeft === 1 ? "minute" : "minutes"}.`, locked: true };
+      return { error: `Email or password is incorrect.${triesLeft ? ` ${triesLeft} ${triesLeft === 1 ? "try" : "tries"} left.` : ""}` };
     }
     throw error; // includes the redirect thrown on success
   }

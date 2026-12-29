@@ -2,16 +2,18 @@
 
 import { startTransition, useActionState } from "react";
 
-export type FormState = { error?: string; message?: string } | undefined;
+export type FormState = { error?: string; message?: string; /** Log in only: too many wrong passwords. */ locked?: boolean } | undefined;
 
 type Props = {
   action: (state: FormState, formData: FormData) => Promise<FormState>;
   submitLabel: string;
   children: React.ReactNode;
+  /** Shown under the message, for example a next step after an error. */
+  after?: (state: FormState) => React.ReactNode;
 };
 
 /** Small wrapper: server action + pending state + error/success message. */
-export function ActionForm({ action, submitLabel, children }: Props) {
+export function ActionForm({ action, submitLabel, children, after }: Props) {
   const [state, formAction, pending] = useActionState(action, undefined);
   // React resets a <form action> after every submit, wiping what the user typed even when the server
   // returns a validation error. Submitting through onSubmit keeps the values (no-JS still posts via action).
@@ -25,6 +27,7 @@ export function ActionForm({ action, submitLabel, children }: Props) {
       {children}
       {state?.error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>}
       {state?.message && <p role="status" className="rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">{state.message}</p>}
+      {after?.(state)}
       <button type="submit" disabled={pending} className="w-full rounded-md bg-neutral-900 px-4 py-2.5 text-white disabled:opacity-60">
         {pending ? "Please wait…" : submitLabel}
       </button>

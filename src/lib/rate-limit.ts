@@ -5,7 +5,9 @@ import { createHash } from "node:crypto";
 /** Memory is bounded: long keys (they contain visitor input) are hashed and the number of keys is capped. */
 const MAX_KEY = 200;
 export const MAX_BUCKETS = 50_000;
-const buckets = new Map<string, { count: number; resetAt: number }>();
+/** On globalThis: Next can load this file more than once (pages, API routes), and all copies must count together. */
+const shared = globalThis as { __kotemeBuckets?: Map<string, { count: number; resetAt: number }> };
+const buckets = (shared.__kotemeBuckets ??= new Map());
 let nextSweep = 0;
 
 /** Drops expired buckets at most once a minute, so many one-off keys cannot grow memory forever. */
@@ -15,8 +17,10 @@ function sweep(now: number) {
   for (const [k, b] of buckets) if (b.resetAt <= now) buckets.delete(k);
 }
 
+const keyOf = (rawKey: string) => (rawKey.length > MAX_KEY ? createHash("sha256").update(rawKey).digest("hex") : rawKey);
+
 export function rateLimit(rawKey: string, limit: number, windowMs: number): boolean {
-  const key = rawKey.length > MAX_KEY ? createHash("sha256").update(rawKey).digest("hex") : rawKey;
+  const key = keyOf(rawKey);
   const now = Date.now();
   sweep(now);
   const bucket = buckets.get(key);
@@ -29,6 +33,10 @@ export function rateLimit(rawKey: string, limit: number, windowMs: number): bool
   if (bucket.count >= limit) return false;
   bucket.count += 1;
   return true;
+}
+
+export function clearRateLimit(rawKey: string): void {
+  buckets.delete(keyOf(rawKey));
 }
 
 /** For tests. */
