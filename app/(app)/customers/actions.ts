@@ -14,7 +14,7 @@ const fields = (f: FormData) => ({
   companyName: String(f.get("companyName") ?? ""),
   contactPerson: String(f.get("contactPerson") ?? ""),
   mobile: String(f.get("mobile") ?? ""),
-  whatsapp: String(f.get("whatsapp") ?? ""),
+  taxNumber: String(f.get("taxNumber") ?? ""),
   email: String(f.get("email") ?? ""),
   address: String(f.get("address") ?? ""),
 });

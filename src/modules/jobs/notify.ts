@@ -1,6 +1,6 @@
 import type { WorkStatus } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
-import { toE164, type WhatsAppSender } from "@/lib/notify/whatsapp";
+import { customerWhatsApp, type WhatsAppSender } from "@/lib/notify/whatsapp";
 
 /** Max WhatsApp messages a unit sends per day (protects the shared sending number from abuse). */
 export const WHATSAPP_DAILY_LIMIT = 300;
@@ -39,8 +39,8 @@ export async function notifyJobStatus(sender: WhatsAppSender, p: { organizationI
   if (!job || !org) return { sent: false, reason: "Job not found" };
   if (!org.whatsappOnStatus) return { sent: false, reason: "WhatsApp updates are off in Settings" };
   if (!sender.configured()) return { sent: false, reason: "WhatsApp is not set up yet" };
-  const to = toE164(job.customer.whatsapp) ?? toE164(job.customer.mobile);
-  if (!to) return { sent: false, reason: "The customer has no valid WhatsApp or mobile number" };
+  const to = customerWhatsApp(job.customer);
+  if (!to) return { sent: false, reason: "The customer has no valid mobile number" };
   const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
   // Plain counts, no lock: messages sent at the same moment can pass a cap by a few.
   const wa = { channel: "whatsapp", createdAt: { gt: since } };

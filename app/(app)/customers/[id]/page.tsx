@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth/session";
+import { customerWhatsApp, toE164 } from "@/lib/notify/whatsapp";
 import { CustomerForm } from "@/components/customers/customer-form";
 import { CustomerJobs, type JobRow } from "@/components/customers/customer-jobs";
 import { ConfirmSubmit } from "@/components/ui/confirm-submit";
@@ -36,7 +37,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
   ]);
   const balance = Number(sums._sum.balance ?? 0);
   const contact = [c.contactPerson, c.mobile, c.email].filter(Boolean).join(" · ");
-  const wa = c.whatsapp || c.mobile;
+  const wa = customerWhatsApp(c) ?? (c.mobile || c.whatsapp);
   const jobRows: JobRow[] = jobs.map((j) => ({
     id: j.id,
     title: j.title,
@@ -55,6 +56,8 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           <div className="min-w-0">
             <h1 className="text-2xl font-semibold">{c.companyName}</h1>
             {contact && <p className="mt-1 text-sm text-neutral-600">{contact}</p>}
+            {!toE164(c.mobile) && toE164(c.whatsapp) && <p className="text-sm text-amber-800">WhatsApp messages go to an older saved number, {c.whatsapp}. Save a valid mobile below to replace it.</p>}
+            {c.taxNumber && <p className="text-sm text-neutral-600">GST / TAX no: {c.taxNumber}</p>}
             {c.address && <p className="text-sm text-neutral-500">{c.address}</p>}
             <div className="mt-3 flex flex-wrap gap-2 text-sm">
               {c.mobile && <a href={`tel:${c.mobile.replace(/[^\d+]/g, "")}`} className="rounded-md border border-neutral-300 bg-white px-3 py-1.5 hover:bg-neutral-50">Call</a>}

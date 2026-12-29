@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "@/lib/db/prisma";
 import { tenantDb } from "@/lib/tenancy/tenant-db";
-import { toE164, type WhatsAppSender } from "@/lib/notify/whatsapp";
+import { customerWhatsApp, type WhatsAppSender } from "@/lib/notify/whatsapp";
 import { WHATSAPP_DAILY_LIMIT, platformDailyLimit } from "@/modules/jobs/notify";
 import { TX_OPTIONS } from "@/modules/billing/credits";
 import { quotationPdf } from "./document";
@@ -83,7 +83,7 @@ export async function createShareLink(actor: ShareActor, quotationId: string, no
     });
   }, TX_OPTIONS);
   const url = shareUrl(token);
-  const phone = toE164(q.customer?.whatsapp) ?? toE164(q.customer?.mobile);
+  const phone = customerWhatsApp(q.customer);
   const message = defaultMessage({ customer: q.customer?.contactPerson || q.customer?.companyName || null, number: quotationName(q), unit: org.name, total: Number(q.total), url, unitPhone: org.phone });
   return { token, url, message, phone };
 }
@@ -169,8 +169,8 @@ export async function sendQuotationAutomatically(sender: WhatsAppSender, actor: 
   const { db, q, org } = await finalisedQuotation(actor, quotationId);
   const unit = await prisma.organization.findUnique({ where: { id: actor.organizationId }, select: { status: true, spamAt: true } });
   if (unit?.status !== "ACTIVE" || unit.spamAt) return { sent: false, reason: "Confirm your email first to send from Koteme's WhatsApp number. You can still use “Send on WhatsApp”." };
-  const to = toE164(q.customer?.whatsapp) ?? toE164(q.customer?.mobile);
-  if (!to) return { sent: false, reason: "The customer has no valid WhatsApp or mobile number. Add it to the customer first." };
+  const to = customerWhatsApp(q.customer);
+  if (!to) return { sent: false, reason: "The customer has no valid mobile number. Add it to the customer first." };
   const since = new Date(now.getTime() - 86_400_000);
   const orgId = actor.organizationId;
 

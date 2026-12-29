@@ -55,10 +55,10 @@ export function SendPanel(props: { quotationId: string; number: string; customer
             {props.autoAvailable && props.hasNumber && <button type="button" disabled={pending} onClick={autoSend} className="rounded-md border border-green-700 bg-white px-4 py-2 text-sm text-green-800 disabled:opacity-60">{pending ? "Sending…" : "Send automatically instead"}</button>}
             <button type="button" onClick={() => navigator.clipboard?.writeText(message)} className="text-sm underline">Copy message</button>
           </div>
-          {!phone && <p className="text-xs text-neutral-600">The customer has no WhatsApp number saved — WhatsApp will ask you to pick the contact.</p>}
+          {!phone && <p className="text-xs text-neutral-600">The customer has no valid mobile number saved — WhatsApp will ask you to pick the contact.</p>}
         </div>
       )}
-      {!props.hasNumber && props.autoAvailable && message === null && <p className="mt-2 text-xs text-neutral-600">Automatic sending needs the customer&apos;s WhatsApp or mobile number.</p>}
+      {!props.hasNumber && props.autoAvailable && message === null && <p className="mt-2 text-xs text-neutral-600">Automatic sending needs the customer&apos;s mobile number.</p>}
       {status && <p role={status.kind === "error" ? "alert" : "status"} className={`mt-2 text-sm ${status.kind === "error" ? "text-red-700" : "text-green-800"}`}>{status.text}</p>}
     </section>
   );

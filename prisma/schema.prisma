@@ -230,8 +230,9 @@ model Customer {
   organizationId String
   companyName    String
   contactPerson  String?
-  mobile         String?
-  whatsapp       String?
+  mobile         String?      // also the WhatsApp number (customerWhatsApp in src/lib/notify/whatsapp.ts)
+  whatsapp       String?      // old separate number: no longer asked for; used only when mobile is not usable
+  taxNumber      String?      @db.VarChar(30) // GST or other tax number
   email          String?
   address        String?
   deletedAt      DateTime?
