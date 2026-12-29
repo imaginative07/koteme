@@ -11,7 +11,7 @@ import { cancelAction, deleteDraftAction, duplicateAction, emailQuotationAction 
 import { autoSendAction, prepareWhatsAppAction, revokeShareAction } from "../share-actions";
 import { SendPanel } from "@/components/quotations/send-panel";
 import { listShareLinks } from "@/modules/quotations/share";
-import { toE164, ultraMsgFromEnv } from "@/lib/notify/whatsapp";
+import { customerWhatsApp, ultraMsgFromEnv } from "@/lib/notify/whatsapp";
 
 /** The server enforces the 24 h window again on cancel; this only decides whether to show the button. */
 function withinCancelWindow(finalisedAt: Date | null): boolean {
@@ -72,7 +72,7 @@ export default async function QuotationPage({ params, searchParams }: { params: 
           quotationId={q.id}
           number={quotationName(q)}
           customer={q.customer?.contactPerson || q.customer?.companyName || null}
-          hasNumber={!!(toE164(q.customer?.whatsapp) ?? toE164(q.customer?.mobile))}
+          hasNumber={customerWhatsApp(q.customer) !== null}
           autoAvailable={ultraMsgFromEnv().configured()}
           prepare={prepareWhatsAppAction}
           auto={autoSendAction}

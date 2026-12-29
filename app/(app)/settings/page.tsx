@@ -33,7 +33,7 @@ export default async function SettingsPage() {
               <input type="checkbox" name="whatsappOnStatus" defaultChecked={o.whatsappOnStatus} className="mt-1" />
               <span className="text-sm">
                 <span className="font-medium">WhatsApp the customer when a job&apos;s status changes</span>
-                <span className="block text-neutral-600">e.g. “Hello Ravi, your order “Visiting cards” with {o.name} is ready. Thank you.” Sent to the customer&apos;s WhatsApp number, else their mobile.</span>
+                <span className="block text-neutral-600">e.g. “Hello Ravi, your order “Visiting cards” with {o.name} is ready. Thank you.” Sent to the customer&apos;s mobile number (without a valid one, to a WhatsApp number saved earlier).</span>
                 {!ultraMsgFromEnv().configured() && <span className="mt-1 block text-amber-700">WhatsApp sending is not set up on this server yet, so no messages go out.</span>}
               </span>
             </label>}

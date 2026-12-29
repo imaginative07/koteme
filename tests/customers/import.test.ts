@@ -13,7 +13,7 @@ vi.mock("@/lib/auth/session", () => ({ requireTenantWith: async () => tenant.cur
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 const { checkImportAction, importCustomersAction } = await import("../../app/(app)/customers/actions");
 
-const row = (n: number, over: Partial<ImportRow> = {}): ImportRow => ({ row: n, companyName: `Shop ${n}`, contactPerson: "", mobile: "", whatsapp: "", email: "", address: "", ...over });
+const row = (n: number, over: Partial<ImportRow> = {}): ImportRow => ({ row: n, companyName: `Shop ${n}`, contactPerson: "", mobile: "", taxNumber: "", email: "", address: "", ...over });
 const csv = (text: string) => strToU8(text).buffer as ArrayBuffer;
 const fieldsOf = (headings: string[], body?: string[][]) => Object.fromEntries(Object.entries(guessMapping(headings, body)).filter(([, v]) => v !== null).map(([k, v]) => [k, headings[v!]]));
 /** Whole browser side: file → best sheet → headings → rows. */
@@ -26,20 +26,35 @@ async function open(name: string, bytes: ArrayBuffer) {
 
 describe("matching a person's own columns", () => {
   it.each([
-    [["Party Name", "Contact", "Mob. No", "GSTIN", "Address"], { companyName: "Party Name", contactPerson: "Contact", mobile: "Mob. No", address: "Address" }],
-    [["Sr No", "Name", "Phone Number", "WhatsApp No.", "E-mail ID"], { companyName: "Name", mobile: "Phone Number", whatsapp: "WhatsApp No.", email: "E-mail ID" }],
+    [["Party Name", "Contact", "Mob. No", "GSTIN", "Address"], { companyName: "Party Name", contactPerson: "Contact", mobile: "Mob. No", taxNumber: "GSTIN", address: "Address" }],
+    [["Sr No", "Name", "Phone Number", "WhatsApp No.", "E-mail ID"], { companyName: "Name", mobile: "Phone Number", email: "E-mail ID" }],
     [["Company", "Name", "Contact No", "Company Address"], { companyName: "Company", contactPerson: "Name", mobile: "Contact No", address: "Company Address" }],
     [["Customer Mobile", "Customer Name", "Customer Email"], { companyName: "Customer Name", mobile: "Customer Mobile", email: "Customer Email" }],
-    [["Company", "Contact person", "Mobile", "WhatsApp", "Email", "Address", "Added on"], { companyName: "Company", contactPerson: "Contact person", mobile: "Mobile", whatsapp: "WhatsApp", email: "Email", address: "Address" }],
+    [["Company", "Contact person", "Mobile", "GST / TAX no", "Email", "Address", "Added on"], { companyName: "Company", contactPerson: "Contact person", mobile: "Mobile", taxNumber: "GST / TAX no", email: "Email", address: "Address" }],
     [["ग्राहक का नाम", "मोबाइल", "पता"], { companyName: "ग्राहक का नाम", mobile: "मोबाइल", address: "पता" }],
-    [["Name", "Mobile / WhatsApp"], { companyName: "Name", mobile: "Mobile / WhatsApp", whatsapp: "Mobile / WhatsApp" }],
-    [["Name", "WhatsApp Number"], { companyName: "Name", whatsapp: "WhatsApp Number" }],
+    [["Name", "Mobile / WhatsApp"], { companyName: "Name", mobile: "Mobile / WhatsApp" }],
+    [["Name", "WhatsApp Number"], { companyName: "Name", mobile: "WhatsApp Number" }],
+    [["Party", "GST %", "GST Amount", "Customer GST No"], { companyName: "Party", taxNumber: "Customer GST No" }],
+    [["Name", "Tax ID", "PAN"], { companyName: "Name", taxNumber: "Tax ID" }],
     [["Item", "Qty", "Rate"], {}],
   ])("%j", (headings, expected) => expect(fieldsOf(headings)).toEqual(expected));
 
   it("“Contact” is a mobile when the column holds numbers", () => {
     expect(fieldsOf(["Name", "Contact"], [["A", "98765 43210"], ["B", "+91 9876543211"], ["C", ""]])).toEqual({ companyName: "Name", mobile: "Contact" });
     expect(fieldsOf(["Name", "Contact"], [["A", "Ravi"], ["B", "Asha"]])).toEqual({ companyName: "Name", contactPerson: "Contact" });
+  });
+});
+
+describe("which column becomes the mobile", () => {
+  const guess = (headings: string[], body: string[][]) => fieldsOf(headings, body);
+  it("the WhatsApp column when “Phone” holds landlines or gaps, else the phone column", () => {
+    const h = ["Name", "Phone", "WhatsApp No"];
+    expect(guess(h, [["A", "022-23456789", "9876543210"], ["B", "", "+91 98765 43211"]]).mobile).toBe("WhatsApp No");
+    expect(guess(h, [["A", "9876543210", "9876543210"], ["B", "9876543211", ""]]).mobile).toBe("Phone");
+  });
+  it("a “Contact” column of numbers is not taken for people when there is also a WhatsApp column", () => {
+    expect(guess(["Name", "Contact", "WhatsApp"], [["A", "9876543210", ""], ["B", "9876543211", "9876543211"]])).toEqual({ companyName: "Name", mobile: "Contact" });
+    expect(guess(["Name", "Contact", "WhatsApp"], [["A", "Ravi", "9876543210"]])).toEqual({ companyName: "Name", contactPerson: "Contact", mobile: "WhatsApp" });
   });
 });
 
@@ -94,7 +109,7 @@ describe("reading files", () => {
     expect(await open("t.xlsx", templateXlsx().buffer)).toEqual([]);
     const sheets = await readSheets("t.xlsx", templateXlsx().buffer);
     expect(Object.values(guessMapping(sheets[bestSheet(sheets)].rows[0]))).toEqual([0, 1, 2, 3, 4, 5]);
-    const left = row(2, { companyName: "=1+1", contactPerson: "C", mobile: "919876543210", whatsapp: "+91900", email: "x@", address: "Line 1\nLine 2 \u0001" });
+    const left = row(2, { companyName: "=1+1", contactPerson: "C", mobile: "919876543210", taxNumber: "+91900", email: "x@", address: "Line 1\nLine 2 \u0001" });
     expect(await open("l.xlsx", leftOutXlsx([{ ...left, reason: "Email: bad." }]).buffer)).toEqual([{ ...left, address: "Line 1\nLine 2" }]);
   });
 });
@@ -113,12 +128,12 @@ describe("checking and importing", () => {
 
   it("adds ready rows to this unit with the same clean-up as the form, and says why others were left out", async () => {
     const r = await importCustomers(A, [
-      row(2, { companyName: " Sharma Traders ", mobile: "+91 98765-43210", contactPerson: "N/A", email: "-", whatsapp: "0" }),
+      row(2, { companyName: " Sharma Traders ", mobile: "+91 98765-43210", contactPerson: "N/A", email: "-", taxNumber: "NA" }),
       row(3, { companyName: "", mobile: "9876543211" }),
       row(5, { email: "nope" }),
     ], []);
     expect(r).toEqual({ added: 1, leftOut: [{ row: 3, status: "problem", reason: "No company / customer name." }, { row: 5, status: "problem", reason: "Email: Enter a valid email." }] });
-    expect(await prisma.customer.findMany()).toMatchObject([{ organizationId: aId, companyName: "Sharma Traders", mobile: "+919876543210", contactPerson: null, email: null, whatsapp: null, deletedAt: null }]);
+    expect(await prisma.customer.findMany()).toMatchObject([{ organizationId: aId, companyName: "Sharma Traders", mobile: "+919876543210", contactPerson: null, email: null, taxNumber: null, whatsapp: null, deletedAt: null }]);
   });
 
   it("names Excel damage and wrong values", async () => {
@@ -126,9 +141,10 @@ describe("checking and importing", () => {
     expect(await reason({ mobile: "9876543210 / 9876543211" })).toMatch(/more than one number/);
     expect(await reason({ mobile: "022-2345678/79" })).toMatch(/more than one number/);
     expect(await reason({ mobile: "9876543210\n9876543211" })).toMatch(/more than one number/);
-    await importCustomers(A, [row(2, { mobile: "9876543210.0", whatsapp: "(022) 2345-6789" })], []);
-    expect(await prisma.customer.findFirstOrThrow()).toMatchObject({ mobile: "9876543210", whatsapp: "02223456789" });
-    expect(await reason({ whatsapp: "ask Ravi 9876543210" })).toMatch(/WhatsApp: enter only the number/);
+    await importCustomers(A, [row(2, { mobile: "9876543210.0", taxNumber: "27abcde1234f1z5" })], []);
+    expect(await prisma.customer.findFirstOrThrow()).toMatchObject({ mobile: "9876543210", taxNumber: "27ABCDE1234F1Z5" });
+    expect(await reason({ taxNumber: "9.87E+11" })).toMatch(/^GST \/ TAX no: Enter a valid/);
+    expect(await reason({ mobile: "ask Ravi 9876543210" })).toMatch(/Mobile: enter only the number/);
     expect(await reason({ mobile: "12" })).toMatch(/Mobile: Enter a valid phone/);
     expect(await reason({ companyName: "????? ???" })).toMatch(/letters were lost/);
     expect(await reason({ companyName: "x".repeat(121) })).toBe("Name: too long.");

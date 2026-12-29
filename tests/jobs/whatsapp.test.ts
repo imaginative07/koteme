@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prisma } from "@/lib/db/prisma";
 import { tenantDb } from "@/lib/tenancy/tenant-db";
-import { toE164, type WhatsAppSender } from "@/lib/notify/whatsapp";
+import { customerWhatsApp, toE164, type WhatsAppSender } from "@/lib/notify/whatsapp";
 import { createCustomer } from "@/modules/customers/service";
 import { createJob, setWorkStatus } from "@/modules/jobs/service";
 import { STATUS_PER_RECIPIENT_DAILY, WHATSAPP_DAILY_LIMIT, notifyJobStatus, statusMessage } from "@/modules/jobs/notify";
@@ -37,6 +37,10 @@ describe("WhatsApp on job status change", () => {
     expect(toE164("+44 7700 900123")).toBe("+447700900123");
     expect(toE164("12345")).toBeNull();
     expect(toE164("0201234567")).toBeNull(); // landline
+    expect(customerWhatsApp({ mobile: "9876543210", whatsapp: "9000000009" })).toBe("+919876543210");
+    expect(customerWhatsApp({ mobile: null, whatsapp: "9000000009" })).toBe("+919000000009");
+    expect(customerWhatsApp({ mobile: "0201234567", whatsapp: "9000000009" })).toBe("+919000000009");
+    expect(customerWhatsApp(null)).toBeNull();
   });
   it("sends a readable message to the customer's number and logs it", async () => {
     const { sender, sent } = fake();

@@ -16,7 +16,7 @@ export const IMPORT_FIELDS = [
   { key: "companyName", label: "Company / customer name", required: true },
   { key: "contactPerson", label: "Contact person", required: false },
   { key: "mobile", label: "Mobile", required: false },
-  { key: "whatsapp", label: "WhatsApp", required: false },
+  { key: "taxNumber", label: "GST / TAX no", required: false },
   { key: "email", label: "Email", required: false },
   { key: "address", label: "Address", required: false },
 ] as const;
@@ -29,7 +29,7 @@ export type Sheet = { name: string; rows: string[][] };
 
 export class SheetError extends Error {}
 
-const NO_MAPPING: Mapping = { companyName: null, contactPerson: null, mobile: null, whatsapp: null, email: null, address: null };
+const NO_MAPPING: Mapping = { companyName: null, contactPerson: null, mobile: null, taxNumber: null, email: null, address: null };
 
 // ---------------------------------------------------------------- reading the file
 
@@ -85,14 +85,17 @@ export async function readSheets(fileName: string, bytes: ArrayBuffer): Promise<
 
 // ---------------------------------------------------------------- matching the headings
 
-const norm = (h: string) => h.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+const norm = (h: string) => h.toLowerCase().replace(/[^\p{L}\p{M}\p{N}%]+/gu, " ").trim();
+
+const WHATSAPP = /whats ?app|^wa( (no|number))?$|व्हाट्सएप/;
 
 /** Tried in this order; within a field, an earlier name wins. A column is used once. */
 const NAMES: [ImportField, RegExp[]][] = [
-  ["whatsapp", [/whats ?app/, /^wa( (no|number))?$/, /व्हाट्सएप/]],
+  // Not "GST %" or "GST amount".
+  ["taxNumber", [/gst ?in/, /^(gst|tax|vat|tin|pan)( tax)?( (no|num|number|id))?$/, /(gst|tax|vat).* (no|num|number)$/, /जीएसटी/]],
   ["email", [/e ?mail/, /^mail( id)?$/, /ईमेल/]],
   ["address", [/^(full |billing |office |postal )?address$/, /address/, /पता/]],
-  ["mobile", [/mobile/, /^mob( |$)/, /^(tele)?phone/, /phone|^cell( |$)|^ph( |$)/, /^contact (no|num|number|nos)$/, /^(tel|number)$/, /मोबाइल|फोन/]],
+  ["mobile", [/mobile/, /^mob( |$)/, /^(tele)?phone/, /phone|^cell( |$)|^ph( |$)/, /^contact (no|num|number|nos)$/, /^(tel|number)$/, /मोबाइल|फोन/, WHATSAPP]],
   ["contactPerson", [/contact (person|name)/, /^(person|owner|proprietor|attn|attention)( name)?$/, /^contact$/]],
   ["companyName", [/^(company|firm|business|party|customer|client|dealer|shop|organi[sz]ation)( name)?$/, /(company|firm|business|party|customer|client|dealer|shop).*name/, /^name of (the )?(company|firm|business|party|customer|client|dealer|shop)$/, /^(full )?name$/, /नाम|ग्राहक/]],
 ];
@@ -115,17 +118,19 @@ export function guessMapping(headings: string[], body: string[][] = []): Mapping
       break;
     }
   }
-  // "Mobile / WhatsApp" is one column for both.
-  if (map.whatsapp !== null && map.mobile === null && /mob|phone|cell/.test(names[map.whatsapp])) map.mobile = map.whatsapp;
+  const wa = names.findIndex((n) => WHATSAPP.test(n));
   // "Contact" can be a person or a number: look at what is in the column.
   const c = map.contactPerson;
-  if (c !== null && map.mobile === null) {
+  if (c !== null && (map.mobile === null || map.mobile === wa)) {
     const filled = body.map((r) => r[c] ?? "").filter(Boolean).slice(0, 50);
     if (filled.length && filled.filter(looksLikePhone).length > filled.length / 2) {
       map.mobile = c;
       map.contactPerson = null;
     }
   }
+  // Koteme sends WhatsApp to the mobile, so a WhatsApp column beats a "Phone" column of landlines or gaps.
+  const mobiles = (i: number) => body.filter((r) => /^(0|91|0091)?[6-9]\d{9}$/.test((r[i] ?? "").replace(/\D/g, ""))).length;
+  if (wa >= 0 && map.mobile !== null && mobiles(wa) > mobiles(map.mobile)) map.mobile = wa;
   // "Company" and "Name" side by side: the second one is the person.
   if (map.companyName !== null && map.contactPerson === null) {
     const i = names.findIndex((n, k) => !used.has(k) && /^(customer |client |full )?name$/.test(n));
@@ -165,7 +170,7 @@ export function toImportRows(rows: string[][], headerRow: number, map: Mapping):
   rows.forEach((r, i) => {
     if (i <= headerRow) return;
     const get = (f: ImportField) => (map[f] === null ? "" : (r[map[f]] ?? ""));
-    const row: ImportRow = { row: i + 1, companyName: get("companyName"), contactPerson: get("contactPerson"), mobile: get("mobile"), whatsapp: get("whatsapp"), email: get("email"), address: get("address") };
+    const row: ImportRow = { row: i + 1, companyName: get("companyName"), contactPerson: get("contactPerson"), mobile: get("mobile"), taxNumber: get("taxNumber"), email: get("email"), address: get("address") };
     if (IMPORT_FIELDS.some((f) => row[f.key] !== "")) out.push(row);
   });
   return out;
@@ -187,8 +192,8 @@ export function templateXlsx() {
         ["Column", "Needed?", "What to write"],
         ["Company / customer name", "Yes", "Sharma Traders"],
         ["Contact person", "No", "Ravi Sharma"],
-        ["Mobile", "No", "One number only: 9876543210 or +91 98765 43210"],
-        ["WhatsApp", "No", "One number only"],
+        ["Mobile", "No", "One number only, also used for WhatsApp: 9876543210 or +91 98765 43210"],
+        ["GST / TAX no", "No", "27ABCDE1234F1Z5"],
         ["Email", "No", "name@company.com"],
         ["Address", "No", "Shop, street, city, state and PIN code in one cell"],
         ["", "", `One customer per row, at most ${MAX_IMPORT_ROWS} rows. Fill the "Customers" sheet, save, and upload it in Koteme.`],

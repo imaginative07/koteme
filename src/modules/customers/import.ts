@@ -11,7 +11,7 @@ import { MAX_IMPORT_ROWS, type ImportRow } from "./import-sheet";
 
 const text = z.string().max(400);
 const rowsSchema = z
-  .array(z.object({ row: z.number().int().min(1).max(2_000_000), companyName: text, contactPerson: text, mobile: text, whatsapp: text, email: text, address: text }))
+  .array(z.object({ row: z.number().int().min(1).max(2_000_000), companyName: text, contactPerson: text, mobile: text, taxNumber: text, email: text, address: text }))
   .min(1, "There are no customers to import.")
   .max(MAX_IMPORT_ROWS, `At most ${MAX_IMPORT_ROWS} customers at a time. Split the file and import it in parts.`);
 
@@ -23,25 +23,25 @@ const blank = (v: string) => (EMPTY.test(v.trim()) ? "" : v.trim());
 /** Some programs save a mobile as 9876543210.0: without this the 0 would become an extra digit. */
 const phoneText = (v: string) => blank(v).replace(/^(\d+)\.0+$/, "$1");
 
-function phoneProblem(label: string, v: string): string | null {
+function phoneProblem(v: string): string | null {
   if (!v) return null;
-  if (/^\d(\.\d+)?e\+?\d+$/i.test(v)) return `${label}: Excel shortened this number (${v}). Format the column as Text or Number and enter it again.`;
+  if (/^\d(\.\d+)?e\+?\d+$/i.test(v)) return `Mobile: Excel shortened this number (${v}). Format the column as Text or Number and enter it again.`;
   // Never join them: 022-2345678/79 would become one wrong number.
-  if (/\d.*[/\\,;&|\n].*\d/s.test(v)) return `${label}: more than one number. Keep one.`;
-  if (/\p{L}/u.test(v)) return `${label}: enter only the number.`;
+  if (/\d.*[/\\,;&|\n].*\d/s.test(v)) return "Mobile: more than one number. Keep one.";
+  if (/\p{L}/u.test(v)) return "Mobile: enter only the number.";
   return null;
 }
 
 function checkRow(r: ImportRow) {
-  const raw = { companyName: r.companyName.trim(), contactPerson: blank(r.contactPerson), mobile: phoneText(r.mobile), whatsapp: phoneText(r.whatsapp), email: blank(r.email), address: blank(r.address) };
+  const raw = { companyName: r.companyName.trim(), contactPerson: blank(r.contactPerson), mobile: phoneText(r.mobile), taxNumber: blank(r.taxNumber), email: blank(r.email), address: blank(r.address) };
   if (!raw.companyName) return { problem: "No company / customer name." };
   if (/\uFFFD|\?{3,}/.test(Object.values(raw).join("\n"))) return { problem: "Some letters were lost when the file was saved. Save it as Excel (.xlsx) instead of CSV." };
-  const phone = phoneProblem("Mobile", raw.mobile) ?? phoneProblem("WhatsApp", raw.whatsapp);
+  const phone = phoneProblem(raw.mobile);
   if (phone) return { problem: phone };
   const p = customerSchema.safeParse(raw);
   if (p.success) return { data: p.data };
   const issue = p.error.issues[0];
-  const label = { companyName: "Name", contactPerson: "Contact person", mobile: "Mobile", whatsapp: "WhatsApp", email: "Email", address: "Address" }[String(issue?.path[0])] ?? "Row";
+  const label = { companyName: "Name", contactPerson: "Contact person", mobile: "Mobile", taxNumber: "GST / TAX no", email: "Email", address: "Address" }[String(issue?.path[0])] ?? "Row";
   return { problem: `${label}: ${issue?.code === "too_big" ? "too long" : (issue?.message ?? "not valid")}.` };
 }
 

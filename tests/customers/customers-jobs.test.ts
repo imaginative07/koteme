@@ -24,6 +24,15 @@ describe("customers", () => {
     await expect(createCustomer(A, { companyName: "Valid", mobile: "12" })).rejects.toThrow(/phone/);
     await expect(createCustomer(A, { companyName: "Valid", email: "nope" })).rejects.toThrow(/email/);
   });
+  it("keeps a GST / TAX number in capitals, and never touches the old separate WhatsApp number", async () => {
+    const c = await createCustomer(A, { companyName: "Sharma Traders", taxNumber: " 27abcde1234f1z5 " });
+    expect(c.taxNumber).toBe("27ABCDE1234F1Z5");
+    await prisma.customer.update({ where: { id: c.id }, data: { whatsapp: "9000000009" } });
+    await updateCustomer(A, c.id, { companyName: "Sharma Traders", taxNumber: "", whatsapp: "" } as never);
+    expect(await prisma.customer.findUniqueOrThrow({ where: { id: c.id } })).toMatchObject({ taxNumber: null, whatsapp: "9000000009" });
+    await expect(createCustomer(A, { companyName: "Valid", taxNumber: "<b>" })).rejects.toThrow(/GST/);
+    await expect(createCustomer(A, { companyName: "Valid", taxNumber: "1".repeat(31) })).rejects.toThrow(/30 characters/);
+  });
   it("search, update and soft delete stay inside the unit", async () => {
     const c = await createCustomer(A, { companyName: "Alpha Prints", mobile: "9000000001" });
     await createCustomer(B, { companyName: "Alpha Other Unit" });
@@ -36,7 +45,7 @@ describe("customers", () => {
     expect(await prisma.customer.findUniqueOrThrow({ where: { id: c.id } })).toMatchObject({ companyName: "Alpha Printers" });
   });
   it("CSV escapes formulas and quotes", () => {
-    const csv = customersCsv([{ companyName: '=HYPERLINK("x")', contactPerson: "Ravi, Jr.", mobile: "+91900", whatsapp: null, email: "@evil", address: "Line1\nLine2", createdAt: new Date("2026-01-02") }]);
+    const csv = customersCsv([{ companyName: '=HYPERLINK("x")', contactPerson: "Ravi, Jr.", mobile: "+91900", taxNumber: "27ABCDE1234F1Z5", email: "@evil", address: "Line1\nLine2", createdAt: new Date("2026-01-02") }]);
     const line = csv.split("\r\n")[1];
     expect(line.startsWith(`"'=HYPERLINK(""x"")"`)).toBe(true);
     expect(line).toContain(`"Ravi, Jr."`);

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth/session";
+import { customerWhatsApp } from "@/lib/notify/whatsapp";
 import { JobForm } from "@/components/customers/job-form";
 import { JobStatusSelect } from "@/components/customers/job-status-select";
 import { RecordPayment } from "@/components/customers/record-payment";
@@ -37,7 +38,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
   const late = j.deliveryDate && j.deliveryDate.toISOString().slice(0, 10) < today && (j.workStatus === "PENDING" || j.workStatus === "ONGOING");
   const c = j.customer;
-  const wa = c.whatsapp || c.mobile;
+  const wa = customerWhatsApp(c) ?? (c.mobile || c.whatsapp);
   const legacyPaid = paid - payments.reduce((a, p) => a + Number(p.amount), 0);
 
   return (
