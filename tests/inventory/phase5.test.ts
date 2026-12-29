@@ -4,7 +4,8 @@ import { prisma } from "@/lib/db/prisma";
 import { prepareInventory, recordMovement, saveItem, type InvActor } from "@/modules/inventory/service";
 import { cancelCount, getCount, postCount, saveCountLines, startCount } from "@/modules/inventory/counts";
 import { consumptionByJob, csvCell, istRange, movementsReport, stockAsOf, toCsv } from "@/modules/inventory/reports";
-import { importItems, parseCsv, sendLowStockDigest, setInventorySettings } from "@/modules/inventory/import-export";
+import { importItems, sendLowStockDigest, setInventorySettings } from "@/modules/inventory/import-export";
+import { parseCsv } from "@/lib/csv";
 import { resetDb } from "../helpers";
 
 const D = (v: Prisma.Decimal.Value) => new Prisma.Decimal(v);
