@@ -115,6 +115,7 @@ export default async function QuotationPage({ params, searchParams }: { params: 
           <div className="mt-4 flex flex-wrap gap-3">
             {canRevise && <Link href={`/quotations/${q.id}?edit=1`} className="rounded-md border px-3 py-1.5 text-sm">Edit</Link>}
             {canEdit && <form action={duplicateAction}>{hidden}<button className="rounded-md border px-3 py-1.5 text-sm">Duplicate as new</button></form>}
+            {q.status === "FINALISED" && <a href={`/quotations/${q.id}/job-card`} target="_blank" rel="noopener" className="rounded-md border px-3 py-1.5 text-sm">Job card</a>}
             {q.status === "FINALISED" && can("jobs.edit") && <Link href={`/jobs/new?quotationId=${q.id}`} className="rounded-md border px-3 py-1.5 text-sm">Create job</Link>}
             {q.status === "FINALISED" && canSend && (
               <form action={emailQuotationAction} className="flex gap-2">
