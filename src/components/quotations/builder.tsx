@@ -533,6 +533,20 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
               <option value="Regular">Regular</option><option value="Digital">Digital</option>
             </select>
             <Sides value={!!opt("goldFoil")?.bothSides} onChange={(b) => set({ goldFoil: { ...opt("goldFoil"), bothSides: b } })} />
+            {(["width", "height"] as const).map((k) => (
+              <L key={k} label={k === "width" ? "Foil width" : "Foil height"} field={`goldFoil.${k}`}>
+                <OptionalNumber min={0} step="any" value={opt("goldFoil")?.[k] as number | undefined} onChange={(v) => set({ goldFoil: { ...opt("goldFoil"), [k]: v } })} />
+              </L>
+            ))}
+            <L label="Unit">
+              <select className={select} value={String(opt("goldFoil")?.unit ?? "inch")} onChange={(e) => set({ goldFoil: { ...opt("goldFoil"), unit: e.target.value } })}>
+                <option value="inch">Inch</option><option value="cm">CM</option><option value="mm">Millimetre</option>
+              </select>
+            </L>
+            <L label="Foil quantity" field="goldFoil.quantity">
+              <OptionalNumber min={1} placeholder={spec.quantity ? `${spec.quantity} (item quantity)` : "Item quantity"} value={opt("goldFoil")?.quantity as number | undefined} onChange={(quantity) => set({ goldFoil: { ...opt("goldFoil"), quantity } })} />
+            </L>
+            <p className="sm:col-span-2 text-sm text-neutral-600">Leave the size blank to price foiling on the whole sheet.</p>
             {foilUsesSpotUv && <p className="sm:col-span-2 text-sm text-amber-700">No {foilType} foiling price is set for {foilSize}, so the Spot UV price is used.</p>}
           </Toggle>
           <Toggle label="Punching / half cut" field="punching" on={!!opt("punching")} onToggle={() => toggle("punching", { size: "Small", halfCut: false })}>
@@ -656,6 +670,12 @@ function Toggle({ label, on, onToggle, disabled, hint, field, children }: { labe
       {on && <div className="grid gap-x-3 gap-y-2 px-3 pb-4 sm:grid-cols-2 sm:px-4">{children}</div>}
     </div>
   );
+}
+/** A number that may stay blank; 0 counts as blank. Keeps the typed text, so "0.5" can be typed from the 0. */
+function OptionalNumber({ value, onChange, ...rest }: { value?: number; onChange: (v?: number) => void; min?: number; step?: string; placeholder?: string }) {
+  const [text, setText] = useState("");
+  const shown = (num(text) || undefined) === value ? text : String(value ?? "");
+  return <input {...rest} className={input} type="number" value={shown} onChange={(e) => { setText(e.target.value); onChange(num(e.target.value) || undefined); }} />;
 }
 function Pick({ value, options, onChange }: { value: string; options: string[]; onChange: (v: string) => void }) {
   return <SearchSelect className={input} value={value} onChange={onChange} options={options.map((x) => ({ value: x, label: x }))} />;

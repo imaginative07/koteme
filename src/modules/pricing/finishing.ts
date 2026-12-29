@@ -1,6 +1,6 @@
 import { all, eq, pickRow, requireRow } from "./lookup";
 import { MM_PER_INCH, parseSize, piecesPerSheet } from "./imposition";
-import { floatval, intval, type PriceLists, type PriceRow } from "./types";
+import { PricingError, floatval, intval, type PriceLists, type PriceRow } from "./types";
 
 type ItemSize = { standard: string } | { width: number; height: number; unit: "mm" | "inch" };
 type SizeLabel = "Small" | "Medium" | "Large";
@@ -96,6 +96,30 @@ function effectPrice(row: PriceRow, input: { bothSides: boolean; on: PrintedOn }
   return { price: calc <= min ? min : calc, items, impressions };
 }
 
+/** Foil size typed by the user, in the unit they chose. */
+export type FoilSize = { width: number; height: number; unit: "inch" | "cm" | "mm"; quantity: number };
+const UNIT_PER_INCH = { inch: 1, cm: MM_PER_INCH / 10, mm: MM_PER_INCH };
+
+/**
+ * The Spot UV sum on the foil's own size (owner 2026-12-30): width × height × price_per_inch × quantity / 100,
+ * twice for both sides; min_price up to 1,000 impressions and never less than that.
+ */
+function foilSizePrice(row: PriceRow, foil: FoilSize, bothSides: boolean, sheetSize: string) {
+  const w = foil.width / UNIT_PER_INCH[foil.unit];
+  const h = foil.height / UNIT_PER_INCH[foil.unit];
+  const [sw, sh] = parseSize(sheetSize);
+  const slack = 0.025; // inches: a full sheet typed in whole mm (13X19 is 330 × 483 mm) still fits
+  if (Math.min(w, h) > Math.min(sw, sh) + slack || Math.max(w, h) > Math.max(sw, sh) + slack) {
+    throw new PricingError(`The foil size is larger than the ${sheetSize} sheet. Check the foil width, height and unit.`);
+  }
+  const impressions = foil.quantity * (bothSides ? 2 : 1);
+  const min = floatval(row.min_price);
+  if (impressions <= 1000) return { price: min, items: 1, impressions };
+  // Rounded first: 4320.0000000001 must not become 4321.
+  const calc = Math.ceil(Number(((w * h * floatval(row.price_per_inch) * impressions) / 100).toFixed(4)));
+  return { price: Math.max(calc, min), items: 1, impressions };
+}
+
 /**
  * Foiling (was "Gold foil"; owner 2026-12-01 / 2026-12-18): the Spot UV calculation. Regular or Digital.
  * Uses the type's row in the Foiling list (foiling_prices, owner 2026-12-22) for the press size, else the
@@ -107,7 +131,7 @@ export type FoilType = (typeof FOIL_TYPES)[number];
 export const GOLD_FOIL = "Gold Foil";
 /** Special-effect row types that belong to Foiling, not to the "UV print" dropdown. */
 export const FOIL_ROW_TYPES = [GOLD_FOIL, ...FOIL_TYPES.map((t) => `${t} Foil`)];
-export function goldFoil(lists: PriceLists, input: { type?: FoilType; bothSides: boolean; on: PrintedOn }) {
+export function goldFoil(lists: PriceLists, input: { type?: FoilType; bothSides: boolean; on: PrintedOn; foil?: FoilSize }) {
   const size = printedSize(input.on);
   const type = input.type ?? "Regular";
   const never = () => false;
@@ -121,7 +145,8 @@ export function goldFoil(lists: PriceLists, input: { type?: FoilType; bothSides:
   // A global foiling price must not replace a foil price the unit set itself under Special effects.
   const ownOlder = global && (effect(`${type} Foil`, true) ?? effect(GOLD_FOIL, true));
   const row = own ?? ownOlder ?? global ?? effect(`${type} Foil`) ?? effect(GOLD_FOIL) ?? effect("Spot UV");
-  return effectPrice(requireRow(row, `foiling "${type}" on ${size}`), input);
+  const found = requireRow(row, `foiling "${type}" on ${size}`);
+  return input.foil ? foilSizePrice(found, input.foil, input.bothSides, size) : effectPrice(found, input);
 }
 
 /**

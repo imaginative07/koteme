@@ -56,7 +56,21 @@ export const itemSpecSchema = z
     coating: z.object({ type: z.string().trim().min(1), bothSides: z.boolean() }).optional(),
     specialEffect: z.object({ type: z.string().trim().min(1), bothSides: z.boolean() }).optional(),
     /** Foiling (key kept as goldFoil for saved quotations): Regular or Digital, priced like Spot UV — see finishing.goldFoil. */
-    goldFoil: z.object({ type: z.enum(["Regular", "Digital"]).default("Regular"), bothSides: z.boolean() }).optional(),
+    goldFoil: z
+      .object({
+        type: z.enum(["Regular", "Digital"]).default("Regular"),
+        bothSides: z.boolean(),
+        /** Size of the foil itself (owner 2026-12-30). Blank: priced on the whole printed sheet, as before. */
+        width: z.number().positive().max(10_000).optional(),
+        height: z.number().positive().max(10_000).optional(),
+        unit: z.enum(["inch", "cm", "mm"]).optional(), // blank = inch
+        quantity: z.number().int().positive().max(10_000_000).optional(), // blank = the item's quantity
+      })
+      .superRefine((v, ctx) => {
+        if (!v.width && !v.height && !v.quantity) return;
+        for (const k of ["width", "height"] as const) if (!v[k]) ctx.addIssue({ code: "custom", path: [k], message: `Enter the foil ${k}` });
+      })
+      .optional(),
     creasingLines: z.number().int().min(1).max(50).optional(),
     /** Plotter / shape cutting: a plotter_cutting size and material (Card, Sticker), see digital.plotterCutting. */
     plotter: z.object({ size: z.string().trim().min(1), material: z.string().trim().min(1) }).optional(),

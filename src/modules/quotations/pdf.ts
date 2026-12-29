@@ -30,7 +30,8 @@ type SpecLike = {
 
 const roundUp = (n: number) => Math.ceil(Math.trunc(Math.round(n * 1000) / 10) / 100);
 
-type Extra = { type?: string; material?: string; kind?: string; bothSides?: boolean; size?: string; table?: string; cardQuality?: string; rope?: string; halfCut?: boolean; dyeCharges?: number };
+type Extra = { type?: string; material?: string; kind?: string; bothSides?: boolean; size?: string; table?: string; cardQuality?: string; rope?: string; halfCut?: boolean; dyeCharges?: number; width?: number; height?: number; unit?: string };
+const foilSize = (f: Extra) => (f.width && f.height ? `, ${f.width} × ${f.height} ${f.unit ?? "inch"}` : "");
 const sides = (b?: boolean) => (b ? "both sides" : "one side");
 
 /**
@@ -50,7 +51,7 @@ export function specLines(spec: unknown): string[] {
   if (x("lamination")) out.push(`Lamination: ${x("lamination")!.type}${x("lamination")!.kind ? `, ${x("lamination")!.kind}` : ""}, ${sides(x("lamination")!.bothSides)}`);
   if (x("coating")) out.push(`Coating: ${x("coating")!.type}, ${sides(x("coating")!.bothSides)}`);
   if (x("specialEffect")) out.push(`UV print: ${x("specialEffect")!.type}, ${sides(x("specialEffect")!.bothSides)}`);
-  if (x("goldFoil")) out.push(`Foiling: ${x("goldFoil")!.type ?? "Regular"}, ${sides(x("goldFoil")!.bothSides)}`);
+  if (x("goldFoil")) out.push(`Foiling: ${x("goldFoil")!.type ?? "Regular"}, ${sides(x("goldFoil")!.bothSides)}${foilSize(x("goldFoil")!)}`);
   if (x("binding")) out.push(`Binding: ${x("binding")!.type} (${x("binding")!.size})`);
   if (x("punching")) out.push(`Punching: ${x("punching")!.size}${x("punching")!.halfCut ? ", half cut" : ""}`);
   if (s.creasingLines) out.push(`Creasing / half cutting: ${s.creasingLines} line(s)`);
