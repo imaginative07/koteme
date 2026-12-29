@@ -16,7 +16,7 @@ const label = (k: string) => FIELD_LABELS[k] ?? k.replace(/([a-z])([A-Z])/g, "$1
 
 type Snapshot = {
   customerId: string | null;
-  items: { title: string; parts: { label: string; spec: Record<string, unknown> }[] }[];
+  items: { title: string; customerText?: string; parts: { label: string; spec: Record<string, unknown> }[] }[];
   notes: string;
   gst: string;
   extraRows: { description: string; quantity: string; price: string; keptAmount?: number }[];
@@ -34,6 +34,7 @@ export function diffDraft(saved: Snapshot, now: Snapshot): string[] {
     if (!a) { out.push(`${name}: added`); continue; }
     if (!b) { out.push(`${name}: removed`); continue; }
     if (a.title !== b.title) out.push(`${name}: Item name`);
+    if ((a.customerText ?? "") !== (b.customerText ?? "")) out.push(`${name}: Description for customer`);
     const m = Math.max(a.parts.length, b.parts.length);
     for (let j = 0; j < m; j++) {
       const p = a.parts[j];

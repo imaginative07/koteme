@@ -3,6 +3,7 @@ import PDFDocument from "pdfkit";
 import { registerFonts } from "@/modules/pdf/fonts";
 import { INK, textTools, type Style } from "@/modules/pdf/text";
 import { amountInWords } from "./amount-in-words";
+import { customerLines, typedLines } from "./customer-lines";
 import { unitPrice } from "./extra-rows";
 import type { QuotationDoc } from "./service";
 
@@ -32,43 +33,6 @@ type SpecLike = {
 };
 
 const roundUp = (n: number) => Math.ceil(Math.trunc(Math.round(n * 1000) / 10) / 100);
-
-type Extra = { type?: string; material?: string; kind?: string; bothSides?: boolean; size?: string; table?: string; cardQuality?: string; rope?: string; halfCut?: boolean; dyeCharges?: number; width?: number; height?: number; unit?: string };
-const foilSize = (f: Extra) => (f.width && f.height ? `, ${f.width} × ${f.height} ${f.unit ?? "inch"}` : "");
-const sides = (b?: boolean) => (b ? "both sides" : "one side");
-
-/**
- * Detail lines for the quotation description, like the old quotation's "Name : value" list
- * (item, size, pages, sheet, paper, printing and every finishing chosen). No prices, no internal ids.
- */
-export function specLines(spec: unknown): string[] {
-  const s = (spec ?? {}) as SpecLike & Record<string, unknown>;
-  const out: string[] = [];
-  const size = s.itemSize?.kind === "standard" ? `${s.itemSize.value} sheet` : s.itemSize ? `${s.itemSize.width} × ${s.itemSize.height} ${s.itemSize.unit}` : "";
-  out.push([s.product, size].filter(Boolean).join(" · ") + (s.pagesInItem && s.pagesInItem > 1 ? ` · ${s.pagesInItem} pages` : ""));
-  const p = (s.printing ?? {}) as NonNullable<SpecLike["printing"]> & { sheetSize?: string; pressSize?: string; samePrinting?: boolean; paper?: { quality?: string; gsm?: number; sheetSize?: string } };
-  if (p.paper?.quality) out.push(`Paper: ${p.paper.quality} ${p.paper.gsm ?? ""} GSM${p.paper.sheetSize ?? p.sheetSize ? ` (${p.paper.sheetSize ?? p.sheetSize})` : ""}`);
-  if (p.kind === "digital") out.push(`Printing: digital on ${p.item ?? ""}, ${p.sides === "both" ? "both sides" : "one side"}`);
-  else if (p.kind && p.kind !== "none") out.push(`Printing: ${p.metpet ? "metpet offset" : `offset, ${p.colors ?? ""} colour`}, ${p.sides === "both" ? "back to back" : "one side"}${p.samePrinting === false ? ", different printing" : ""}`);
-  const x = (k: string) => s[k] as Extra | undefined;
-  if (x("lamination")) out.push(`Lamination: ${x("lamination")!.type}${x("lamination")!.kind ? `, ${x("lamination")!.kind}` : ""}, ${sides(x("lamination")!.bothSides)}`);
-  if (x("coating")) out.push(`Coating: ${x("coating")!.type}, ${sides(x("coating")!.bothSides)}`);
-  if (x("specialEffect")) out.push(`UV print: ${x("specialEffect")!.type}, ${sides(x("specialEffect")!.bothSides)}`);
-  if (x("goldFoil")) out.push(`Foiling: ${x("goldFoil")!.type ?? "Regular"}, ${sides(x("goldFoil")!.bothSides)}${foilSize(x("goldFoil")!)}`);
-  if (x("binding")) out.push(`Binding: ${x("binding")!.type} (${x("binding")!.size})`);
-  if (x("punching")) out.push(`Punching: ${x("punching")!.size}${x("punching")!.halfCut ? ", half cut" : ""}`);
-  if (s.creasingLines) out.push(`Creasing / half cutting: ${s.creasingLines} line(s)`);
-  if (x("plotter")) out.push(`Plotter / Shape cutting: ${x("plotter")!.material}, ${x("plotter")!.size}`);
-  if (x("embossing")) out.push("Embossing");
-  if (x("pasting")) {
-    const pa = x("pasting")!;
-    const kind = pa.table === "box_pasting" ? "box" : pa.table === "paper_bag_pasting" ? "paper bag" : "envelope";
-    out.push(`Pasting: ${kind}, ${pa.cardQuality} (${pa.size})${pa.table === "paper_bag_pasting" && pa.rope ? `, rope: ${pa.rope}` : ""}`);
-  }
-  if (x("pouch")) out.push(`Pouch: ${x("pouch")!.type}`);
-  if (s.grinding) out.push("Grinding");
-  return out.filter(Boolean);
-}
 
 /** One-line human description of a part's spec (no internal ids). */
 export function describeSpec(spec: unknown): string {
@@ -266,6 +230,7 @@ export function renderQuotationPdf(input: PdfInput, opts: Opts = {}): Promise<Bu
     header();
     let shown = 0; // sum of the prices printed, so the total always matches the rows (older quotations stored unrounded totals)
     q.doc.items.forEach((item, i) => {
+      const typed = typedLines(item.customerText);
       item.parts.forEach((part, j) => {
         const qty = Number((part.spec as SpecLike)?.quantity) || 0;
         const price = part.price ?? (part.result ? roundUp(part.result.total) : null);
@@ -273,7 +238,8 @@ export function renderQuotationPdf(input: PdfInput, opts: Opts = {}): Promise<Bu
         row({
           no: j === 0 ? String(i + 1) : "",
           title: item.parts.length > 1 ? (j === 0 ? `${item.title} — ${part.label}` : part.label) : item.title,
-          lines: part.legacyDescription?.length ? part.legacyDescription : specLines(part.spec),
+          // The unit's own description is for the whole item: under its first row, and the other parts show only their name.
+          lines: typed.length ? (j === 0 ? typed : []) : part.legacyDescription?.length ? part.legacyDescription : customerLines(part.spec, item.title),
           error: part.result ? undefined : `Not priced: ${part.error ?? "missing price"}`,
           quantity: price !== null && qty ? `${qty.toLocaleString("en-IN")} pcs` : undefined,
           rate: price !== null && qty ? amountText(price / qty) : undefined,

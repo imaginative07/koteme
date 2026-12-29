@@ -58,7 +58,7 @@ function rowsOf(part: PricedPart): ProductionRow[] {
   } else {
     add("Paper sheet", sheets(main?.size ?? p.sheetSize, main?.count));
     if (p.kind === "offset") {
-      add("Printing", list(p.metpet ? "Metpet offset" : "Offset", p.colors && `${p.colors} ${p.colors === 1 ? "colour" : "colours"}`));
+      add("Printing", list(p.metpet ? "Metpet offset" : "Offset", !p.metpet && p.colors && `${p.colors} ${p.colors === 1 ? "colour" : "colours"}`));
       add("Press size", p.pressSize);
     } else add("Printing", "No printing");
   }

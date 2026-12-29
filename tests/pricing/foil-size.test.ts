@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { computeItem } from "@/modules/pricing/compute";
 import { missingFields } from "@/modules/pricing/missing";
 import type { PriceLists } from "@/modules/pricing/types";
-import { specLines } from "@/modules/quotations/pdf";
+import { customerLines } from "@/modules/quotations/customer-lines";
 import { listsForLegacyUser, quotes } from "./legacy-harness";
 
 const row = (data: Record<string, string>) => ({ source: "global" as const, order: 0, data });
@@ -67,7 +67,7 @@ describe("foiling on its own size (owner 2026-12-30)", () => {
   it("shows the size on the price line and the PDF, the quantity only on the price line", () => {
     const spec = item({ width: 4, height: 3 });
     expect(line(spec).label).toBe("Foiling (Regular, 4 × 3 inch, qty 50,000)");
-    expect(specLines(spec)).toContain("Foiling: Regular, one side, 4 × 3 inch");
-    expect(specLines(item({}))).toContain("Foiling: Regular, one side");
+    expect(customerLines(spec)).toContain("Finish: Foiling 4 × 3 inch on one side");
+    expect(customerLines(item({}))).toContain("Finish: Foiling on one side");
   });
 });

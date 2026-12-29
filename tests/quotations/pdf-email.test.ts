@@ -3,7 +3,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { tenantDb } from "@/lib/tenancy/tenant-db";
 import { quotationPdf } from "@/modules/quotations/document";
-import { describeSpec, renderQuotationPdf, scriptRuns, specLines, termLines } from "@/modules/quotations/pdf";
+import { describeSpec, renderQuotationPdf, scriptRuns, termLines } from "@/modules/quotations/pdf";
 import { fontFile } from "@/modules/pdf/fonts";
 import { amountInWords } from "@/modules/quotations/amount-in-words";
 import { roundUpRupee, totalsOf } from "@/modules/quotations/service";
@@ -152,26 +152,6 @@ describe("legacy quotation prices and descriptions", () => {
     expect(roundUpRupee(10500.001)).toBe(10500); // below a paisa: legacy bcdiv truncates first
     expect(totalsOf(10500, 18)).toEqual({ subtotal: 10500, tax: 1890, total: 12390 });
     expect(totalsOf(10500)).toEqual({ subtotal: 10500, tax: 0, total: 10500 });
-  });
-  it("describes every choice like the old quotation, without prices", () => {
-    const lines = specLines({
-      product: "Brochures", quantity: 1000, pagesInItem: 12, itemSize: { kind: "standard", value: "1/16" },
-      printing: { kind: "offset", sheetSize: "23X36", paper: { quality: "Art paper", gsm: 300 }, colors: 4, sides: "one", samePrinting: true },
-      lamination: { type: "Matt Lamination", bothSides: true }, binding: { type: "Centre pin", size: "small" }, creasingLines: 2,
-    });
-    expect(lines).toEqual([
-      "Brochures · 1/16 sheet · 12 pages",
-      "Paper: Art paper 300 GSM (23X36)",
-      "Printing: offset, 4 colour, one side",
-      "Lamination: Matt Lamination, both sides",
-      "Binding: Centre pin (small)",
-      "Creasing / half cutting: 2 line(s)",
-    ]);
-    const unprinted = { product: "Flyers", quantity: 10, printing: { kind: "none", sheetSize: "23X36", paper: { quality: "Art paper", gsm: 130 } } };
-    expect(specLines(unprinted)).toEqual(["Flyers", "Paper: Art paper 130 GSM (23X36)"]);
-    expect(describeSpec(unprinted)).toBe("Flyers · 10 pcs · no printing, Art paper 130 GSM");
-    expect(specLines({ plotter: { size: "13X19", material: "Sticker" } })).toContain("Plotter / Shape cutting: Sticker, 13X19");
-    expect(specLines({ lamination: { type: "Matt Lamination", kind: "Thermal", bothSides: false } })).toContain("Lamination: Matt Lamination, Thermal, one side");
   });
 });
 
