@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import {
-  IMPORT_FIELDS, MAX_IMPORT_ROWS, NO_HEADINGS, SheetError, bestSheet, findHeaderRow, guessMapping, headingScore, leftOutXlsx, readSheets, templateXlsx, toImportRows,
+  IMPORT_FIELDS, MAX_IMPORT_ROWS, NO_HEADINGS, SheetError, bestSheet, findHeaderRow, guessMapping, headingScore, leftOutXlsx, readSheets, templateXlsx, toImportRows, tooBigToSend,
   type ImportField, type ImportRow, type Mapping, type Sheet,
 } from "@/modules/customers/import-sheet";
 import type { RowCheck } from "@/modules/customers/import";
@@ -179,6 +179,8 @@ export function CustomerImport({ check, save }: Props) {
   const setField = (field: ImportField, value: string) => setFile({ ...file, map: { ...file.map, [field]: value === "" ? null : Number(value) } });
 
   const above = sheetRows.slice(0, Math.max(0, file.header)).filter((r) => r.some(Boolean)).length;
+  const tooMany = rows.length > MAX_IMPORT_ROWS;
+  const tooBig = !tooMany && tooBigToSend(rows);
   const unsure = file.header !== NO_HEADINGS && headingScore(headings) === 0;
 
   // Locked while checking: the answer must belong to the columns on screen.
@@ -243,12 +245,13 @@ export function CustomerImport({ check, save }: Props) {
           <TemplateButton />
         </section>
       )}
-      {rows.length > MAX_IMPORT_ROWS && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">This sheet has {plural(rows.length)}. Import at most {MAX_IMPORT_ROWS.toLocaleString("en-IN")} at a time: split the file into parts.</p>}
+      {tooMany && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">This sheet has {plural(rows.length)}. Import at most {MAX_IMPORT_ROWS.toLocaleString("en-IN")} at a time: split the file into parts.</p>}
+      {tooBig && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">This list has too much text to import at once. Split the file into two parts and import them one after the other.</p>}
       {!noName && rows.length === 0 && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">There are no customers below the column names.</p>}
       <button
         type="button"
         className={primary}
-        disabled={busy || noName || rows.length === 0 || rows.length > MAX_IMPORT_ROWS}
+        disabled={busy || noName || rows.length === 0 || tooMany || tooBig}
         onClick={() => run(async () => {
           const r = await check(rows);
           if ("error" in r) return setError(r.error);

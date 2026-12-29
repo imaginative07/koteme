@@ -4,7 +4,7 @@ import { prisma } from "@/lib/db/prisma";
 import { tenantDb } from "@/lib/tenancy/tenant-db";
 import { buildXlsx } from "@/lib/xlsx";
 import { checkCustomerImport, importCustomers } from "@/modules/customers/import";
-import { MAX_IMPORT_ROWS, NO_HEADINGS, bestSheet, findHeaderRow, guessMapping, leftOutXlsx, readSheets, templateXlsx, toImportRows, type ImportRow } from "@/modules/customers/import-sheet";
+import { MAX_IMPORT_ROWS, NO_HEADINGS, bestSheet, findHeaderRow, guessMapping, leftOutXlsx, readSheets, templateXlsx, toImportRows, tooBigToSend, type ImportRow } from "@/modules/customers/import-sheet";
 import { createCustomer, customersCsv, deleteCustomer, listCustomers } from "@/modules/customers/service";
 import { resetDb } from "../helpers";
 
@@ -59,6 +59,13 @@ describe("which column becomes the mobile", () => {
 });
 
 describe("reading files", () => {
+  it("a full list with normal addresses can be sent; one with very long Hindi addresses must be split", () => {
+    const list = (address: string) => Array.from({ length: MAX_IMPORT_ROWS }, (_, i) => row(i + 2, { companyName: "शर्मा ट्रेडर्स", mobile: "+91 98765 43210", taxNumber: "27ABCDE1234F1Z5", address }));
+    expect(tooBigToSend(list("क".repeat(120)))).toBe(false);
+    expect(tooBigToSend(list("क".repeat(300)))).toBe(true);
+    expect(tooBigToSend(list("क".repeat(300)).slice(0, 1000))).toBe(false);
+  });
+
   it("Excel: finds the right sheet and headings below a title, and keeps the file's own row numbers", async () => {
     const x = buildXlsx([
       { name: "Notes", widths: [10], rows: [["Remember to call"]] },
