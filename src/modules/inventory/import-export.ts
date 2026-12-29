@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { can } from "@/lib/auth/permissions";
+import { parseCsv } from "@/lib/csv";
 import { sendEmail } from "@/lib/notify/email";
 import { D, InventoryError, defaultLocationId, inventoryEnabled, itemSchema, lockItem, need, post, stockStatus, write, type InvActor } from "./service";
 
@@ -15,30 +16,6 @@ import { D, InventoryError, defaultLocationId, inventoryEnabled, itemSchema, loc
 
 export const IMPORT_COLUMNS = ["name", "category", "code", "stock unit", "pack name", "pack size", "reorder level", "paper quality", "gsm", "sheet size", "opening qty", "opening rate"] as const;
 const MAX_ROWS = 500;
-
-/** RFC 4180 CSV parser (quotes, doubled quotes, CR/LF), tolerant of a UTF-8 BOM. */
-export function parseCsv(text: string): string[][] {
-  const s = text.replace(/^﻿/, "");
-  const rows: string[][] = [];
-  let row: string[] = [];
-  let cell = "";
-  let quoted = false;
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i];
-    if (quoted) {
-      if (c === '"' && s[i + 1] === '"') { cell += '"'; i++; }
-      else if (c === '"') quoted = false;
-      else cell += c;
-    } else if (c === '"' && cell === "") quoted = true;
-    else if (c === ",") { row.push(cell); cell = ""; }
-    else if (c === "\n" || c === "\r") {
-      if (c === "\r" && s[i + 1] === "\n") i++;
-      row.push(cell); rows.push(row); row = []; cell = "";
-    } else cell += c;
-  }
-  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
-  return rows.filter((r) => r.some((c) => c.trim() !== ""));
-}
 
 export function importTemplate(): string {
   return "﻿" + IMPORT_COLUMNS.join(",") + "\r\n" + "Art paper 130 GSM 23X36,Paper,AP130,sheet,ream,500,1000,Art paper,130,23X36,2000,1.20\r\n" + "Cyan ink,Ink,,kg,,,2,,,,5,950\r\n";

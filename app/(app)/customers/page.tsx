@@ -13,12 +13,13 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
     <main>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">Customers</h1>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           {can("customers.export") && (
             // A file download from a route handler: a plain link (no client navigation / prefetch) is intended.
             // eslint-disable-next-line @next/next/no-html-link-for-pages
             <a href="/customers/export" className="rounded-md border px-4 py-2 text-sm">Export CSV</a>
           )}
+          {can("customers.edit") && <Link href="/customers/import" className="rounded-md border px-4 py-2 text-sm">Import from Excel</Link>}
           {can("customers.edit") && <Link href="/customers/new" className="rounded-md bg-neutral-900 px-4 py-2 text-sm text-white">Add customer</Link>}
         </div>
       </div>
