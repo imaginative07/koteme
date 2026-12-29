@@ -4,7 +4,7 @@ import Google from "next-auth/providers/google";
 import { resolveGoogleSignIn } from "@/modules/accounts/google";
 import { authenticateWithPassword } from "@/modules/accounts/accounts";
 import { ipFromHeaders } from "@/lib/client-ip";
-import { MAX_LOGIN_EMAIL, MAX_LOGIN_PASSWORD, loginAllowed } from "@/lib/auth/login-limits";
+import { MAX_LOGIN_EMAIL, MAX_LOGIN_PASSWORD, passwordNotChecked, passwordWasRight, startLogin } from "@/lib/auth/login-limits";
 import { normaliseEmail } from "@/lib/auth/email";
 import { LONG_SESSION_SECONDS, encodeSession, isRemembered, rememberFlag } from "@/lib/auth/session-length";
 
@@ -13,6 +13,9 @@ class UnverifiedEmail extends CredentialsSignin {
 }
 class TooManyAttempts extends CredentialsSignin {
   code = "rate_limited";
+}
+class Locked extends CredentialsSignin {
+  code = "locked";
 }
 class AccountDisabled extends CredentialsSignin {
   code = "disabled";
@@ -34,8 +37,17 @@ export const authConfig: NextAuthConfig = {
         const password = typeof credentials?.password === "string" ? credentials.password : "";
         if (!email || !password) return null;
         if (email.length > MAX_LOGIN_EMAIL || password.length > MAX_LOGIN_PASSWORD) return null;
-        if (!loginAllowed(normaliseEmail(email), ipFromHeaders(request?.headers ?? new Headers()))) throw new TooManyAttempts();
-        const result = await authenticateWithPassword(email, password);
+        const key = normaliseEmail(email);
+        const ip = ipFromHeaders(request?.headers ?? new Headers());
+        const start = startLogin(key, ip);
+        if (start === "locked") throw new Locked();
+        if (start === "rate_limited") throw new TooManyAttempts();
+        const result = await authenticateWithPassword(email, password).catch((error) => {
+          passwordNotChecked(key, ip);
+          throw error;
+        });
+        // "unverified" and "disabled" are only given for the right password.
+        if (result.ok || result.reason !== "invalid") passwordWasRight(key, ip);
         if (!result.ok) {
           if (result.reason === "unverified") throw new UnverifiedEmail();
           if (result.reason === "disabled") throw new AccountDisabled();

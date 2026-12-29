@@ -103,6 +103,11 @@ password".
 - Google: verify ID token via Auth.js (issuer, audience, nonce/state, PKCE). Never trust an email
   from the client.
 - Rate limit login, sign-up, password reset, onboarding (per IP + per email).
+- 5 wrong passwords for one email from one visitor: wait 30 minutes, or reset the password, which lets
+  every device try again at once (`src/lib/auth/login-limits.ts`). Kept in memory: a restart clears it, and
+  it needs one server instance. Without `TRUSTED_PROXY_HOPS` / `CLIENT_IP_HEADER` the live site does not lock.
+- The database ignores accents when it finds an email, so check a found row with `isSameEmail`, and send
+  mail to the saved address, never the typed one.
 - Session cookie `httpOnly`, `secure`, `sameSite=lax`; rotate on login; sign out everywhere button.
 - Suspended unit (`OrgStatus.SUSPENDED`) → members can log in but see only billing/support.
 - Unlinking Google allowed only if the user has a password set (never lock someone out).

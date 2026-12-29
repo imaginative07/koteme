@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ActionForm, AuthCard, CheckboxField, Field } from "@/components/ui/form";
+import { LoginForm } from "@/components/auth/login-forms";
+import { AuthCard } from "@/components/ui/form";
 import { GoogleButton } from "@/components/ui/google-button";
 import { isGoogleEnabled } from "@/modules/accounts/google";
 import { loginAction } from "../actions";
@@ -29,11 +30,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       {params.verified && <p className="mb-4 rounded-md bg-green-50 px-3 py-2 text-sm text-green-800">Email confirmed. You can log in now.</p>}
       {error && <p role="alert" className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {google && <GoogleButton />}
-      <ActionForm action={loginAction} submitLabel="Log in">
-        <Field label="Email" name="email" type="email" required autoComplete="email" />
-        <Field label="Password" name="password" type="password" required autoComplete="current-password" />
-        <CheckboxField label="Remember me" name="remember" />
-      </ActionForm>
+      <LoginForm action={loginAction} />
       <div className="mt-4 flex justify-between text-sm text-neutral-600">
         <Link href="/forgot-password" className="underline">Forgot password?</Link>
         <Link href="/signup" className="underline">Create account</Link>
