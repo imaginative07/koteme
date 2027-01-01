@@ -1,7 +1,8 @@
 /**
  * What the customer reads under an item on the quotation PDF: plain words, no press terms (owner 2026-12-30).
- * Sheet and press sizes, offset / digital, thermal, creasing, grinding and pasting codes are on the job card
- * (modules/jobs/production.ts) instead. Also used by the form to show what will be printed.
+ * Sheet and press sizes, thermal, creasing, grinding and pasting codes are on the job card
+ * (modules/jobs/production.ts) instead. Offset / digital and the foiling type are named (owner 2027-01-02).
+ * Also fills the form's "Description for customer" box.
  */
 type Finish = { type?: string; bothSides?: boolean; width?: number; height?: number; unit?: string; halfCut?: boolean; table?: string; rope?: string };
 /** Saved specs are stored as they were sent, so any field may be missing. */
@@ -37,14 +38,14 @@ export function customerLines(spec: unknown, title?: string): string[] {
     // The form never asks the colours for metpet; the saved 4 is only its default.
     const colours = p.metpet ? "" : p.colors === 1 ? "Single colour" : p.colors === 4 ? "Full colour" : p.colors ? `${p.colors} colours` : "";
     const sides = p.sides === "both" ? "both sides" : "one side";
-    out.push(`Printing: ${colours ? `${colours}, ${sides}` : capital(sides)}`);
+    out.push(`Printing: ${[p.kind === "offset" ? "Offset" : "Digital", lower(colours), sides].filter(Boolean).join(", ")}`);
   }
 
   const finish: string[] = [];
   if (s.lamination?.type) finish.push(lower(s.lamination.type) + onSides(s.lamination));
   if (s.coating?.type) finish.push(lower(s.coating.type) + onSides(s.coating));
   if (s.specialEffect?.type) finish.push(lower(s.specialEffect.type) + onSides(s.specialEffect));
-  if (s.goldFoil) finish.push(`foiling${s.goldFoil.width && s.goldFoil.height ? ` ${s.goldFoil.width} × ${s.goldFoil.height} ${s.goldFoil.unit ?? "inch"}` : ""}${onSides(s.goldFoil)}`);
+  if (s.goldFoil) finish.push(`${(s.goldFoil.type ?? "Regular").toLowerCase()} foiling${s.goldFoil.width && s.goldFoil.height ? ` ${s.goldFoil.width} × ${s.goldFoil.height} ${s.goldFoil.unit ?? "inch"}` : ""}${onSides(s.goldFoil)}`);
   if (s.embossing) finish.push("embossing");
   if (s.plotter || (s.punching && !s.punching.halfCut)) finish.push("cut to shape");
   if (finish.length) out.push(`Finish: ${capital(finish.join(", "))}`);
@@ -55,6 +56,16 @@ export function customerLines(spec: unknown, title?: string): string[] {
   return out.filter(Boolean);
 }
 
-export const CUSTOMER_TEXT_MAX = 500;
+/** The automatic description of a whole item; each part is named when there are several. */
+export function itemText(parts: { label: string; spec: unknown }[], title?: string): string {
+  return parts
+    .flatMap((p) => {
+      const lines = customerLines(p.spec, title);
+      return parts.length > 1 && lines.length ? [`${p.label}:`, ...lines] : lines;
+    })
+    .join("\n");
+}
+
+export const CUSTOMER_TEXT_MAX = 1000;
 /** The unit's own words for an item, one line per typed line. */
 export const typedLines = (text?: string) => (text ?? "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);

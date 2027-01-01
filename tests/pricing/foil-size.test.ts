@@ -63,8 +63,8 @@ describe("foiling on its own size (owner 2026-12-30)", () => {
   it("shows the size on the price line and the PDF, the quantity only on the price line", () => {
     const spec = item({ width: 4, height: 3 });
     expect(line(spec).label).toBe("Foiling (Regular, 4 × 3 inch, qty 50,000)");
-    expect(customerLines(spec)).toContain("Finish: Foiling 4 × 3 inch on one side");
+    expect(customerLines(spec)).toContain("Finish: Regular foiling 4 × 3 inch on one side");
     // Quotations saved before the size was required still print.
-    expect(customerLines(item({}))).toContain("Finish: Foiling on one side");
+    expect(customerLines(item({}))).toContain("Finish: Regular foiling on one side");
   });
 });

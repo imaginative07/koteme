@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { diffDraft } from "@/components/quotations/draft-state";
-import { customerLines } from "@/modules/quotations/customer-lines";
+import { customerLines, itemText } from "@/modules/quotations/customer-lines";
 import { renderQuotationPdf } from "@/modules/quotations/pdf";
 
 const offset = { kind: "offset", sheetSize: "23X36", pressSize: "18X23", paper: { quality: "Art paper", gsm: 130 }, colors: 4, sides: "both", samePrinting: false, metpet: false };
@@ -18,12 +18,12 @@ describe("what the customer reads (owner 2026-12-30)", () => {
       "Brochures, 16 pages",
       "Size: 1/8 sheet",
       "Paper: Art paper, 130 GSM",
-      "Printing: Full colour, both sides",
-      "Finish: Matt lamination on one side, full UV coating on both sides, spot UV on one side, foiling 4 × 3 inch on one side, embossing, cut to shape",
+      "Printing: Offset, full colour, both sides",
+      "Finish: Matt lamination on one side, full UV coating on both sides, spot UV on one side, digital foiling 4 × 3 inch on one side, embossing, cut to shape",
       "Binding: Center pinning",
       "Rope: Cotton",
     ]);
-    expect(customerLines(full).join("\n")).not.toMatch(/23X36|18X23|offset|thermal|different|creas|grind|SBS|digital|500|small|₹|[789]00/i);
+    expect(customerLines(full).join("\n")).not.toMatch(/23X36|18X23|thermal|different|creas|grind|SBS|500|small|₹|[789]00/i);
   });
   it("does not repeat a product that is also the item name", () => {
     expect(customerLines({ ...full, pagesInItem: 1 }, "brochures ")[0]).toBe("Size: 1/8 sheet");
@@ -31,14 +31,24 @@ describe("what the customer reads (owner 2026-12-30)", () => {
   });
   it("own size, colours, digital, no printing, half cut", () => {
     const lines = (over: object) => customerLines({ product: "Cards", itemSize: { kind: "custom", width: 90, height: 55, unit: "mm" }, printing: offset, ...over }, "Cards");
-    expect(lines({})).toEqual(["Size: 90 × 55 mm", "Paper: Art paper, 130 GSM", "Printing: Full colour, both sides"]);
-    expect(lines({ printing: { ...offset, colors: 1, sides: "one" } })).toContain("Printing: Single colour, one side");
-    expect(lines({ printing: { ...offset, colors: 2 } })).toContain("Printing: 2 colours, both sides");
-    expect(lines({ printing: { ...offset, colors: 4, metpet: true } })).toContain("Printing: Both sides");
-    expect(lines({ printing: { kind: "digital", item: "Sticker", sheetSize: "13X19", sides: "one" } })).toEqual(["Size: 90 × 55 mm", "Material: Sticker", "Printing: One side"]);
-    expect(lines({ printing: { kind: "digital", item: "Sticker", sides: "one", paper: { quality: "Art paper", gsm: 130 } } })).toEqual(["Size: 90 × 55 mm", "Paper: Art paper, 130 GSM", "Material: Sticker", "Printing: One side"]);
-    expect(lines({ printing: { kind: "digital", item: "Only Printing", sides: "one" } })).toEqual(["Size: 90 × 55 mm", "Printing: One side"]);
+    expect(lines({})).toEqual(["Size: 90 × 55 mm", "Paper: Art paper, 130 GSM", "Printing: Offset, full colour, both sides"]);
+    expect(lines({ printing: { ...offset, colors: 1, sides: "one" } })).toContain("Printing: Offset, single colour, one side");
+    expect(lines({ printing: { ...offset, colors: 2 } })).toContain("Printing: Offset, 2 colours, both sides");
+    expect(lines({ printing: { ...offset, colors: 4, metpet: true } })).toContain("Printing: Offset, both sides");
+    expect(lines({ printing: { kind: "digital", item: "Sticker", sheetSize: "13X19", sides: "one" } })).toEqual(["Size: 90 × 55 mm", "Material: Sticker", "Printing: Digital, one side"]);
+    expect(lines({ printing: { kind: "digital", item: "Sticker", sides: "one", paper: { quality: "Art paper", gsm: 130 } } })).toEqual(["Size: 90 × 55 mm", "Paper: Art paper, 130 GSM", "Material: Sticker", "Printing: Digital, one side"]);
+    expect(lines({ printing: { kind: "digital", item: "Only Printing", sides: "one" } })).toEqual(["Size: 90 × 55 mm", "Printing: Digital, one side"]);
     expect(lines({ printing: { kind: "none", sheetSize: "23X36" }, punching: { size: "Small", halfCut: true } })).toEqual(["Size: 90 × 55 mm"]);
+  });
+  it("names the foiling type; one saved without a type is Regular", () => {
+    expect(customerLines({ goldFoil: { bothSides: false, width: 5, height: 2 } })).toEqual(["Finish: Regular foiling 5 × 2 inch on one side"]);
+  });
+  it("fills the description box for the whole item, naming the parts when there are several", () => {
+    const spec = { product: "Cards", printing: offset };
+    const lines = ["Paper: Art paper, 130 GSM", "Printing: Offset, full colour, both sides"];
+    expect(itemText([{ label: "Main", spec }], "Cards")).toBe(lines.join("\n"));
+    expect(itemText([{ label: "Inner", spec }, { label: "Cover", spec }], "Cards")).toBe(["Inner:", ...lines, "Cover:", ...lines].join("\n"));
+    expect(itemText([{ label: "Inner", spec: {} }, { label: "Cover", spec: {} }])).toBe("");
   });
   it("copes with an empty spec", () => {
     for (const s of [null, undefined, {}, { itemSize: {}, printing: {}, lamination: {} }]) expect(customerLines(s)).toEqual([]);
