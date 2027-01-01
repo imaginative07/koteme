@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { requireTenantWith } from "@/lib/auth/session";
-import { displayValue, getTable, isVisiblePriceTable } from "@/modules/price-masters/registry";
+import { displayValue, getTable, isVisiblePriceTable, oldFoilSize } from "@/modules/price-masters/registry";
 import { listEffective } from "@/modules/price-masters/service";
 import { PriceEditor, type EditorRow } from "@/components/prices/price-editor";
 import { removeUnitPriceInlineAction, saveUnitPriceInlineAction } from "../actions";
@@ -22,9 +22,12 @@ export default async function UnitPriceTablePage({ params, searchParams }: Props
 
   const view: EditorRow[] = rows.map((r) => ({
     id: r.id,
+    readOnly: !!oldFoilSize(table, r.data),
     kind: r.source === "global" ? "standard" : r.source === "override" ? "yours" : "added",
     data: r.data,
-    display: text(r.data),
+    display: oldFoilSize(table, r.data)
+      ? { ...text(r.data), foil_type: `${r.data.foil_type} (old price, ${oldFoilSize(table, r.data)} only)` }
+      : text(r.data),
     // A standard row has no row of the unit's own yet: saving creates it (key fields stay fixed).
     saveId: r.source === "global" ? undefined : r.id,
     lockedKeys: r.source === "private" ? [] : [...def.keyFields],

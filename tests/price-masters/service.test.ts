@@ -53,7 +53,7 @@ describe("registry", () => {
   });
 
   it("validates foiling rows: only Regular or Digital", () => {
-    const row = (foil_type: string) => ({ foil_type, size: "18X23", min_price: "2500", price_per_inch: "0.72" });
+    const row = (foil_type: string) => ({ foil_type, min_price: "2500", price_per_inch: "0.72" });
     expect(parsePriceData("foiling_prices", row("Digital"))).toEqual({ ok: true, data: row("Digital") });
     expect(parsePriceData("foiling_prices", row("Gold"))).toMatchObject({ ok: false, error: "Foiling type must be Regular or Digital" });
     expect(parsePriceData("foiling_prices", row("")).ok).toBe(false);
@@ -83,13 +83,23 @@ describe("registry", () => {
 
 describe("ownership rules", () => {
   it("foiling: superadmin sets the global price, a unit's edit stays private", async () => {
-    const row = (min_price: string) => ({ foil_type: "Digital", size: "18X23", min_price, price_per_inch: "0.72" });
+    const row = (min_price: string) => ({ foil_type: "Digital", min_price, price_per_inch: "0.72" });
     await expect(saveGlobal({ userId: "x", platformRole: "ADMIN" }, "foiling_prices", row("2500"))).rejects.toBeInstanceOf(PriceError);
     await saveGlobal(SUPER, "foiling_prices", row("2500"));
     await saveUnitRow(A, "foiling_prices", row("2800"));
     const price = async (u: UnitActor) => (await listEffective(u.organizationId, "foiling_prices")).map((r) => [r.source, r.data.min_price]);
     expect(await price(A)).toEqual([["override", "2800"]]);
     expect(await price(B)).toEqual([["global", "2500"]]);
+  });
+
+  it("foiling: an old per-size row cannot be edited into a price for every sheet", async () => {
+    const data = { foil_type: "Regular", size: "18X23", min_price: "1800", price_per_inch: "0.72" };
+    const old = await prisma.priceItem.create({ data: { table: "foiling_prices", organizationId: null, orgKey: "GLOBAL", naturalKey: "regular|18x23", data } });
+    const next = { foil_type: "Regular", min_price: "1", price_per_inch: "1" };
+    await expect(saveGlobal(SUPER, "foiling_prices", next, old.id)).rejects.toThrow("old price");
+    const own = await prisma.priceItem.create({ data: { table: "foiling_prices", organizationId: A.organizationId, orgKey: A.organizationId, naturalKey: "regular|18x23", baseId: old.id, data } });
+    await expect(saveUnitRow(A, "foiling_prices", next, own.id)).rejects.toThrow("old price");
+    expect((await prisma.priceItem.findUniqueOrThrow({ where: { id: old.id } })).data).toEqual(data);
   });
 
   it("plotter cutting: validated, superadmin sets the global price, a unit's edit and sizes stay private", async () => {

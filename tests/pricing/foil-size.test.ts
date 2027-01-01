@@ -9,7 +9,7 @@ const row = (data: Record<string, string>) => ({ source: "global" as const, orde
 const lists = {
   ...listsForLegacyUser(quotes.find((q) => q.legacyId === 291)!.legacyUserId),
   specialeffect_prices: [],
-  foiling_prices: [row({ foil_type: "Regular", size: "18X25", min_price: "1800", price_per_inch: "0.72" }), row({ foil_type: "Regular", size: "23X36", min_price: "3000", price_per_inch: "0.72" })],
+  foiling_prices: [row({ foil_type: "Regular", min_price: "1800", price_per_inch: "0.72" })],
 } as unknown as PriceLists;
 const item = (goldFoil: Record<string, unknown>, quantity = 50_000) => ({
   product: "Brochures",
@@ -39,18 +39,14 @@ describe("foiling on its own size (owner 2026-12-30)", () => {
     expect(price({ width: 18, height: 25, quantity: 1001 })).toBe(3244);
     expect(price({ width: 18, height: 25, quantity: 501, bothSides: true })).toBe(3247);
   });
-  it("without a size the price is the one on the whole sheet, also for quotations saved before", () => {
-    expect(price({})).toBe(10_125);
-    expect(price({ unit: "mm" })).toBe(10_125);
-    expect(line(item({})).label).toBe("Foiling (Regular)");
-  });
-  it("no printing: the whole paper sheet's price row, on the foil's size", () => {
+  it("no printing: priced on the foil size too", () => {
     const { printing: _, ...rest } = item({ width: 4, height: 3 }, 100_000);
     void _;
     expect(line({ ...rest, printing: { kind: "none", sheetSize: "23X36" } }).amount).toBe(8640);
   });
-  it("asks for the missing side, also when only a quantity is given", () => {
+  it("asks for width and height whenever foiling is on", () => {
     const keys = (f: Record<string, unknown>) => missingFields(item(f)).map((m) => m.key);
+    expect(keys({})).toEqual(["goldFoil.width", "goldFoil.height"]);
     expect(keys({ width: 4 })).toEqual(["goldFoil.height"]);
     expect(keys({ quantity: 500 })).toEqual(["goldFoil.width", "goldFoil.height"]);
     expect(() => price({ height: 4 })).toThrow("Fill in: Foil width");
@@ -68,6 +64,7 @@ describe("foiling on its own size (owner 2026-12-30)", () => {
     const spec = item({ width: 4, height: 3 });
     expect(line(spec).label).toBe("Foiling (Regular, 4 × 3 inch, qty 50,000)");
     expect(customerLines(spec)).toContain("Finish: Foiling 4 × 3 inch on one side");
+    // Quotations saved before the size was required still print.
     expect(customerLines(item({}))).toContain("Finish: Foiling on one side");
   });
 });

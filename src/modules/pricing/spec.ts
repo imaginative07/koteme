@@ -60,15 +60,11 @@ export const itemSpecSchema = z
       .object({
         type: z.enum(["Regular", "Digital"]).default("Regular"),
         bothSides: z.boolean(),
-        /** Size of the foil itself (owner 2026-12-30). Blank: priced on the whole printed sheet, as before. */
-        width: z.number().positive().max(10_000).optional(),
-        height: z.number().positive().max(10_000).optional(),
+        /** Size of the foil itself: the price is worked out on it (owner 2027-01-01). */
+        width: z.number().positive().max(10_000),
+        height: z.number().positive().max(10_000),
         unit: z.enum(["inch", "cm", "mm"]).optional(), // blank = inch
         quantity: z.number().int().positive().max(10_000_000).optional(), // blank = the item's quantity
-      })
-      .superRefine((v, ctx) => {
-        if (!v.width && !v.height && !v.quantity) return;
-        for (const k of ["width", "height"] as const) if (!v[k]) ctx.addIssue({ code: "custom", path: [k], message: `Enter the foil ${k}` });
       })
       .optional(),
     creasingLines: z.number().int().min(1).max(50).optional(),
