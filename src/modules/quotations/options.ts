@@ -35,7 +35,7 @@ export type BuilderOptions = {
   binding: string[];
   coating: { type: string; size: string }[];
   specialEffects: { type: string; size: string }[];
-  /** Foiling types and sizes with a foiling price (Foiling list or older foil rows); others use the Spot UV price. */
+  /** Foiling types with a foiling price (Foiling list: size "" = any sheet; older foil rows: per size); others use the Spot UV price. */
   foiling: { type: string; size: string }[];
   pouches: string[];
   pasting: { table: "pasting" | "box_pasting" | "paper_bag_pasting"; quality: string }[];

@@ -48,12 +48,11 @@ const NEW_PRICE_TABLES = {
   foiling_prices: {
     title: "Foiling",
     category: "Finishing",
-    keyFields: ["foil_type", "size"],
+    keyFields: ["foil_type"],
     fields: [
       { key: "foil_type", label: "Foiling type", kind: "text", maxLength: 50, required: true, choices: [{ value: "Regular", label: "Regular" }, { value: "Digital", label: "Digital" }] },
-      { key: "size", label: "Size", kind: "text", maxLength: 50, required: true, hint: "The printing (press) size, or the digital sheet size, e.g. 18X23." },
       { key: "min_price", label: "Min price", kind: "money", scale: 2, required: true },
-      { key: "price_per_inch", label: "Price per inch", kind: "money", scale: 2, required: true },
+      { key: "price_per_inch", label: "Price per 100 sq inch", kind: "money", scale: 2, required: true },
     ],
   },
   plotter_cutting: {
@@ -178,6 +177,8 @@ const TABLE_INFO: Record<string, string> = {
   coating_prices: "Coating price per square inch, with a minimum charge, by size.",
   specialeffect_prices:
     "UV print (spot UV, sand UV…) price per square inch, with a minimum charge. Foiling has its own list.",
+  foiling_prices:
+    "One price per foiling type. Price = foil width × height (inches) × rate × quantity ÷ 100, never below the minimum. Example: 4 × 3 inch, 50,000 pieces at 0.72 = ₹4,320.",
   plotter_cutting:
     "Plotter / shape cutting price per sheet, by size and material (Card or Sticker), for small runs and bulk. Calculated like Digital printing: sheets needed × price per sheet. The quotation form offers the sizes and materials listed here.",
   binding: "Binding, impose and folding prices by size (small / medium / large), with separate prices above 1,000 copies.",
@@ -281,6 +282,9 @@ export function parsePriceData(table: PriceTableKey, input: unknown): { ok: true
   }
   return { ok: false, error: result.error.issues[0]?.message ?? "Invalid price data", fieldErrors };
 }
+
+/** The size of a foiling row saved when that list was priced per sheet size (before 2027-01-01), else "". */
+export const oldFoilSize = (table: string, data: Record<string, unknown>) => (table === "foiling_prices" ? String(data.size ?? "") : "");
 
 /** Normalised identity of a row: key field values, trimmed + lower-cased, joined by "|". "" for one-row tables. */
 export function naturalKeyOf(table: PriceTableKey, data: PriceData): string {

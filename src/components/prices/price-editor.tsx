@@ -24,6 +24,8 @@ export type EditorRow = {
   standardText?: string;
   standardChanged?: boolean;
   canEdit: boolean;
+  /** No Edit button; the row can still be removed. */
+  readOnly?: boolean;
   removeLabel?: string;
   removeConfirm?: string;
 };
@@ -185,7 +187,7 @@ export function PriceEditor({ table, fields: all, rows, saveAction, removeAction
                         </div>
                       ) : r.canEdit ? (
                         <div className="flex flex-wrap justify-end gap-x-3 gap-y-1">
-                          <button type="button" onClick={() => startEdit(r)} className="underline">{editLabel}</button>
+                          {!r.readOnly && <button type="button" onClick={() => startEdit(r)} className="underline">{editLabel}</button>}
                           {r.removeLabel && <button type="button" onClick={() => { setConfirmId(r.id); setEditingId(null); setError(null); setFlash(null); }} className="text-red-700 underline">{r.removeLabel}</button>}
                         </div>
                       ) : null}

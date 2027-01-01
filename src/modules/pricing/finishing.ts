@@ -66,7 +66,7 @@ export function specialEffect(lists: PriceLists, input: { type: string; bothSide
   return effectPrice(row, input);
 }
 
-/** The size a special-effect or foiling row is looked up by. */
+/** The sheet size a special-effect row is looked up by. */
 const printedSize = (on: PrintedOn) => (on.kind === "offset" ? on.pressSize : on.sheetSize);
 
 /** min_price up to 1,000 impressions, else area × price_per_inch × impressions / 100 (at least min_price). */
@@ -101,7 +101,7 @@ export type FoilSize = { width: number; height: number; unit: "inch" | "cm" | "m
 const UNIT_PER_INCH = { inch: 1, cm: MM_PER_INCH / 10, mm: MM_PER_INCH };
 
 /**
- * The Spot UV sum on the foil's own size (owner 2026-12-30): width × height × price_per_inch × quantity / 100,
+ * The Spot UV sum on the foil's own size (owner 2026-12-30): width × height (in inches) × price_per_inch × quantity / 100,
  * twice for both sides; min_price up to 1,000 impressions and never less than that.
  */
 function foilSizePrice(row: PriceRow, foil: FoilSize, bothSides: boolean, sheetSize: string) {
@@ -121,17 +121,18 @@ function foilSizePrice(row: PriceRow, foil: FoilSize, bothSides: boolean, sheetS
 }
 
 /**
- * Foiling (was "Gold foil"; owner 2026-12-01 / 2026-12-18): the Spot UV calculation. Regular or Digital.
- * Uses the type's row in the Foiling list (foiling_prices, owner 2026-12-22) for the press size, else the
- * older special-effect rows ("Regular Foil" / "Digital Foil", then "Gold Foil"), else the Spot UV rows
- * (so prices are unchanged until an admin adds foiling prices). A unit's own foil row beats a global one.
+ * Foiling (was "Gold foil"; owner 2026-12-01 / 2026-12-18): priced on the foil's width × height. Regular or Digital.
+ * The rate is the type's row in the Foiling list (one per type, no size; owner 2027-01-01). Rows saved earlier
+ * per sheet size still apply to that sheet until a row without a size is added. With no foiling row: the older
+ * special-effect rows ("Regular Foil" / "Digital Foil", then "Gold Foil"), else the Spot UV rows, for the
+ * printed sheet size. A unit's own foil row beats a global one.
  */
 export const FOIL_TYPES = ["Regular", "Digital"] as const;
 export type FoilType = (typeof FOIL_TYPES)[number];
 export const GOLD_FOIL = "Gold Foil";
 /** Special-effect row types that belong to Foiling, not to the "UV print" dropdown. */
 export const FOIL_ROW_TYPES = [GOLD_FOIL, ...FOIL_TYPES.map((t) => `${t} Foil`)];
-export function goldFoil(lists: PriceLists, input: { type?: FoilType; bothSides: boolean; on: PrintedOn; foil?: FoilSize }) {
+export function goldFoil(lists: PriceLists, input: { type?: FoilType; bothSides: boolean; on: PrintedOn; foil: FoilSize }) {
   const size = printedSize(input.on);
   const type = input.type ?? "Regular";
   const never = () => false;
@@ -139,14 +140,14 @@ export function goldFoil(lists: PriceLists, input: { type?: FoilType; bothSides:
     const match = all(eq("specialeffect_type", name), eq("size", size));
     return pickRow(lists, "specialeffect_prices", match, unitOnly ? never : match);
   };
-  const foiling = all(eq("foil_type", type), eq("size", size));
-  const own = pickRow(lists, "foiling_prices", foiling, never);
-  const global = pickRow(lists, "foiling_prices", never, foiling);
+  const foiling = (rowSize: string) => all(eq("foil_type", type), eq("size", rowSize));
+  const own = pickRow(lists, "foiling_prices", foiling(""), never) ?? pickRow(lists, "foiling_prices", foiling(size), never);
+  const global = pickRow(lists, "foiling_prices", never, foiling("")) ?? pickRow(lists, "foiling_prices", never, foiling(size));
   // A global foiling price must not replace a foil price the unit set itself under Special effects.
   const ownOlder = global && (effect(`${type} Foil`, true) ?? effect(GOLD_FOIL, true));
   const row = own ?? ownOlder ?? global ?? effect(`${type} Foil`) ?? effect(GOLD_FOIL) ?? effect("Spot UV");
-  const found = requireRow(row, `foiling "${type}" on ${size}`);
-  return input.foil ? foilSizePrice(found, input.foil, input.bothSides, size) : effectPrice(found, input);
+  const found = requireRow(row, `foiling "${type}"`);
+  return foilSizePrice(found, input.foil, input.bothSides, size);
 }
 
 /**

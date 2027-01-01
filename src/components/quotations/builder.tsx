@@ -199,7 +199,8 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
   const thermalTypes = [...o.lamination, ...o.thermalLamination.filter((t) => !hasType(o.lamination, t))];
   const foilType = String(opt("goldFoil")?.type ?? "Regular");
   const foilSize = String((pr.kind === "digital" || pr.kind === "none" ? pr.sheetSize : pr.pressSize) ?? "");
-  const pricedAt = (list: { type: string; size: string }[], type: string) => list.some((x) => lc(x.type) === lc(type) && lc(x.size) === lc(foilSize));
+  // A foiling price with no size covers every sheet.
+  const pricedAt = (list: { type: string; size: string }[], type: string) => list.some((x) => lc(x.type) === lc(type) && (!x.size || lc(x.size) === lc(foilSize)));
   const foilUsesSpotUv = !!opt("goldFoil") && !pricedAt(o.foiling, foilType) && pricedAt(o.specialEffects, "Spot UV");
   const prod = productOf(o, spec.product);
   const bc = isBusinessCard(spec.product);
@@ -547,7 +548,6 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
             <L label="Foil quantity" field="goldFoil.quantity">
               <OptionalNumber min={1} placeholder={spec.quantity ? `${spec.quantity} (item quantity)` : "Item quantity"} value={opt("goldFoil")?.quantity as number | undefined} onChange={(quantity) => set({ goldFoil: { ...opt("goldFoil"), quantity } })} />
             </L>
-            <p className="sm:col-span-2 text-sm text-neutral-600">Leave the size blank to price foiling on the whole sheet.</p>
             {foilUsesSpotUv && <p className="sm:col-span-2 text-sm text-amber-700">No {foilType} foiling price is set for {foilSize}, so the Spot UV price is used.</p>}
           </Toggle>
           <Toggle label="Punching / half cut" field="punching" on={!!opt("punching")} onToggle={() => toggle("punching", { size: "Small", halfCut: false })}>

@@ -98,12 +98,12 @@ describe("Printing type None", () => {
       pagesInItem: 8,
       coating: { type: "Aqua Varnish", bothSides: false },
       specialEffect: { type: "Spot UV", bothSides: false },
-      goldFoil: { type: "Regular", bothSides: false },
+      goldFoil: { type: "Regular", bothSides: false, width: 4, height: 3 },
       binding: { type: "Perfect binding", size: "small" },
     };
     const amounts = (spec: object) => Object.fromEntries(computeItem(lists, { ...spec, ...finished }).lines.map((l) => [l.key, l.amount]));
     expect(amounts(none)).toMatchObject({ binding: 4060, coating: 4500, "special-effect": 3000, "gold-foil": 3000 });
-    expect(amounts({ ...none, quantity: 20_000 })).toMatchObject({ binding: 71200, coating: 41400, "special-effect": 59616, "gold-foil": 59616 });
+    expect(amounts({ ...none, quantity: 20_000 })).toMatchObject({ binding: 71200, coating: 41400, "special-effect": 59616, "gold-foil": 3000 });
     // Binding does not depend on the press size here, so it matches offset.
     expect(amounts(none).binding).toBe(amounts(offset).binding);
   });
@@ -173,19 +173,21 @@ describe("owner changes 2026-12-01", () => {
   };
   const line = (q: ReturnType<typeof computeItem>, key: string) => q.lines.find((l) => l.key === key)?.amount;
 
-  it("foiling (old saved spec without a type) is priced exactly like Spot UV and labelled Regular", () => {
-    const foil = computeItem(lists, { ...base, goldFoil: { bothSides: true } });
-    const uv = computeItem(lists, { ...base, specialEffect: { type: "Spot UV", bothSides: true } });
+  const size = { width: 4, height: 3 };
+
+  it("foiling without a type uses Regular; with no foiling row the Spot UV minimum applies", () => {
+    const foil = computeItem(lists, { ...base, quantity: 100, goldFoil: { bothSides: true, ...size } });
+    const uv = computeItem(lists, { ...base, quantity: 100, specialEffect: { type: "Spot UV", bothSides: true } });
     expect(line(foil, "gold-foil")).toBeGreaterThan(0);
     expect(line(foil, "gold-foil")).toBe(line(uv, "special-effect"));
-    expect(foil.lines.find((l) => l.key === "gold-foil")?.label).toBe("Foiling (Regular)");
+    expect(foil.lines.find((l) => l.key === "gold-foil")?.label).toBe("Foiling (Regular, 4 × 3 inch, qty 100)");
   });
 
   it("foiling uses its own type's rows, else Gold Foil rows, else Spot UV", () => {
     const uv = line(computeItem(lists, { ...base, specialEffect: { type: "Spot UV", bothSides: false } }), "special-effect");
     const row = (type: string, min: number) => ({ source: "unit" as const, order: 0, data: { specialeffect_type: type, size: "18X23", min_price: min, price_per_inch: 0 } });
     const priced = (extra: ReturnType<typeof row>[], type: "Regular" | "Digital") =>
-      line(computeItem({ ...lists, specialeffect_prices: [...(lists.specialeffect_prices ?? []), ...extra] }, { ...base, quantity: 100, goldFoil: { type, bothSides: false } }), "gold-foil");
+      line(computeItem({ ...lists, specialeffect_prices: [...(lists.specialeffect_prices ?? []), ...extra] }, { ...base, quantity: 100, goldFoil: { type, bothSides: false, ...size } }), "gold-foil");
 
     // No foil rows: both types cost the Spot UV price (unchanged from before).
     expect(priced([], "Digital")).toBe(line(computeItem(lists, { ...base, quantity: 100, specialEffect: { type: "Spot UV", bothSides: false } }), "special-effect"));
@@ -198,32 +200,33 @@ describe("owner changes 2026-12-01", () => {
     expect(priced([row("Gold Foil", 111), row("digital foil", 222), row("Regular Foil", 333)], "Regular")).toBe(333);
   });
 
-  it("foiling list: calculated like Spot UV, by type and size, before the older foil rows and Spot UV", () => {
-    const foil = (foil_type: string, min_price: string, price_per_inch: string, size = "18x23") => ({ source: "global" as const, order: 0, data: { foil_type, size, min_price, price_per_inch } });
-    const effect = (type: string, min: string, rate: string) => ({ source: "global" as const, order: 0, data: { specialeffect_type: type, size: "18X23", min_price: min, price_per_inch: rate } });
-    const price = (foiling: ReturnType<typeof foil>[], type: "Regular" | "Digital", quantity: number, bothSides = false) =>
-      line(computeItem({ ...lists, foiling_prices: foiling, specialeffect_prices: [effect("Spot UV", "2500", "0.72"), effect("Regular Foil", "111", "0")] }, { ...base, quantity, goldFoil: { type, bothSides } }), "gold-foil");
-    const uv = (quantity: number, bothSides = false) =>
-      line(computeItem({ ...lists, specialeffect_prices: [effect("Spot UV", "2500", "0.72")] }, { ...base, quantity, specialEffect: { type: "Spot UV", bothSides } }), "special-effect");
+  it("foiling list: one price per type on the foil size, before the older foil rows and Spot UV", () => {
+    const row = (foil_type: string, min_price: string, price_per_inch: string, sheet?: string) => ({ source: "global" as const, order: sheet ? 0 : 1, data: { foil_type, min_price, price_per_inch, ...(sheet ? { size: sheet } : {}) } });
+    const effect = (type: string, min: string) => ({ source: "global" as const, order: 0, data: { specialeffect_type: type, size: "18X23", min_price: min, price_per_inch: "0" } });
+    const price = (foiling: ReturnType<typeof row>[], type: "Regular" | "Digital", quantity: number, bothSides = false) =>
+      line(computeItem({ ...lists, foiling_prices: foiling, specialeffect_prices: [effect("Spot UV", "2500"), effect("Regular Foil", "111")] }, { ...base, quantity, goldFoil: { type, bothSides, ...size } }), "gold-foil");
 
-    // Same numbers as Spot UV give the same price, at the minimum and above it.
-    for (const [q, both] of [[100, false], [5000, false], [50000, true]] as const) expect(price([foil("Digital", "2500", "0.72")], "Digital", q, both)).toBe(uv(q, both));
-    expect(uv(50000, true)).toBeGreaterThan(2500);
-    // Each type has its own price; it wins over the older foil row.
-    const both = [foil("Regular", "700", "0"), foil("Digital", "900", "0")];
+    // 4 × 3 × 0.72 × 50,000 / 100, doubled for both sides.
+    expect(price([row("Digital", "2500", "0.72")], "Digital", 50_000)).toBe(4320);
+    expect(price([row("Digital", "2500", "0.72")], "Digital", 50_000, true)).toBe(8640);
+    const both = [row("Regular", "700", "0"), row("Digital", "900", "0")];
     expect([price(both, "Regular", 100), price(both, "Digital", 100)]).toEqual([700, 900]);
-    // No row for the type or the size: older foil row, else Spot UV.
-    expect(price([foil("Digital", "900", "0")], "Regular", 100)).toBe(111);
-    expect(price([foil("Digital", "900", "0", "12X18")], "Digital", 100)).toBe(2500);
+    // No row for the type: older foil row, else Spot UV.
+    expect(price([row("Digital", "900", "0")], "Regular", 100)).toBe(111);
+    expect(price([], "Digital", 100)).toBe(2500);
+    // A row saved per sheet size applies to its sheet only, and gives way to a row without a size.
+    expect(price([row("Digital", "600", "0", "18X23")], "Digital", 100)).toBe(600);
+    expect(price([row("Digital", "600", "0", "12X18")], "Digital", 100)).toBe(2500);
+    expect(price([row("Digital", "600", "0", "18X23"), row("Digital", "900", "0")], "Digital", 100)).toBe(900);
   });
 
   it("a unit's own older foil price beats a global foiling price; its own Spot UV price does not", () => {
     const priced = (unitType: string, extra: { source: "unit" | "global"; min: string }[]) =>
       line(computeItem({
         ...lists,
-        foiling_prices: extra.map((e) => ({ source: e.source, order: 0, data: { foil_type: "Regular", size: "18X23", min_price: e.min, price_per_inch: "0" } })),
+        foiling_prices: extra.map((e) => ({ source: e.source, order: 0, data: { foil_type: "Regular", min_price: e.min, price_per_inch: "0" } })),
         specialeffect_prices: [{ source: "unit" as const, order: 0, data: { specialeffect_type: unitType, size: "18X23", min_price: "3000", price_per_inch: "0" } }],
-      }, { ...base, quantity: 100, goldFoil: { type: "Regular", bothSides: false } }), "gold-foil");
+      }, { ...base, quantity: 100, goldFoil: { type: "Regular", bothSides: false, ...size } }), "gold-foil");
     const global = { source: "global" as const, min: "2500" };
     expect(priced("Gold Foil", [global])).toBe(3000);
     expect(priced("Regular Foil", [global])).toBe(3000);
@@ -231,8 +234,8 @@ describe("owner changes 2026-12-01", () => {
     expect(priced("Spot UV", [global])).toBe(2500);
   });
 
-  it("names foiling when no price exists for the size", () => {
-    expect(() => computeItem({ ...lists, specialeffect_prices: [] }, { ...base, goldFoil: { type: "Digital", bothSides: false } })).toThrow('No price found for foiling "Digital" on 18X23');
+  it("names foiling when no price exists", () => {
+    expect(() => computeItem({ ...lists, specialeffect_prices: [] }, { ...base, goldFoil: { type: "Digital", bothSides: false, ...size } })).toThrow('No price found for foiling "Digital"');
   });
 
   it("plotter cutting is priced like digital printing: sheets needed × small-run or bulk rate, by size and material", () => {
