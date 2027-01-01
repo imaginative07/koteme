@@ -200,8 +200,7 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
   const foilType = String(opt("goldFoil")?.type ?? "Regular");
   const foilSize = String((pr.kind === "digital" || pr.kind === "none" ? pr.sheetSize : pr.pressSize) ?? "");
   // A foiling price with no size covers every sheet.
-  const pricedAt = (list: { type: string; size: string }[], type: string) => list.some((x) => lc(x.type) === lc(type) && (!x.size || lc(x.size) === lc(foilSize)));
-  const foilUsesSpotUv = !!opt("goldFoil") && !pricedAt(o.foiling, foilType) && pricedAt(o.specialEffects, "Spot UV");
+  const foilHasNoPrice = !!opt("goldFoil") && !o.foiling.some((x) => lc(x.type) === lc(foilType) && (!x.size || lc(x.size) === lc(foilSize)));
   const prod = productOf(o, spec.product);
   const bc = isBusinessCard(spec.product);
   const basics: ItemBasics = { product: spec.product, quantity: spec.quantity, pagesInItem: spec.pagesInItem, itemSize: size as ItemBasics["itemSize"] };
@@ -548,7 +547,7 @@ function PartForm({ spec, onChange, o, missing }: { spec: Spec; onChange: (s: Sp
             <L label="Foil quantity" field="goldFoil.quantity">
               <OptionalNumber min={1} placeholder={spec.quantity ? `${spec.quantity} (item quantity)` : "Item quantity"} value={opt("goldFoil")?.quantity as number | undefined} onChange={(quantity) => set({ goldFoil: { ...opt("goldFoil"), quantity } })} />
             </L>
-            {foilUsesSpotUv && <p className="sm:col-span-2 text-sm text-amber-700">No {foilType} foiling price is set for {foilSize}, so the Spot UV price is used.</p>}
+            {foilHasNoPrice && <p className="sm:col-span-2 text-sm text-amber-700">No {foilType} foiling price yet. Add it in Price lists &gt; Foiling.</p>}
           </Toggle>
           <Toggle label="Punching / half cut" field="punching" on={!!opt("punching")} onToggle={() => toggle("punching", { size: "Small", halfCut: false })}>
             <span className="sm:col-span-2"><Pick value={String(opt("punching")?.size)} options={["Small", "Medium", "Large"]} onChange={(v) => set({ punching: { ...opt("punching"), size: v } })} /></span>

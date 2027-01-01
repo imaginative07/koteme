@@ -123,30 +123,22 @@ function foilSizePrice(row: PriceRow, foil: FoilSize, bothSides: boolean, sheetS
 /**
  * Foiling (was "Gold foil"; owner 2026-12-01 / 2026-12-18): priced on the foil's width × height. Regular or Digital.
  * The rate is the type's row in the Foiling list (one per type, no size; owner 2027-01-01). Rows saved earlier
- * per sheet size still apply to that sheet until a row without a size is added. With no foiling row: the older
- * special-effect rows ("Regular Foil" / "Digital Foil", then "Gold Foil"), else the Spot UV rows, for the
- * printed sheet size. A unit's own foil row beats a global one.
+ * per sheet size still apply to that sheet until a row without a size is added. Foiling uses only its own list
+ * (owner 2027-01-01): no row, no price — never a special-effect or Spot UV rate. A unit's row beats a global one.
  */
 export const FOIL_TYPES = ["Regular", "Digital"] as const;
 export type FoilType = (typeof FOIL_TYPES)[number];
 export const GOLD_FOIL = "Gold Foil";
-/** Special-effect row types that belong to Foiling, not to the "UV print" dropdown. */
+/** Older special-effect rows for foil: kept out of the "UV print" dropdown, no longer used for any price. */
 export const FOIL_ROW_TYPES = [GOLD_FOIL, ...FOIL_TYPES.map((t) => `${t} Foil`)];
 export function goldFoil(lists: PriceLists, input: { type?: FoilType; bothSides: boolean; on: PrintedOn; foil: FoilSize }) {
   const size = printedSize(input.on);
   const type = input.type ?? "Regular";
   const never = () => false;
-  const effect = (name: string, unitOnly = false) => {
-    const match = all(eq("specialeffect_type", name), eq("size", size));
-    return pickRow(lists, "specialeffect_prices", match, unitOnly ? never : match);
-  };
   const foiling = (rowSize: string) => all(eq("foil_type", type), eq("size", rowSize));
   const own = pickRow(lists, "foiling_prices", foiling(""), never) ?? pickRow(lists, "foiling_prices", foiling(size), never);
   const global = pickRow(lists, "foiling_prices", never, foiling("")) ?? pickRow(lists, "foiling_prices", never, foiling(size));
-  // A global foiling price must not replace a foil price the unit set itself under Special effects.
-  const ownOlder = global && (effect(`${type} Foil`, true) ?? effect(GOLD_FOIL, true));
-  const row = own ?? ownOlder ?? global ?? effect(`${type} Foil`) ?? effect(GOLD_FOIL) ?? effect("Spot UV");
-  const found = requireRow(row, `foiling "${type}"`);
+  const found = requireRow(own ?? global, `foiling "${type}". Add it in Price lists > Foiling`);
   return foilSizePrice(found, input.foil, input.bothSides, size);
 }
 
