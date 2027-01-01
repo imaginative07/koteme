@@ -83,7 +83,7 @@ describe("drafts", () => {
     expect(stored(await duplicate(owner, q.id)).customerText).toBe(text);
     expect(stored(await rev(owner, q.id, { items: withText("New words") })).customerText).toBe("New words");
     expect(stored(await rev(owner, q.id, { items: withText("  ") }))).not.toHaveProperty("customerText");
-    await expect(createDraft(owner, { customerId, items: withText("x".repeat(501)) })).rejects.toThrow(/at most 500/);
+    await expect(createDraft(owner, { customerId, items: withText("x".repeat(1001)) })).rejects.toThrow(/at most 1000/);
   });
   it("refuses a part with an oversized spec (it would be stored as sent)", async () => {
     const huge = [{ title: "Brochure", parts: [{ label: "Main", spec: { product: "x", junk: "y".repeat(25_000) } }] }];

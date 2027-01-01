@@ -12,7 +12,7 @@ import { SearchSelect } from "@/components/ui/search-select";
 import type { ItemQuote } from "@/modules/pricing/compute";
 import { CustomerPicker } from "./customer-picker";
 import { partKey, quotedTotal, quoteOf, type PartQuotes } from "@/modules/quotations/part-quotes";
-import { CUSTOMER_TEXT_MAX, customerLines } from "@/modules/quotations/customer-lines";
+import { CUSTOMER_TEXT_MAX, customerLines, itemText } from "@/modules/quotations/customer-lines";
 import { diffDraft } from "./draft-state";
 import { editRow, rowAmount, rowsAmount, toFormRow, toSavedRows, type ExtraRowForm } from "@/modules/quotations/extra-rows";
 import { totalsOf } from "@/modules/quotations/totals";
@@ -688,6 +688,37 @@ function Sides({ value, onChange }: { value: boolean; onChange: (b: boolean) => 
   );
 }
 
+/**
+ * The words the customer reads under an item. Once a price is calculated the automatic details stand in the box;
+ * they are only saved (`customerText`) when edited, so untouched details always follow the choices above.
+ */
+function DescriptionBox({ item, priced, onChange }: { item: Item; priced: boolean; onChange: (text: string | undefined) => void }) {
+  const auto = itemText(item.parts, item.title);
+  const value = item.customerText ?? (priced ? auto : "");
+  const own = !!item.customerText?.trim();
+  return (
+    <label className="mb-5 block text-[15px]">
+      <span className="font-medium">Description for customer (optional)</span>
+      <textarea
+        className={`${box} py-2.5`}
+        rows={Math.min(10, Math.max(2, value.split("\n").length))}
+        maxLength={CUSTOMER_TEXT_MAX}
+        placeholder="e.g. A4 brochure, 16 pages, glossy cover"
+        value={value}
+        onChange={(e) => onChange(e.target.value === auto ? undefined : e.target.value)}
+      />
+      <span className="mt-1.5 block text-sm text-neutral-600">
+        {own
+          ? "Your own words are printed on the quotation PDF. Update them if you change the item. To get the automatic details back, clear the box and press Calculate price."
+          : value
+            ? "Filled in from your choices and printed on the quotation PDF. Edit it to use your own words."
+            : `If blank, the PDF shows: ${item.parts.map((p) => customerLines(p.spec, item.title).join(" · ")).filter(Boolean).join(" | ") || "the item name only"}`}
+      </span>
+      {own && value.length > CUSTOMER_TEXT_MAX && <span className="mt-1 block text-sm text-red-700">Shorten this to {CUSTOMER_TEXT_MAX} characters before saving.</span>}
+    </label>
+  );
+}
+
 export function QuoteBuilder(props: {
   id: string | null;
   /** Editing a finalised quotation: nothing is stored until Finalise replaces it as the next revision. */
@@ -796,6 +827,8 @@ export function QuoteBuilder(props: {
 
   function preview(i: number, j: number) {
     setChecked(true);
+    // An emptied description box is filled with the automatic details again.
+    if (items[i].customerText !== undefined && !items[i].customerText.trim()) setItems(items.map((it, a) => (a === i ? { ...it, customerText: undefined } : it)));
     start(async () => {
       const spec = items[i].parts[j].spec;
       const r = await previewPartAction(spec);
@@ -964,22 +997,11 @@ export function QuoteBuilder(props: {
               </div>
             );
           })}
-          <label className="mb-5 block text-[15px]">
-            <span className="font-medium">Description for customer (optional)</span>
-            <textarea
-              className={`${box} py-2.5`}
-              rows={2}
-              maxLength={CUSTOMER_TEXT_MAX}
-              placeholder="e.g. A4 brochure, 16 pages, glossy cover"
-              value={item.customerText ?? ""}
-              onChange={(e) => setItems(items.map((it, a) => (a === i ? { ...it, customerText: e.target.value } : it)))}
-            />
-            <span className="mt-1.5 block text-sm text-neutral-600">
-              {item.customerText?.trim()
-                ? "Printed on the quotation PDF instead of the automatic details. Update it if you change the item."
-                : `If blank, the PDF shows: ${item.parts.map((p) => customerLines(p.spec, item.title).join(" · ")).filter(Boolean).join(" | ") || "the item name only"}`}
-            </span>
-          </label>
+          <DescriptionBox
+            item={item}
+            priced={item.parts.some((p, j) => typeof quoteOf(quotes, partKey(i, j), p.spec).quote === "object")}
+            onChange={(customerText) => setItems(items.map((it, a) => (a === i ? { ...it, customerText } : it)))}
+          />
           {item.parts.length < 3 && (
             <button type="button" className="min-h-11 w-full rounded-md border border-dashed border-neutral-400 px-3 py-2 text-[15px] text-neutral-700 hover:bg-neutral-50" onClick={() => addPart(i)}>
               + Next part of this item — e.g. outer impression / cover on different paper
