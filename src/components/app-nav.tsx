@@ -46,10 +46,13 @@ function Icon({ name, className = "h-5 w-5" }: { name: keyof typeof ICONS; class
 /** App navigation: sidebar on wide screens, slide-in drawer on phones. */
 export function AppNav({ unitName, logoSrc, userName, roleLabel, groups, cta, status, homeHref, logout }: Props) {
   const pathname = usePathname();
-  // The drawer remembers the page it was opened on, so navigating anywhere closes it.
-  const [openOn, setOpenOn] = useState<string | null>(null);
-  const open = openOn === pathname;
-  const setOpen = (v: boolean) => setOpenOn(v ? pathname : null);
+  const [open, setOpen] = useState(false);
+  // A new page closes the drawer for good, so coming back to the old page does not reopen it.
+  const [shownOn, setShownOn] = useState(pathname);
+  if (shownOn !== pathname) {
+    setShownOn(pathname);
+    setOpen(false);
+  }
 
   const active = (href: string) => pathname === href || (href !== homeHref && pathname.startsWith(`${href}/`));
 
@@ -137,7 +140,8 @@ export function AppNav({ unitName, logoSrc, userName, roleLabel, groups, cta, st
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
           <button type="button" className="absolute inset-0 bg-black/30" aria-label="Close menu" onClick={() => setOpen(false)} />
-          <aside className="absolute inset-y-0 left-0 w-72 max-w-[85%] bg-white shadow-xl">
+          {/* Any link closes it, also one to the page already shown (the path does not change then). */}
+          <aside className="absolute inset-y-0 left-0 w-72 max-w-[85%] bg-white shadow-xl" onClick={(e) => (e.target as Element).closest("a") && setOpen(false)}>
             <div className="flex items-center justify-between border-b border-neutral-200 px-4 py-3">
               <div className="min-w-0">{brand}</div>
               <button type="button" onClick={() => setOpen(false)} className="rounded-md p-1.5 hover:bg-neutral-100" aria-label="Close menu">

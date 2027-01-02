@@ -1,4 +1,4 @@
-import { FOIL_ROW_TYPES, FOIL_TYPES, GOLD_FOIL } from "@/modules/pricing/finishing";
+import { FOIL_ROW_TYPES } from "@/modules/pricing/finishing";
 import { isVisiblePriceTable } from "@/modules/price-masters/registry";
 import type { PriceLists } from "@/modules/pricing/types";
 
@@ -35,7 +35,7 @@ export type BuilderOptions = {
   binding: string[];
   coating: { type: string; size: string }[];
   specialEffects: { type: string; size: string }[];
-  /** Foiling types and sizes with a foiling price (Foiling list or older foil rows); others use the Spot UV price. */
+  /** Foiling types with a price in the Foiling list (size "" = any sheet); others cannot be priced. */
   foiling: { type: string; size: string }[];
   pouches: string[];
   pasting: { table: "pasting" | "box_pasting" | "paper_bag_pasting"; quality: string }[];
@@ -100,14 +100,7 @@ export function builderOptions(lists: PriceLists): BuilderOptions {
     binding: uniq(rows(lists, "binding").map((r) => str(r.binding))),
     coating: uniq(rows(lists, "coating_prices").map((r) => ({ type: str(r.coating_type), size: str(r.size) })), (x) => `${x.type}|${x.size}`),
     specialEffects: uniq(rows(lists, "specialeffect_prices").filter((r) => !FOIL_ROWS.has(lc(str(r.specialeffect_type)))).map((r) => ({ type: str(r.specialeffect_type), size: str(r.size) })), (x) => `${x.type}|${x.size}`),
-    foiling: uniq(
-      [
-        ...rows(lists, "foiling_prices").map((r) => ({ type: str(r.foil_type), size: str(r.size) })),
-        ...rows(lists, "specialeffect_prices").flatMap((r) =>
-          FOIL_TYPES.filter((t) => [`${t} Foil`, GOLD_FOIL].some((n) => lc(n) === lc(str(r.specialeffect_type)))).map((type) => ({ type, size: str(r.size) }))),
-      ],
-      (x) => lc(`${x.type}|${x.size}`),
-    ),
+    foiling: uniq(rows(lists, "foiling_prices").map((r) => ({ type: str(r.foil_type), size: str(r.size) })), (x) => lc(`${x.type}|${x.size}`)),
     pouches: uniq(rows(lists, "pouch").map((r) => str(r.pouch_type))),
     pasting: [
       ...rows(lists, "pasting").map((r) => ({ table: "pasting" as const, quality: str(r.card_quality) })),

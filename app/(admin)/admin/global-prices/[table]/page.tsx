@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireSuperadmin } from "@/lib/auth/session";
 import { prisma } from "@/lib/db/prisma";
-import { displayValue, getTable, isVisiblePriceTable, type PriceData } from "@/modules/price-masters/registry";
+import { displayValue, getTable, isVisiblePriceTable, oldFoilSize, type PriceData } from "@/modules/price-masters/registry";
 import { listGlobal } from "@/modules/price-masters/service";
 import { PriceEditor, type EditorRow } from "@/components/prices/price-editor";
 import { deleteGlobalPriceInlineAction, saveGlobalPriceInlineAction } from "../actions";
@@ -24,11 +24,15 @@ export default async function GlobalPriceTablePage({ params, searchParams }: Pro
   const view: EditorRow[] = rows.map((r) => {
     const data = r.data as PriceData;
     const n = customised.get(r.id) ?? 0;
+    const display = Object.fromEntries(shown.map((f) => [f.key, displayValue(f, data[f.key])]));
+    const old = oldFoilSize(table, data);
+    if (old) display.foil_type += ` (old price, ${old} only)`;
     return {
       id: r.id,
+      readOnly: !!old,
       kind: "global",
       data,
-      display: Object.fromEntries(shown.map((f) => [f.key, displayValue(f, data[f.key])])),
+      display,
       saveId: r.id,
       lockedKeys: [],
       canEdit: true,

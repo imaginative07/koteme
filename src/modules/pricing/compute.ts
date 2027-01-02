@@ -167,8 +167,7 @@ export function computeItem(lists: PriceLists, input: unknown): ItemQuote {
   if (spec.specialEffect) add("special-effect", `UV print (${spec.specialEffect.type})`, specialEffect(lists, { ...spec.specialEffect, on }).price);
   if (spec.goldFoil) {
     const { type, bothSides, width, height, unit = "inch", quantity = qty } = spec.goldFoil;
-    const foil = width && height ? { width, height, unit, quantity } : undefined;
-    add("gold-foil", `Foiling (${type}${foil ? `, ${width} × ${height} ${unit}, qty ${quantity.toLocaleString("en-IN")}` : ""})`, goldFoil(lists, { type, bothSides, on, foil }).price);
+    add("gold-foil", `Foiling (${type}, ${width} × ${height} ${unit}, qty ${quantity.toLocaleString("en-IN")})`, goldFoil(lists, { type, bothSides, on, foil: { width, height, unit, quantity } }).price);
   }
   if (spec.creasingLines) add("creasing", `Creasing / half cutting (${spec.creasingLines} line(s))`, creasing(lists, { lines: spec.creasingLines, quantity: qty }).price);
   if (spec.plotter) {

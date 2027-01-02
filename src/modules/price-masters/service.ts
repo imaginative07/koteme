@@ -1,7 +1,7 @@
 import { Prisma, type PriceItem } from "@prisma/client";
 import { can } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/db/prisma";
-import { getTable, isPriceTable, naturalKeyOf, parsePriceData, type PriceData, type PriceFieldErrors, type PriceTableKey } from "./registry";
+import { getTable, isPriceTable, naturalKeyOf, oldFoilSize, parsePriceData, type PriceData, type PriceFieldErrors, type PriceTableKey } from "./registry";
 
 /**
  * Price ownership rules (owner decision 2026-11-30, docs/architecture/05 + 12):
@@ -66,6 +66,11 @@ function validate(t: PriceTableKey, input: unknown): { data: PriceData; naturalK
   const parsed = parsePriceData(t, input);
   if (!parsed.ok) throw new PriceError(parsed.error, parsed.fieldErrors);
   return { data: parsed.data, naturalKey: naturalKeyOf(t, parsed.data) };
+}
+
+/** Editing would drop the row's size and turn one sheet's price into the price for every sheet. */
+function assertNotOldFoilRow(t: PriceTableKey, row: PriceItem) {
+  if (oldFoilSize(t, asData(row))) throw new PriceError("This is an old price for one sheet size. Remove it and add a new row.");
 }
 
 // ---------------------------------------------------------------------------
@@ -158,6 +163,7 @@ export async function saveGlobal(actor: PlatformActor, tableKey: string, input: 
         await tx.$queryRaw`SELECT id FROM PriceItem WHERE id = ${id} FOR UPDATE`;
         const existing = await tx.priceItem.findFirst({ where: { id, table: t, organizationId: null } });
         if (!existing) throw new PriceError("Global row not found.");
+        assertNotOldFoilRow(t, existing);
         if (existing.naturalKey !== naturalKey && (await tx.priceItem.count({ where: { baseId: id } })) > 0) {
           // Units' overrides are tied to this row by key; changing it would leave them on a stale key.
           throw new PriceError("Units have customised this row, so its key fields cannot change. Add a new row instead.");
@@ -209,6 +215,7 @@ export async function saveUnitRow(actor: UnitActor, tableKey: string, input: unk
       if (id) {
         const existing = await tx.priceItem.findFirst({ where: { id, table: t, organizationId: orgId } });
         if (!existing) throw new PriceError("Row not found in your price list.");
+        assertNotOldFoilRow(t, existing);
         if (existing.baseId && existing.naturalKey !== naturalKey) {
           throw new PriceError("The key fields of a customised default cannot change. Reset it, or add a new row.");
         }
